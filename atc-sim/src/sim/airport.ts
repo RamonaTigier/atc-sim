@@ -1,10 +1,12 @@
-import type { AirportDef, FixDef, RunwayDef, StandDef, TaxiNodeDef } from "./types";
+import { radioFor, type RadioPlan } from "./frequencies";
+import type { AirportDef, AirportSize, FixDef, RunwayDef, StandDef, TaxiNodeDef } from "./types";
 import { GLIDE_SLOPE, kt, norm360 } from "./units";
 import { bearing, dist, dot, fromBearing, sub, type Vec2 } from "./vec";
 import { T } from "../i18n";
 
 export interface AirportIndex {
   def: AirportDef;
+  radio: RadioPlan;
   runway: RunwayDef;
   nodes: Map<string, TaxiNodeDef>;
   stands: Map<string, StandDef>;
@@ -22,7 +24,7 @@ export interface AirportIndex {
 
 const DEFAULT_TAXI_KT = 15;
 
-export function buildAirport(def: AirportDef, runwayId: string): AirportIndex {
+export function buildAirport(def: AirportDef, runwayId: string, radioPreset?: AirportSize): AirportIndex {
   const runway = def.runways.find((r) => r.id === runwayId);
   if (!runway) throw new Error(T.error.noRunway(def.icao, runwayId));
 
@@ -77,6 +79,7 @@ export function buildAirport(def: AirportDef, runwayId: string): AirportIndex {
 
   return {
     def,
+    radio: radioFor(def, runwayId, radioPreset),
     runway,
     nodes,
     stands,

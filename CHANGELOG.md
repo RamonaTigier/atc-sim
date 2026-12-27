@@ -2,6 +2,16 @@
 
 Versionen folgen dem Muster Major.Minor.Patch. Bis auf Weiteres erhöht jede neue Version nur den Patch. Die Nummer steht in `atc-sim/package.json`.
 
+## 0.2.4 (2026-12-27)
+
+- Funkfrequenzen gehören jetzt zu den Flughafendaten. Aufgaben wie Turm und Boden lassen sich auf eine oder mehrere Frequenzen verteilen.
+- Flughafendaten liegen als JSON vor (`atc-sim/src/data/airports/kestrel.json`). Fehlen Frequenzen, gelten realitätsnahe Standards nach Flughafengröße.
+- Vier Arten von Funkbetrieb, im Startmenü zum Ausprobieren: Flugplatz mit Info, kleiner Turm mit Boden auf einer Frequenz, Regional, International mit Delivery.
+- Info-Platz: Piloten fragen, entscheiden und handeln selbst. Du informierst über Piste, Wind und Verkehr, mit eigener Wertung.
+- Delivery mit Streckenfreigabe und Squawk, Anflug durch eine externe Stelle, Boden- und Turmsektoren.
+- ATIS mit Kennbuchstabe, abrufbar im Funkfenster.
+- Spielstände aus früheren Versionen werden nicht mehr geladen. Bestwerte und Einstellungen bleiben.
+
 ## 0.2.3 (2026-12-27)
 
 - „Turm“ zeigt den Blick aus dem Turm auf die Piste. Ziehen dreht den Kopf, das Mausrad zoomt wie ein Fernglas.

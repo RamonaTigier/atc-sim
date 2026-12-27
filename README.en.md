@@ -23,6 +23,7 @@ The 3D view, taxi route planner, airspace sequencing, handoffs and results all s
 - **Results and replay**: rated by volume, safety and delay, with delay causes per flight. Every action can be stepped through and exported as JSON.
 - **Two modes**: "Assisted" handles routine taxiing, "Standard" leaves everything to you.
 - **Radio you can hear**: controller and crews speak German or English, with clicks and noise. Pick your own voice in the start menu; every aircraft keeps its own.
+- **Radio by airport size**: info airfield without clearances, small tower on one frequency, regional or international with delivery, plus ATIS. Frequencies are part of the airport data.
 - **Airport soundscape**: engines depend on type, thrust and distance, plus birds, apron, crickets and wind to match the camera height. Everything is synthesized in the browser, without audio files.
 - **Tower view and weather**: look around and zoom as with binoculars, with haze, fog and rain. Weather only changes picture and sound.
 - **Two languages**: German is the default, English can be selected in the start menu.

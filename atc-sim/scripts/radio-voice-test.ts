@@ -8,7 +8,7 @@ import type { RadioLine } from "../src/sim/types";
 import { World } from "../src/sim/world";
 import { MAX_WAITING, MAX_WAIT_MS, RadioQueue, callFrom, speechRate, spokenText, type Call } from "../src/ui/speech";
 import { ambienceFor, doppler, engineFor, engineSound, pickLoudest } from "../src/ui/soundscape-model";
-import { importOldStorage } from "../src/ui/storage";
+import { clearOldStorage } from "../src/ui/storage";
 import { VoiceCast, languageVoices, shortName, type VoiceInfo } from "../src/ui/voices";
 
 let passed = 0;
@@ -121,12 +121,10 @@ for (const count of [6, 14]) test(`Ganze Schichten mit ${count} Stimmen: gleichz
   }
 });
 
-test("Alte Speichernamen werden einmal übernommen, neuere Einträge gewinnen", () => {
-  const data = new Map([["kestrel.saves.v1", "alt"], ["kestrel.quality", "low"], ["final-vector.quality", "high"], ["fremd", "bleibt"]]);
-  const storage = { get length() { return data.size; }, key: (i: number) => [...data.keys()][i] ?? null, getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => void data.set(key, value), removeItem: (key: string) => void data.delete(key), clear() {} } as Storage;
-  assert.equal(importOldStorage(storage), 1);
-  assert.deepEqual([...data].sort(), [["final-vector.quality", "high"], ["final-vector.saves.v1", "alt"], ["fremd", "bleibt"]]);
-  assert.equal(importOldStorage(storage), 0);
+test("Speicherdaten unter dem alten Namen werden entfernt, alles andere bleibt", () => {
+  const data = new Map([["kestrel.saves.v1", "alt"], ["final-vector.quality", "high"], ["fremd", "bleibt"]]);
+  clearOldStorage({ get length() { return data.size; }, key: (i: number) => [...data.keys()][i] ?? null, removeItem: (key: string) => void data.delete(key) } as Storage);
+  assert.deepEqual([...data.keys()], ["final-vector.quality", "fremd"]);
 });
 
 test("Triebwerke: Schub folgt der Phase, Entfernung macht leiser und dumpfer", () => {

@@ -1,7 +1,7 @@
 import type { Messages } from "./de";
 
 const compass = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"] as const;
-const contact = { APP: "Contact Approach", GND: "Contact Ground 121.7", TWR: "Contact Tower 118.1", DEP: "Contact Departure 124.6" } as const;
+const station: Record<string, string> = { DEL: "Delivery", GND: "Ground", TWR: "Tower", APP: "Approach", DEP: "Departure", INFO: "Info", ATIS: "ATIS" };
 
 /** English translation. The `Messages` type forces every key from de.ts to exist here. */
 export const en: Messages = {
@@ -46,6 +46,9 @@ export const en: Messages = {
   },
 
   grade: {
+    infoS: "Everyone well informed, nobody had to go around",
+    infoA: "Well informed with small gaps",
+    infoB: "Done, but pilots were missing information",
     unsafe: "Watch your separation and steady the traffic first",
     s: "Safe, efficient and fully handled",
     a: "Shift complete, with room to improve",
@@ -69,11 +72,18 @@ export const en: Messages = {
   },
 
   steps: {
+    holding: "Hold short",
+    final: "Final",
+    away: "Climb",
     dep: ["Pushback", "Taxi", "Tower", "Takeoff", "Handoff"],
     arr: ["Approach", "Tower", "Landing", "Vacate", "Stand"],
   },
 
   attention: {
+    request: "Asks for information",
+    pilot: "Pilot decides",
+    external: "Handled by Approach",
+    clearance: "Waiting for route clearance",
     talking: "On the radio · awaiting readback",
     handoffPending: (seat) => `Confirmed → ${seat} · not active yet`,
     contactTower: "Send to Tower",
@@ -90,6 +100,8 @@ export const en: Messages = {
   },
 
   group: {
+    delivery: "Clearance",
+    info: "Information",
     handoff: "Handoff",
     taxi: "Taxi",
     ground: "Ground",
@@ -102,8 +114,11 @@ export const en: Messages = {
   },
 
   cmd: {
-    contact: (seat) => contact[seat],
-    contactEarly: (seat) => `Early: ${contact[seat]}`,
+    contact: (seat, mhz) => `Contact ${station[seat]}${mhz}`,
+    contactEarly: (seat, mhz) => `Early: Contact ${station[seat]}${mhz}`,
+    clearance: "Give route clearance",
+    fieldInfo: "Pass runway and wind",
+    traffic: (cs, km) => `Traffic information ${cs}, ${km} km`,
     taxiDep: "Taxi via B, hold short",
     taxiArr: (stand) => `Taxi via A to stand ${stand ?? "(pending)"}`,
     noStand: "Waiting for a free, compatible stand",
@@ -154,8 +169,22 @@ export const en: Messages = {
     taxiDep: (rwy) => `taxi via B, hold short runway ${rwy}`,
     taxiArr: (stand) => `taxi via A to stand ${stand ?? "(pending)"}`,
     rbTaxi: "taxiing as cleared",
-    contact: (seat) => ({ APP: "contact Approach", GND: "contact Ground 121.7", TWR: "contact Tower 118.1", DEP: "contact Departure 124.6" })[seat],
-    rbContact: (seat) => ({ APP: "Approach", GND: "Ground 121.7", TWR: "Tower 118.1", DEP: "Departure 124.6" })[seat],
+    contact: (seat, mhz) => `contact ${station[seat]}${mhz}`,
+    rbContact: (seat, mhz) => `${station[seat]}${mhz}`,
+    clearance: (fix, ft, squawk, contact) => `cleared via ${fix}, initial climb ${ft} feet, squawk ${squawk}${contact && `, then ${contact}`}`,
+    rbClearance: (fix, ft, squawk) => `cleared via ${fix}, ${ft} feet, squawk ${squawk}`,
+    established: (rwy) => `established runway ${rwy}`,
+    fieldInfo: (rwy, dir, kt, gust) => `runway in use ${rwy}, wind ${dir} degrees, ${kt} knots${gust > kt ? `, gusts ${gust}` : ""}`,
+    rbFieldInfo: (rwy) => `runway ${rwy}, copied`,
+    traffic: (cs, km, final) => `traffic is ${cs}, ${final ? "on final" : "inbound"}, ${km} kilometres`,
+    rbTraffic: "traffic copied, looking out",
+    requestTaxi: (stand) => `on stand ${stand ?? "(pending)"}, request taxi information`,
+    requestLanding: (km) => `${km} kilometres out, inbound for landing, request landing information`,
+    selfTaxiOut: (rwy) => `taxiing to holding point runway ${rwy}`,
+    selfTakeoff: (rwy) => `taking off runway ${rwy}`,
+    selfFinal: (rwy) => `final runway ${rwy}`,
+    selfVacated: (rwy) => `runway ${rwy} vacated`,
+    selfTaxiIn: (stand) => `taxiing to stand ${stand ?? "(pending)"}`,
     holdAir: "enter right-hand hold, maintain altitude",
     rbHoldAir: "right-hand hold",
     hold: "hold position",
@@ -172,6 +201,13 @@ export const en: Messages = {
   },
 
   reject: {
+    clearanceFirst: "Give the route clearance first",
+    clearancePhase: "A route clearance is only given before pushback",
+    noControl: "There are no clearances at this airfield, pilots decide themselves",
+    infoOnly: "This kind of information exists only at airfields without controllers",
+    externalApproach: "Approach control is still handling this flight",
+    noRequest: "This flight has no open request",
+    noTraffic: "This traffic is gone",
     departed: "This flight has been handed to Departure and no longer takes instructions here",
     headingInvalid: "Heading must be a valid number",
     altitudeRange: "Altitude must be between field elevation and 40000 ft",
@@ -304,6 +340,9 @@ export const en: Messages = {
   },
 
   event: {
+    answered: "Request answered",
+    unaware: (cs) => `Takes off close ahead of ${cs} without knowing about it`,
+    unanswered: "Got no answer, decides without information",
     landing: "Landed, vacating and taxiing in next",
     landed: (cs) => `${cs} landed`,
     takeoff: "Took off",
@@ -398,7 +437,38 @@ export const en: Messages = {
     idle: "Skip to the next request or watch the traffic.",
   },
 
-  radioLog: { title: "Radio", pilot: "Crew reading back", controller: "Controller speaking" },
+  radioLog: { title: "Radio", pilot: "Crew reading back", controller: "Controller speaking", info: "Info speaking" },
+
+  station: {
+    name: (id) => station[id] ?? id,
+    title: (names, mhz) => `${names} · ${mhz} MHz`,
+  },
+
+  frequencies: {
+    label: "Radio",
+    own: "As at the airport",
+    airfield: "Airfield: info only",
+    tower: "Small: tower with ground",
+    regional: "Regional: tower and ground",
+    international: "International: with delivery",
+    note: {
+      own: "The frequencies stored for this airport.",
+      airfield: "One frequency, no clearances. Pilots ask and decide themselves, you inform them about runway, wind and traffic.",
+      tower: "Everything on one frequency, no handoffs. Every call holds up the others. Another unit sequences the arrivals.",
+      regional: "Tower and Ground are separate. Another unit sequences the arrivals.",
+      international: "Departures need a route clearance before pushback. You guide the arrivals yourself.",
+    },
+    lesson: "Lessons always use the frequencies of the airport.",
+  },
+
+  atis: {
+    title: (letter) => `ATIS ${letter}`,
+    play: "Listen to ATIS",
+    stop: "Stop ATIS",
+    text: (name, letter, clock, rwy, dir, kt, gust, sight, rain) => `${name} information ${letter}, time ${clock}. Runway in use ${rwy}. Wind ${dir} degrees, ${kt} knots${gust > kt ? `, gusts ${gust} knots` : ""}. Visibility ${sight}. ${rain}Acknowledge information ${letter} on first contact.`,
+    sight: (km) => km >= 10 ? "more than 10 kilometres" : km >= 5 ? `${Math.round(km)} kilometres` : `${Math.round(km * 10) * 100} metres`,
+    rain: { light: "Light rain. ", heavy: "Rain. " },
+  },
 
   guide: {
     blocked: (reason) => `${reason}. Continues on its own once there is room, you can also hold it.`,
@@ -406,16 +476,16 @@ export const en: Messages = {
     arrival: "Plan the sequence: reduce speed, hold or send direct. Clear the ILS approach within 32 km.",
     landCleared: "Cleared to land, keep monitoring. You can cancel the clearance or send the flight around.",
     intercepting: "Intercepting the localizer. Send it to Tower now, clear it to land once established.",
-    contactTower: "Established: send the flight to Tower 118.1, then clear it to land.",
+    contactTower: (mhz) => `Established: send the flight to Tower${mhz}, then clear it to land.`,
     clearLanding: "Check that the runway is clear, then clear the flight to land.",
     parkedDep: "Approve pushback. In standard mode, taxi clearance comes next.",
     parkedArr: "At the stand, service complete.",
     pushback: "The tug is pushing back. The crew will then request taxi.",
-    contactGround: "Runway vacated: send the flight to Ground 121.7, then clear it to its stand.",
+    contactGround: (mhz) => `Runway vacated: send the flight to Ground${mhz}, then clear it to its stand.`,
     taxiReady: "Take the recommended route or adjust it in the planner. The aircraft only moves once cleared.",
     taxiHolding: "Holding as instructed. Use “Continue taxi” to resume.",
-    taxiOut: "Taxiing as cleared. You can assign Tower early, it takes effect at H27.",
-    holdShortContact: "At the holding point: send the flight to Tower 118.1.",
+    taxiOut: "Taxiing as cleared. You can assign Tower early, it takes effect at the holding point.",
+    holdShortContact: (mhz) => `At the holding point: send the flight to Tower${mhz}.`,
     holdShort: "Check arrival times and a clear runway, then line it up or clear it for takeoff.",
     lineupCleared: "Cleared for takeoff, the roll starts once aligned.",
     lineup: "Lining up to wait. You can clear it for takeoff at any time.",
@@ -423,7 +493,15 @@ export const en: Messages = {
     vacating: "Vacating. The runway is free once the tail has cleared it.",
     taxiIn: "Taxiing to a compatible stand, where it will be serviced.",
     departed: "Handed to Departure, the flight continues on its route.",
-    departure: "You can assign Departure 124.6 early. It takes effect 1500 ft above the airport.",
+    departure: (mhz) => `You can assign Departure${mhz} early. It takes effect 1500 ft above the airport.`,
+    leaving: "Climbing. Leaves the frequency by itself 1500 ft above the airport.",
+    taxiOutShared: "Taxiing as cleared. Tower and Ground share the frequency, so there is no handoff.",
+    interceptingShared: "Intercepting the localizer. Clear it to land afterwards.",
+    delivery: "Give the route clearance. The flight then switches to Ground by itself and requests pushback.",
+    external: "Approach control sequences this flight and sends it to you on final.",
+    pilotRequest: "Waiting for runway and wind. After one minute the pilot decides without your information.",
+    pilotTraffic: "The pilot only sees traffic within about 4.5 km. Point out the other flight.",
+    pilot: "The pilot decides. You inform when asked, or when traffic is out of sight.",
     fallback: "Watch the flight and handle the open requests on the right first.",
   },
 
@@ -480,7 +558,7 @@ export const en: Messages = {
     title: "Ground traffic",
     expand: "Enlarge / plan",
     planner: "Taxi route planner",
-    toHolding: "to holding point H27",
+    toHolding: (name) => `to holding point ${name}`,
     toStand: (stand) => `to stand ${stand ?? "(pending)"}`,
     pick: "Select an aircraft on the ground to see its route",
     recommended: "Recommended route B / A",
@@ -569,6 +647,9 @@ export const en: Messages = {
   },
 
   action: {
+    clearance: "Route clearance given",
+    fieldInfo: "Field information given",
+    traffic: "Traffic information given",
     safetyOn: "Guard switched on",
     safetyOff: "Guard switched off",
     inspection: "Runway inspection started early",
@@ -683,6 +764,7 @@ export const en: Messages = {
   },
 
   help: {
+    radio: "Choose the radio setup in the start menu. If Tower and Ground share a frequency there are no handoffs, but every call holds up the others. With Delivery, departures need a route clearance first. At an info airfield you give no clearances: answer requests within a minute and point out traffic pilots cannot see yet. ATIS plays weather and runway from a recording.",
     title: "You decide the sequence and the clearances",
     intro: "Open requests are listed on the right. N selects the next one, E issues the highlighted clearance below. Heading, altitude and speed can be shown when needed.",
     departure: "Departure",
@@ -747,6 +829,7 @@ export const en: Messages = {
   },
 
   error: {
+    radio: (icao, detail) => `Airport ${icao}: invalid radio frequencies (${detail})`,
     root: "#root not found",
     level: (id) => `Unknown shift ${id}`,
     airport: (id) => `Unknown airport ${id}`,

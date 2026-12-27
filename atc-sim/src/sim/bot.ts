@@ -19,12 +19,17 @@ export function botTick(world: World): void {
   for (const ac of list) {
     const d = distanceToThreshold(world.idx, ac.pos);
     if (ac.controller === "DEP" || ac.pendingClearance) continue;
+    if (ac.pilot || ac.controller === "DEL") {
+      const option = world.commandOptions(ac)[0]; if (option && !option.disabledReason) world.issue(ac.id, option.command);
+      continue;
+    }
+    if (world.idx.radio.externalApproach && ac.kind === "arr" && ac.controller === "APP") continue;
     if (ac.phase === "taxi_ready") {
       if (ac.kind === "arr" && ac.controller !== "GND") world.issue(ac.id, { kind: "handoff", controller: "GND" });
       else world.issue(ac.id, { kind: "taxi", route: "main" });
       continue;
     }
-    if (ac.phase === "departure" && world.mode === "standard" && ac.altM - world.idx.def.elevationM >= ft(1500)) {
+    if (ac.phase === "departure" && world.idx.radio.has("DEP") && world.mode === "standard" && ac.altM - world.idx.def.elevationM >= ft(1500)) {
       world.issue(ac.id, { kind: "handoff", controller: "DEP" }); continue;
     }
 

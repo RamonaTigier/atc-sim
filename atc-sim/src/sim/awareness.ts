@@ -15,13 +15,15 @@ export function arrivalETA(ac: Aircraft, idx: AirportIndex): number | null {
 
 export function attentionFor(ac: Aircraft, idx: AirportIndex, mode: ControlMode = "standard"): { priority: number; text: string } {
   if (ac.pendingClearance) return { priority: 10, text: T.attention.talking };
+  if (ac.pilot) return ac.pilot.requestedAt !== null && !ac.pilot.informed && !ac.pilot.missed ? { priority: 80, text: T.attention.request } : { priority: 0, text: T.attention.pilot };
+  if (idx.radio.externalApproach && ac.kind === "arr" && ac.controller === "APP") return { priority: 0, text: T.attention.external };
   if (ac.pendingHandoff) return { priority: 5, text: T.attention.handoffPending(ac.pendingHandoff.controller) };
   if (ac.phase === "approach" && !ac.landCleared) return { priority: 100 - Math.min(50, distanceToThreshold(idx, ac.pos) / 500), text: ac.approach?.established ? mode === "standard" && ac.controller === "APP" ? T.attention.contactTower : T.attention.landing : T.attention.intercepting };
   if (ac.blockedBy) return { priority: 45, text: ac.blockedBy };
   if (ac.phase === "hold_short") return { priority: 60, text: mode === "standard" && ac.controller === "GND" ? T.attention.contactTower : T.attention.takeoff };
   if (ac.phase === "taxi_ready") return { priority: 65, text: mode === "standard" && ac.kind === "arr" && ac.controller !== "GND" ? T.attention.contactGround : !ac.standId && ac.kind === "arr" ? T.attention.noStand : T.attention.taxi };
-  if (ac.phase === "parked" && ac.kind === "dep") return { priority: 40, text: T.attention.pushback };
-  if (mode === "standard" && ac.phase === "departure" && ac.controller !== "DEP" && ac.altM - idx.def.elevationM >= ft(1500)) return { priority: 55, text: T.attention.handoffDeparture };
+  if (ac.phase === "parked" && ac.kind === "dep") return { priority: 40, text: ac.controller === "DEL" ? T.attention.clearance : T.attention.pushback };
+  if (mode === "standard" && ac.phase === "departure" && ac.controller !== "DEP" && idx.radio.has("DEP") && ac.altM - idx.def.elevationM >= ft(1500)) return { priority: 55, text: T.attention.handoffDeparture };
   if (ac.airHolding) return { priority: 35, text: T.attention.airHolding };
   return { priority: 0, text: T.attention.none };
 }

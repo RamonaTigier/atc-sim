@@ -1,6 +1,7 @@
 import { LEVELS } from "../data/levels";
 import { CHALLENGE_ID, createChallenge, normalizeChallengeSeed } from "../sim/challenge";
 import { isSavedShift, restoreShift, saveShift, type RestoreResult, type SavedShift } from "../sim/save";
+import type { AirportSize } from "../sim/types";
 import type { World } from "../sim/world";
 
 const STORAGE_KEY = "final-vector.saves.v1";
@@ -10,7 +11,7 @@ const MAX_SAVES = 12;
 /** The simulation part plus what only the interface needs. */
 export interface StoredShift extends SavedShift { voices?: unknown }
 export type Saves = Record<string, StoredShift>;
-export const saveKey = (levelId: string, seed?: string) => levelId === CHALLENGE_ID ? `${levelId}:${normalizeChallengeSeed(seed)}` : levelId;
+export const saveKey = (levelId: string, seed?: string, radio?: AirportSize) => `${levelId}${levelId === CHALLENGE_ID ? `:${normalizeChallengeSeed(seed)}` : ""}${radio ? `:${radio}` : ""}`;
 const levelFor = (save: SavedShift) => save.levelId === CHALLENGE_ID ? createChallenge(save.record.level.seed) : LEVELS.find((level) => level.id === save.levelId);
 
 export function readSaves(): Saves {
@@ -32,7 +33,7 @@ export function storeShift(world: World, levelId: string, voices?: unknown): boo
   const save = saveShift(world, levelId, Date.now());
   // Opening a shift just to look at it should not leave a saved game behind.
   if (!save.record.actions.length && world.time - world.startedAt < 30) return true;
-  return write({ ...readSaves(), [saveKey(levelId, world.level.seed)]: { ...save, voices } });
+  return write({ ...readSaves(), [saveKey(levelId, world.level.seed, world.radioPreset)]: { ...save, voices } });
 }
 
 export function removeSave(key: string): void {

@@ -17,6 +17,8 @@ Lokale ENU-Ebene, Ursprung frei wählbar (meist nahe der Pistenmitte):
 
 ### 1.2 Pflichtfelder
 
+Flughäfen sind JSON-Dateien. JSON erlaubt keine Kommentare, die Erklärungen hier also nicht mitkopieren. Vorlage ist `kestrel.json`.
+
 ```ts
 {
   id: "kestrel",            // eindeutige Kennung, Schichten verweisen darauf
@@ -25,6 +27,9 @@ Lokale ENU-Ebene, Ursprung frei wählbar (meist nahe der Pistenmitte):
   elevationM: 8,            // Platzhöhe, sie bestimmt die Aufsetzhöhe
   tower: { pos: {x, y}, heightM },   // freiwillig: Fuß des Turms und Höhe der Kanzel. Setzt das Modell und die Kamera der Ansicht „Turm“, Blick zur aktiven Piste.
                                      // Ohne Angabe kein Turmgebäude, „Turm“ zeigt dann den ganzen Flughafen
+
+  size: "regional",         // freiwillig: airfield | tower | regional | international, wählt die Standardfrequenzen
+  radio: { ... },           // freiwillig, siehe 1.7
 
   runways: [{ id, hdg, lengthM, widthM, threshold, end, exits }],
   nodes:   [{ id, pos, kind, label }],   // kind: taxi | stand | apron | exit | holding | lineup
@@ -73,8 +78,31 @@ Auch bei nur einer aktiven Richtung leitet `runwayTraffic` alle tatsächlichen N
 
 ```ts
 // src/data/airports/index.ts
-export const AIRPORTS = { kestrel: KESTREL, myport: MYPORT };
+import myport from "./myport.json";
+export const AIRPORTS = { kestrel: kestrel as AirportDef, myport: myport as AirportDef };
 ```
+
+### 1.7 Funkfrequenzen
+
+```json
+"radio": {
+  "service": "control",
+  "callName": "Kestrel",
+  "stations": [
+    { "id": "GND", "mhz": 121.7, "roles": ["GND"] },
+    { "id": "TWR", "mhz": 118.1, "roles": ["TWR"] },
+    { "id": "DEP", "mhz": 124.6, "roles": ["DEP"], "external": true }
+  ]
+}
+```
+
+- `service`: `control` = mit Freigaben, braucht eine Stelle mit `TWR`. `info` = Info-Platz, braucht `INFO` und erlaubt daneben nur `ATIS`
+- `roles`: `DEL`, `GND`, `TWR`, `APP`, `DEP`, `INFO`, `ATIS`. Mehrere Aufgaben in einer Stelle bedeuten eine gemeinsame Frequenz ohne Übergabe, zum Beispiel `["TWR", "GND"]`
+- `external: true`: Diese Stelle besetzt nicht der Spieler. Fehlt `APP`, kommt der Anflug ebenfalls von außen
+- `stands: ["S1", "S2"]` oder `runways: ["27"]` grenzen eine Stelle auf einen Bereich ein, so entstehen mehrere Boden- oder Turmfrequenzen. Eine Stelle ohne diese Angaben gilt für den Rest
+- `mhz` liegt von 118 bis unter 137 mit höchstens drei Nachkommastellen, jede Frequenz nur einmal
+- `callName` ist der Name im Funk. Ohne Angabe gilt `name`
+- Fehlt `radio`, gelten die Standards zu `size` aus `src/data/radio.ts`, ohne `size` die von `regional`. Sie sind erfunden, liegen aber im üblichen Bereich
 
 ---
 
@@ -134,6 +162,7 @@ Zum Schluss die Schicht im Array `LEVELS` in `src/data/levels.ts` eintragen, dan
 | `&view=tower\|overview\|follow\|top` | Startansicht festlegen |
 | `&mode=standard` | Standardmodus mit Rollfreigaben und Übergaben; ohne Angabe gilt „Mit Hilfe“ |
 | `&safety=guarded` | Schutz einschalten |
+| `&radio=airfield\|tower\|regional\|international` | Funkbetrieb ausprobieren, ersetzt die Frequenzen des Flughafens |
 | `&seed=KESTREL-2026` | Seed für `level=seed-challenge` |
 | `&paused=1` | Nach dem Vorspulen pausieren, praktisch für bestimmte Zeitfenster oder Screenshots |
 | `&lang=en` | Sprache festlegen (`de` oder `en`), hat Vorrang vor der gespeicherten Wahl |

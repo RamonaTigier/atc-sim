@@ -14,7 +14,7 @@ export class ReplayPlayer {
   constructor(record: ReplayRecord) {
     if (record.version !== 2) throw new Error(T.error.replayVersion);
     this.record = structuredClone(record);
-    this.world = new World(this.record.level, { mode: record.mode, recording: false, safetyMode: record.safetyMode });
+    this.world = new World(this.record.level, { mode: record.mode, radio: record.radio, recording: false, safetyMode: record.safetyMode });
     this.startTick = this.tick = Math.round(this.world.time / TICK);
     this.applyActions();
   }
@@ -34,7 +34,7 @@ export class ReplayPlayer {
   seek(seconds: number): World {
     const target = Math.min(Math.round(this.record.endedAt / TICK), Math.max(this.startTick, Math.round((Number.isFinite(seconds) ? seconds : 0) / TICK)));
     if (target >= this.tick) { this.accumulator = 0; while (this.tick < target) this.step(); return this.world; }
-    this.world = new World(this.record.level, { mode: this.record.mode, recording: false, safetyMode: this.record.safetyMode });
+    this.world = new World(this.record.level, { mode: this.record.mode, radio: this.record.radio, recording: false, safetyMode: this.record.safetyMode });
     this.cursor = 0; this.tick = this.startTick; this.accumulator = 0; this.applyActions();
     while (this.tick < target) this.step();
     return this.world;

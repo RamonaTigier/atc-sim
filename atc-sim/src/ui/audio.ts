@@ -115,6 +115,8 @@ export class RadioAudio {
     if (!call) { if (line.tone === "warn") this.cue("alert"); return; }
     if (!this.canSpeak) { if (call.speaker === "crew") this.cue("readback"); return; }
     this.queue.add(call, performance.now(), this.speed);
+    // The recording can be heard again, an urgent call cannot.
+    if (call.urgent) this.stopSample();
     this.pump();
   }
 
@@ -124,12 +126,16 @@ export class RadioAudio {
     if (this.stopVoice()) this.sampleTimer = this.later(() => this.speak(call, true), AFTER_CANCEL_MS); else this.speak(call, true);
   }
 
+  /** True while a sample or the ATIS is playing. */
+  get sampling(): boolean { return this.current?.call.id === 0; }
+  stopSample(): void { clearTimeout(this.sampleTimer); if (this.sampling) { this.stopVoice(); this.later(() => this.pump(), AFTER_CANCEL_MS); } }
+
   setPaused(paused: boolean): void {
     if (paused === (this.pausedAt !== null)) return;
     if (paused) {
       this.pausedAt = performance.now();
       // Pausing a voice is unreliable across browsers, repeating the call is not.
-      const call = this.stopVoice(); if (call) this.queue.putBack(call, this.pausedAt);
+      const call = this.stopVoice(); if (call && call.id !== 0) this.queue.putBack(call, this.pausedAt);
     } else {
       this.queue.delay(performance.now() - this.pausedAt!); this.pausedAt = null;
       this.later(() => this.pump(), AFTER_CANCEL_MS);

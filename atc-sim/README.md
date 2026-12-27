@@ -26,7 +26,9 @@ npm run radio:test # Aussprache, Funkwarteschlange, Stimmenverteilung, Klangmode
 npm run sound:ui:test # Stimmen, Lautstärken, Pause und Ausfall im Browser
 npm run view:test  # Turmblick, Wetterverlauf, Flugzeuglichter
 npm run view:ui:test # Turmkamera, Umschauen, Zoom, Wetter, Flughafen ohne Turm
-npm run accept     # Typprüfung + alle dreizehn Logikgruppen
+npm run stations:test # Frequenzen, Info-Platz, Delivery, externer Anflug, ATIS
+npm run stations:ui:test # Funkbetrieb im Browser
+npm run accept     # Typprüfung + alle vierzehn Logikgruppen
 npm run ui:test    # erst den Entwicklungsserver starten; Bedienung im Browser (Chrome/Edge nötig)
 npm run build
 ```
@@ -64,6 +66,12 @@ Deutsch ist voreingestellt, im Startmenü lässt sich Englisch wählen. Die Wahl
 - **Modus „Mit Hilfe“**: Normales Rollen läuft automatisch, Reihenfolge und Sicherheitsregeln bleiben. Gut zum Einstieg.
 - **Verkehr am Boden**: Zwei Parallelrollwege A / B. Gleiche Richtung folgt automatisch mit weichem Abbremsen, an Kreuzungen gilt Vorrang, bei genug Abstand geht es von selbst weiter. A4 ergänzt den westlichen Abrollweg, alle vier Abrollwege sind mit allen Positionen verbunden. Sind alle Positionen belegt, verlässt ein gelandetes Flugzeug zuerst die Piste und wartet dann auf einen passenden Platz.
 - **Funk mit Rückmeldung**: Anweisung → vollständige Rückmeldung → Wirkung. Auf derselben Frequenz geht es der Reihe nach, verschiedene Frequenzen laufen parallel, unten siehst du den Fortschritt. Boden lässt sich direkt nach dem Aufsetzen rufen, der Turm schon während des Rollens.
+- **Funkbetrieb**: Im Startmenü wählbar, voreingestellt sind die Frequenzen des Flughafens. Jede Art hat eigene Bestwerte und Spielstände, Übungen nutzen immer die des Flughafens.
+  - *Flugplatz: nur Info*: Eine Frequenz, keine Freigaben. Piloten bitten um Informationen und warten höchstens eine Minute. Verkehr sehen sie erst ab 4,5 km, davor hilft nur dein Hinweis. Gewertet werden beantwortete Anfragen, Starts knapp vor unbekanntem Verkehr und Durchstarts.
+  - *Klein*: Turm und Boden teilen sich eine Frequenz. Übergaben entfallen, jeder Spruch hält die anderen auf. Der Anflug kommt von außen.
+  - *Regional*: Turm und Boden getrennt, der Anflug kommt von außen.
+  - *International*: Dazu Delivery. Abflüge brauchen im Standardmodus zuerst eine Streckenfreigabe.
+- **ATIS**: Wind, Piste, Sicht und Regen auf Band, abrufbar im Funkfenster. Ändert sich das Wetter, gibt es einen neuen Kennbuchstaben. Reine Information ohne Einfluss auf die Regeln.
 - **Funkstimmen**: Bei eingeschaltetem Ton sprechen Lotse und Crews die Sprüche, deine Stimme wählst du im Startmenü unter „Deine Stimme im Funk“ (mit Probe, je Sprache gespeichert). Jedes Flugzeug bekommt eine andere und behält sie, auch nach dem Laden. Sind zu wenige Stimmen da, teilen sich Flugzeuge eine in anderer Tonlage. Es spricht immer nur einer. Durchstarten, zurückgenommene Landefreigaben und „Position halten“ kommen zuerst dran, veraltete Sprüche fallen weg, bei 4× auch normale Rückmeldungen. Pause bricht ab und wiederholt den Spruch danach. Die Stimmen kommen aus Browser und Windows. Edge bietet neben den installierten auch Online-Stimmen an und schickt dafür den Text des Funkspruchs an Microsoft. Unter ▾ lassen sie sich abschalten, ohne Internet übernimmt eine installierte Stimme. Gibt es keine passende Stimme, bleiben die Signaltöne. Die Simulation wartet nie auf den Ton.
 - **Klang**: Zu hören sind die fünf lautesten Flugzeuge, mit Leerlauf, Rollen, Startschub, Anflug, Aufsetzen und Schubumkehr. Jets und Propeller klingen verschieden, Entfernung macht leiser und dumpfer. Nahe am Boden hörst du Vögel, Gras und Vorfeld, nachts Grillen. Mit der Höhe bleibt nur Wind, beim Mitfliegen kommt Fahrtwind dazu. Wind und Böen folgen der Simulation. Während eines Funkspruchs wird alles leiser, in der Pause still.
 - **Wetter**: Morgenverkehr beginnt im Nebel, der sich auflöst. In der Verkehrswelle regnet es, bei der Betriebslage kommt ein Schauer mit den Böen, Seeds haben ihr eigenes Wetter. Alles davon ist nur zu sehen und zu hören. Von oben ist der Dunst dünner, damit der Überblick bleibt.
@@ -106,6 +114,8 @@ scripts/      Tests ohne Browser
 ```
 
 ## Testparameter
+
+`&radio=airfield|tower|regional|international` wählt den Funkbetrieb.
 
 `?level=tutorial&fast=540&bot=1&lite=1&view=tower`, Details in `../docs/CONTENT-GUIDE.md` §3.
 

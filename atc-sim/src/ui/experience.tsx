@@ -21,8 +21,8 @@ function describeAction(action: JournalAction): string {
   return T.action[cmd.kind];
 }
 
-export function FlightSteps({ ac }: { ac: Aircraft }) {
-  const progress = flightProgress(ac);
+export function FlightSteps({ ac, world }: { ac: Aircraft; world: World }) {
+  const progress = flightProgress(ac, world.idx.radio);
   return <div className="flight-steps" aria-label={T.debrief.steps}>{progress.labels.map((label, i) => <span key={label} className={i < progress.index ? "complete" : i === progress.index ? "current" : ""}><i>{i < progress.index ? "✓" : i + 1}</i>{label}</span>)}</div>;
 }
 

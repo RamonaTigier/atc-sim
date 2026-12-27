@@ -96,8 +96,8 @@ try {
   await page.click(".sound-more"); await page.click(".sound-online input"); await page.screenshot({ path: ".tmp/sound-online.png" }); await page.keyboard.press("Escape");
   assert.deepEqual(await page.$$eval("#own-voice option", (options) => options.map((option) => option.textContent)), ["Hedda", "Katja", "Stefan"]);
   await page.evaluate(() => { localStorage.setItem("kestrel.quality", "low"); }); await page.reload(); await page.waitForSelector(".cards");
-  assert.deepEqual(await page.evaluate(() => [localStorage.getItem("kestrel.quality"), localStorage.getItem("final-vector.quality")]), [null, "low"]);
-  console.log("✓ Online-Stimmen lassen sich abschalten, alte Einstellungen werden übernommen");
+  assert.deepEqual(await page.evaluate(() => [localStorage.getItem("kestrel.quality"), localStorage.getItem("final-vector.quality")]), [null, null]);
+  console.log("✓ Online-Stimmen lassen sich abschalten, Daten unter dem alten Namen werden entfernt");
 
   page = await open([]); await page.waitForSelector(".cards"); await page.click(".sound-button"); await page.click(".sound-more");
   assert.match(await page.$eval(".sound-panel", (el) => el.textContent), /keine deutsche Stimme/); await page.keyboard.press("Escape");

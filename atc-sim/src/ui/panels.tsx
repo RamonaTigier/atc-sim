@@ -4,6 +4,10 @@ import { distanceToThreshold } from "../sim/airport";
 import { arrivalETA, attentionFor, predictConflicts } from "../sim/awareness";
 import { wakeRemaining } from "../sim/runway";
 import type { Aircraft, Command, CommandOption, SimState } from "../sim/types";
+import { unseenTraffic } from "../sim/commands";
+import type { RadioAudio } from "./audio";
+import { atisAt, atisText } from "./atis";
+import { spokenText } from "./speech";
 import type { World } from "../sim/world";
 import type { ViewMode } from "../views/scene3d";
 import { recommendedCommand } from "../sim/flow";
@@ -40,18 +44,19 @@ export function TopBar(props: { snap: SimState; paused: boolean; speed: number; 
 
 export function FlightList({ snap, world, onPick }: { snap: SimState; world: World; onPick: (id: string) => void }) {
   const [filter, setFilter] = useState("ALL");
+  const stationOf = (ac: Aircraft) => ac.controller === "DEP" ? undefined : world.idx.radio.station(ac.controller, { standId: ac.standId })?.id;
   useEffect(() => setFilter("ALL"), [world]);
-  const sorted = [...snap.aircraft].filter((ac) => filter === "ALL" || ac.controller === filter).sort((a, b) => attentionFor(b, world.idx, world.mode).priority - attentionFor(a, world.idx, world.mode).priority || distanceToThreshold(world.idx, a.pos) - distanceToThreshold(world.idx, b.pos));
+  const sorted = [...snap.aircraft].filter((ac) => filter === "ALL" || stationOf(ac) === filter).sort((a, b) => attentionFor(b, world.idx, world.mode).priority - attentionFor(a, world.idx, world.mode).priority || distanceToThreshold(world.idx, a.pos) - distanceToThreshold(world.idx, b.pos));
   const pending = world.pendingFlights().slice(0, 3);
   return <div className="panel flights"><div className="panel-title"><span>{T.flights.title}</span><span>{T.flights.count(snap.aircraft.length)}</span></div>
-    <div className="seat-tabs">{["ALL", "APP", "TWR", "GND"].map((seat) => <button key={seat} className={filter === seat ? "on" : ""} onClick={() => setFilter(seat)}>{seat === "ALL" ? T.flights.all : seat}<span>{snap.aircraft.filter((ac) => seat === "ALL" || ac.controller === seat).length}</span></button>)}</div>
+    <div className="seat-tabs">{["ALL", ...world.idx.radio.own.map((station) => station.id).reverse()].map((seat) => <button key={seat} title={stationTitle(world, seat)} className={filter === seat ? "on" : ""} onClick={() => setFilter(seat)}>{seat === "ALL" ? T.flights.all : seat}<span>{snap.aircraft.filter((ac) => seat === "ALL" || stationOf(ac) === seat).length}</span></button>)}</div>
     <DispatchSummary world={world} onPick={onPick} />
     <div className="flight-rows">{sorted.length === 0 && <div className="empty">{T.flights.empty}</div>}{sorted.map((ac) => {
       const attention = attentionFor(ac, world.idx, world.mode); const eta = arrivalETA(ac, world.idx);
       const operational = ac.controller === "TWR" && (ac.phase === "hold_short" || ac.phase === "approach") ? world.operations.blockReason(world, ac) : undefined;
       const conflict = snap.conflicts.some((c) => c.split("|").includes(ac.id));
       return <button key={ac.id} className={`row ${ac.id === snap.selectedId ? "sel" : ""} ${conflict ? "conflict" : ""}`} onClick={() => onPick(ac.id)}>
-        <span className="cs">{ac.callsign}<small>{ac.kind === "arr" ? "↙" : "↗"}</small></span><span className="ty">{ac.typeId} · {ac.controller}</span>
+        <span className="cs">{ac.callsign}<small>{ac.kind === "arr" ? "↙" : "↗"}</small></span><span className="ty">{ac.typeId} · {ac.controller === "DEP" ? "DEP" : stationOf(ac) ?? ac.controller}</span>
         <span className="ph">{phaseLabel(ac)}</span><span className="rt">{eta === null ? ac.kind === "arr" ? ac.standId ?? "" : fmtAlt(ac.altM) : `ETA ${fmtDuration(eta)}`}</span>
         {attention.priority > 0 && <span title={operational} className={`row-action ${attention.priority >= 60 ? "urgent" : ""}`}>{operational ? operational.split(", ")[0] : attention.text}</span>}
       </button>;
@@ -60,32 +65,47 @@ export function FlightList({ snap, world, onPick }: { snap: SimState; world: Wor
   </div>;
 }
 
-export function RadioLog({ snap, baseClock }: { snap: SimState; baseClock: number }) {
+/** "Turm + Boden · 118.505 MHz" */
+function stationTitle(world: World, id: string): string | undefined {
+  const station = world.idx.radio.stations.find((item) => item.id === id);
+  return station && T.station.title(station.roles.map((role) => T.station.name(role)).join(" + "), station.mhz);
+}
+
+export function RadioLog({ snap, world, audio }: { snap: SimState; world: World; audio: RadioAudio }) {
+  const baseClock = world.level.startClockMin, { radio } = world.idx, atisStation = radio.stations.find((station) => station.roles.includes("ATIS"));
+  const atis = atisStation && atisAt(world.level, snap.time);
+  const playAtis = () => audio.sampling ? audio.stopSample() : audio.sample({ id: 0, callsign: "ATIS", speaker: "crew", report: true, urgent: false, text: spokenText(atisText(atis!, radio.callName, world.idx.runway.id, baseClock)), seconds: null });
   const ref = useRef<HTMLDivElement>(null); const follow = useRef(true);
   useEffect(() => { if (ref.current && follow.current) ref.current.scrollTop = ref.current.scrollHeight; }, [snap.radio.at(-1)?.id]);
   const live = snap.radio.filter((line) => line.endsAt !== undefined && line.t <= snap.time && line.endsAt > snap.time);
-  return <div className="panel radio"><div className="panel-title"><span>{T.radioLog.title}</span><span>APP · TWR · GND</span></div>{live.map((line) => <div key={line.id} className="radio-live"><b>{line.channel} · {line.seat === "PILOT" ? T.radioLog.pilot : T.radioLog.controller}</b><span>{line.callsign} · {Math.ceil(line.endsAt! - snap.time)}s</span><progress max={line.endsAt! - line.t} value={snap.time - line.t} /></div>)}
+  return <div className="panel radio"><div className="panel-title"><span>{T.radioLog.title}</span><span className="radio-stations">{radio.own.map((station) => <i key={station.id} title={stationTitle(world, station.id)}>{station.id} {station.mhz}</i>)}</span></div>
+    {atis && <div className="atis" title={atisText(atis, radio.callName, world.idx.runway.id, baseClock)}><b>{T.atis.title(atis.letter)}</b><span>{atisStation.mhz}</span><button className="ghost" onClick={playAtis}>{audio.sampling ? `■ ${T.atis.stop}` : `▶ ${T.atis.play}`}</button></div>}
+    {live.map((line) => <div key={line.id} className="radio-live"><b>{line.channel} · {line.seat === "PILOT" ? T.radioLog.pilot : radio.service === "info" ? T.radioLog.info : T.radioLog.controller}</b><span>{line.callsign} · {Math.ceil(line.endsAt! - snap.time)}s</span><progress max={line.endsAt! - line.t} value={snap.time - line.t} /></div>)}
     <div className="radio-body" ref={ref} onScroll={() => { const el = ref.current!; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 30; }}>
-      {snap.radio.map((line) => <div key={line.id} className={`line ${line.tone}`}><span className="t">{fmtClock(baseClock + Math.floor(line.t / 60))}</span><span className="from">{line.seat}</span><span className="txt">{line.callsign !== "—" ? `${line.callsign} ` : ""}{line.text}</span></div>)}
+      {snap.radio.map((line) => <div key={line.id} className={`line ${line.tone}`}><span className="t">{fmtClock(baseClock + Math.floor(line.t / 60))}</span><span className="from">{line.seat === "PILOT" ? line.seat : line.station ?? line.seat}</span><span className="txt">{line.callsign !== "—" ? `${line.callsign} ` : ""}{line.text}</span></div>)}
     </div>
   </div>;
 }
 
 export function guidanceFor(ac: Aircraft, world: World): string {
+  const { radio } = world.idx, mhz = (role: "GND" | "TWR" | "DEP") => radio.mhz(role, { standId: ac.standId });
+  if (ac.pilot && !ac.blockedBy) return ac.controller === "DEP" ? T.guide.departed : !ac.pilot.informed && !ac.pilot.missed && ac.pilot.requestedAt !== null ? T.guide.pilotRequest : unseenTraffic(ac, world).length ? T.guide.pilotTraffic : T.guide.pilot;
+  if (radio.externalApproach && ac.kind === "arr" && ac.controller === "APP") return T.guide.external;
+  const shared = radio.same("GND", "TWR", { standId: ac.standId });
   if (ac.blockedBy) return T.guide.blocked(ac.blockedBy);
   if (ac.airHolding) return T.guide.airHolding;
   switch (ac.phase) {
     case "arrival": return T.guide.arrival;
-    case "approach": return ac.landCleared ? T.guide.landCleared : !ac.approach?.established ? T.guide.intercepting : ac.controller === "APP" && world.mode === "standard" ? T.guide.contactTower : T.guide.clearLanding;
-    case "parked": return ac.kind === "dep" ? T.guide.parkedDep : T.guide.parkedArr;
+    case "approach": return ac.landCleared ? T.guide.landCleared : !ac.approach?.established ? radio.same("APP", "TWR") ? T.guide.interceptingShared : T.guide.intercepting : ac.controller === "APP" && world.mode === "standard" ? T.guide.contactTower(mhz("TWR")) : T.guide.clearLanding;
+    case "parked": return ac.controller === "DEL" ? T.guide.delivery : ac.kind === "dep" ? T.guide.parkedDep : T.guide.parkedArr;
     case "pushback": return T.guide.pushback;
-    case "taxi_ready": return ac.kind === "arr" && ac.controller !== "GND" && world.mode === "standard" ? T.guide.contactGround : T.guide.taxiReady;
-    case "taxi_out": return ac.holding ? T.guide.taxiHolding : T.guide.taxiOut;
-    case "hold_short": return ac.controller !== "TWR" && world.mode === "standard" ? T.guide.holdShortContact : T.guide.holdShort;
+    case "taxi_ready": return ac.kind === "arr" && ac.controller !== "GND" && world.mode === "standard" ? T.guide.contactGround(mhz("GND")) : T.guide.taxiReady;
+    case "taxi_out": return ac.holding ? T.guide.taxiHolding : shared ? T.guide.taxiOutShared : T.guide.taxiOut;
+    case "hold_short": return ac.controller !== "TWR" && world.mode === "standard" ? T.guide.holdShortContact(mhz("TWR")) : T.guide.holdShort;
     case "lineup": return ac.takeoffPending ? T.guide.lineupCleared : T.guide.lineup;
     case "landing": return T.guide.landing;
     case "taxi_in": return world.runwayOccupantId === ac.id ? T.guide.vacating : T.guide.taxiIn;
-    case "departure": return ac.controller === "DEP" ? T.guide.departed : T.guide.departure;
+    case "departure": return ac.controller === "DEP" ? T.guide.departed : radio.has("DEP") ? T.guide.departure(mhz("DEP")) : T.guide.leaving;
     default: return T.guide.fallback;
   }
 }
@@ -101,8 +121,8 @@ export function CommandStrip({ ac, world, options, onCmd, onPlanRoute }: { ac: A
   const pending = ac.pendingClearance;
   const delay = Math.max(0, world.time - ac.scheduledMovementAt);
   const showOpportunity = ac.kind === "dep" && (ac.phase === "hold_short" || ac.phase === "lineup");
-  return <div className="strip"><div className="strip-info"><div className="strip-head"><b>{ac.callsign}</b><span>{ac.typeId} · {ac.controller}</span><span className="phase">{phaseLabel(ac)}</span></div><div className="strip-metrics"><Metric label={T.strip.altitude} value={fmtAlt(ac.altM)} /><Metric label={T.strip.speed} value={`${fmtSpd(ac.gs)}kt`} /><Metric label={T.strip.heading} value={fmtHdg(ac.hdg)} /><Metric label={T.strip.distance} value={fmtDist(distanceToThreshold(world.idx, ac.pos))} /></div></div>
-    <div className="command-workflow"><FlightSteps ac={ac} /><span className={`flight-delay ${delay > 60 ? "late" : ""}`}>{ac.scored.departed || ac.scored.landed ? T.strip.done : delay > 0 ? T.strip.late(fmtDuration(delay)) : T.strip.target(fmtClock(world.level.startClockMin + ac.scheduledMovementAt / 60))}</span></div>
+  return <div className="strip"><div className="strip-info"><div className="strip-head"><b>{ac.callsign}</b><span>{ac.typeId} · {ac.controller === "DEP" ? "DEP" : world.idx.radio.station(ac.controller, { standId: ac.standId })?.id ?? ac.controller}</span><span className="phase">{phaseLabel(ac)}</span></div><div className="strip-metrics"><Metric label={T.strip.altitude} value={fmtAlt(ac.altM)} /><Metric label={T.strip.speed} value={`${fmtSpd(ac.gs)}kt`} /><Metric label={T.strip.heading} value={fmtHdg(ac.hdg)} /><Metric label={T.strip.distance} value={fmtDist(distanceToThreshold(world.idx, ac.pos))} /></div></div>
+    <div className="command-workflow"><FlightSteps ac={ac} world={world} /><span className={`flight-delay ${delay > 60 ? "late" : ""}`}>{ac.scored.departed || ac.scored.landed ? T.strip.done : delay > 0 ? T.strip.late(fmtDuration(delay)) : T.strip.target(fmtClock(world.level.startClockMin + ac.scheduledMovementAt / 60))}</span></div>
     {pending ? <div className="clearance-progress" role="status"><b>{world.time < pending.startsAt ? T.strip.waitChannel : world.time < pending.readbackAt ? T.strip.controller : T.strip.readback} · {T.strip.confirmIn(Math.ceil(pending.commitAt - world.time))}</b><span>{T.strip.effective(pending.radio)}</span><progress max={pending.commitAt - pending.startsAt} value={Math.max(0, world.time - pending.startsAt)} /></div> : showOpportunity ? <DepartureOpportunity ac={ac} world={world} /> : <div className={`guidance ${blocked ? "blocked" : warning ? "warning" : ""}`}>{blocked?.disabledReason ?? (warning ? T.strip.risk(warning) : guidanceFor(ac, world))}</div>}
     {ac.pendingHandoff && <div className="handoff-pending" role="status">{T.strip.handoff(ac.pendingHandoff.controller)}</div>}
     <div className="strip-cmds">{recommended && <button title={recommended.warning} className={`cmd primary recommended-command ${recommended.warning ? "warning" : ""}`} onClick={() => onCmd(recommended.command)}><kbd>E</kbd>{recommended.warning ? "⚠ " : ""}{recommended.label}</button>}{options.length === 0 && <span className="none">{T.strip.executing}</span>}{[...groups].map(([group, list]) => <div key={group} className="cmd-group"><span className="gname">{group}</span>{list.map((option) => <button key={option.key} disabled={!!option.disabledReason} title={option.disabledReason ?? option.warning} className={`cmd ${option.tone ?? ""} ${option.warning ? "warning" : ""}`} onClick={() => onCmd(option.command)}>{option.warning ? "⚠ " : ""}{option.label}</button>)}</div>)}{ac.phase === "taxi_ready" && <button disabled={!!pending} className="cmd" onClick={onPlanRoute}>{T.strip.planRoute}</button>}{options.some((option) => (advanced.includes(option.group) || option.command.kind === "pushback") && option.key !== recommended?.key) && <button className={`cmd vector-toggle ${expanded ? "on" : ""}`} aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>{ac.phase === "parked" ? expanded ? T.strip.lessPushback : T.strip.otherPushback : expanded ? T.strip.lessVectors : T.strip.vectors}</button>}</div>
@@ -118,7 +138,7 @@ export function Operations({ world, snap, onPick, onPlan, onInspect, readOnly = 
   const wind = runwayWind(snap.weather, world.idx.runway.hdg);
   return <div className="operations"><div className={`runway-state ${closure ? "closed" : occupant || wake > 0 ? "occupied" : ""}`}><span className="status-dot" /> RWY 27 · {closure ? closure.stage === "active" ? T.status.closed(fmtDuration(closure.endsAt! - snap.time)) : T.status.closing : occupant ? `${occupant.callsign} ${occupant.phase === "approach" ? T.status.reserved : T.status.occupied}` : wake > 0 ? T.status.wake(Math.ceil(wake)) : T.status.free}</div>
     <div className="weather"><span className="wind-arrow" style={{ transform: `rotate(${snap.weather.dirDeg + 180}deg)` }}>↑</span> {T.status.wind} {world.windDirDeg}° / {world.windKt}{snap.weather.gustKt! > world.windKt ? `G${snap.weather.gustKt}` : ""}kt · {T.status.crosswind(T.common.decimal(wind.crosswindKt))} · {T.status.remaining(Math.max(0, Math.ceil(world.level.durationMin - snap.time / 60)))}</div>
-    <div className="plan-compact"><button className="plan-open" onClick={onPlan}>{T.status.plan} <b>{snap.runwayPlan.length || "＋"}</b></button>{snap.runwayPlan.slice(0, 2).map((entry) => <button key={entry.aircraftId} onClick={() => onPick(entry.aircraftId)}>{entry.position}. {entry.callsign} <span>{entry.kind === "arr" ? "↙" : "↗"}{entry.committed ? ` ${T.status.cleared}` : ""}</span></button>)}{world.level.seed && <span className="seed-label" title={T.status.seedTitle(world.level.seed)}>{T.status.seed} {world.level.seed}</span>}</div>
+    <div className="plan-compact">{/* Pilots decide their own order where nobody controls. */ world.idx.radio.service === "control" && <button className="plan-open" onClick={onPlan}>{T.status.plan} <b>{snap.runwayPlan.length || "＋"}</b></button>}{snap.runwayPlan.slice(0, 2).map((entry) => <button key={entry.aircraftId} onClick={() => onPick(entry.aircraftId)}>{entry.position}. {entry.callsign} <span>{entry.kind === "arr" ? "↙" : "↗"}{entry.committed ? ` ${T.status.cleared}` : ""}</span></button>)}{world.level.seed && <span className="seed-label" title={T.status.seedTitle(world.level.seed)}>{T.status.seed} {world.level.seed}</span>}</div>
     {inbound.length > 0 && <div className="arrival-sequence"><span>{T.status.inbound}</span>{inbound.map(({ ac, eta }, i) => <button key={ac.id} onClick={() => onPick(ac.id)}><b>{i + 1}</b> {ac.callsign} <em>{Math.floor(eta! / 60)}:{String(Math.floor(eta! % 60)).padStart(2, "0")}</em></button>)}</div>}
     <OperationBoard world={world} snap={snap} onInspect={onInspect} readOnly={readOnly} focusToken={focusToken} />
     {predictions.slice(0, 1).map((p) => <button key={p.a + p.b} className="prediction-warning" onClick={() => onPick(p.a)}>{T.status.conflict(Math.ceil(p.inSec))}</button>)}

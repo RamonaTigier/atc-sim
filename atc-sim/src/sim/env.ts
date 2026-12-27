@@ -29,6 +29,8 @@ export interface SimEnv {
   countGoAround(ac: Aircraft): void;
   countService(ac: Aircraft): void;
   countHandoff(ac: Aircraft): void;
+  /** Uncontrolled airfield: a pilot got an answer, or gave up waiting for one, or did not know about traffic */
+  countRequest(ac: Aircraft, answered: boolean, text?: string): void;
   addViolation(ac: Aircraft, reason: string, points: number): void;
   occupyRunway(ac: Aircraft): void;
   vacateRunway(ac: Aircraft): void;

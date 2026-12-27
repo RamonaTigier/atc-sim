@@ -1,4 +1,4 @@
-import type { Command, ControlMode, LevelDef, SafetyMode } from "./types";
+import type { AirportSize, Command, ControlMode, LevelDef, SafetyMode } from "./types";
 
 export type PlanEdit = "add" | "remove" | "up" | "down";
 export type JournalAction = { tick: number; aircraftId: string; callsign: string } & (
@@ -8,6 +8,8 @@ export interface ReplayRecord {
   version: 2;
   level: LevelDef;
   mode: ControlMode;
+  /** Frequencies chosen instead of the airport's own */
+  radio?: AirportSize;
   safetyMode?: SafetyMode;
   endedAt: number;
   actions: JournalAction[];

@@ -6,11 +6,33 @@ import { taxiRoute, lineupRoute, pushbackRoute } from "./ground";
 import { fromBearing } from "./vec";
 import { permissionError, runwayWarning } from "./runway";
 import { completeHandoff } from "./radio";
-import type { Aircraft, Command, CommandOption, CommandResult, Seat } from "./types";
+import { awareOf } from "./pilots";
+import type { Aircraft, Command, CommandOption, CommandResult, Controller, Seat } from "./types";
 import { ft, kt, norm360, toFt } from "./units";
 import { T } from "../i18n";
 
 const pad3 = (n: number) => String(Math.round(norm360(n))).padStart(3, "0");
+
+const freq = (env: SimEnv, ac: Aircraft, role: Controller) => env.idx.radio.mhz(role, { standId: ac.standId });
+/** Is somebody else responsible right now, or are pilots on their own? */
+const hands = (ac: Aircraft, env: SimEnv) => env.idx.radio.service === "info" || env.idx.radio.externalApproach && ac.kind === "arr" && ac.controller === "APP";
+
+/** Traffic worth mentioning to a pilot who has not seen it and has not been told. */
+export function unseenTraffic(ac: Aircraft, env: SimEnv): Aircraft[] {
+  if (!ac.pilot || !["taxi_out", "hold_short", "arrival", "approach"].includes(ac.phase)) return [];
+  const { idx } = env, own = distanceToThreshold(idx, ac.pos);
+  return env.aircraftList().filter((other) => other.id !== ac.id && ["arrival", "approach"].includes(other.phase) && !awareOf(ac, other) &&
+    (ac.kind === "dep" ? distanceToThreshold(idx, other.pos) < 16_000 : distanceToThreshold(idx, other.pos) < own && own - distanceToThreshold(idx, other.pos) < 12_000))
+    .sort((a, b) => ac.kind === "dep" ? distanceToThreshold(idx, a.pos) - distanceToThreshold(idx, b.pos) : distanceToThreshold(idx, b.pos) - distanceToThreshold(idx, a.pos)).slice(0, 2);
+}
+
+function infoCommands(ac: Aircraft, env: SimEnv): CommandOption[] {
+  if (!ac.pilot || ac.controller === "DEP") return [];
+  const out: CommandOption[] = [];
+  if (!ac.pilot.informed && ac.pilot.requestedAt !== null && ["parked", "arrival", "approach"].includes(ac.phase)) out.push({ key: "field-info", label: T.cmd.fieldInfo, group: T.group.info, command: { kind: "fieldInfo" }, tone: "primary" });
+  for (const other of unseenTraffic(ac, env)) out.push({ key: `traffic-${other.id}`, label: T.cmd.traffic(other.callsign, Math.round(distanceToThreshold(env.idx, other.pos) / 1000)), group: T.group.info, command: { kind: "traffic", about: other.id }, tone: out.length ? undefined : "primary" });
+  return out;
+}
 
 /** Contextual command strip: options are controller phrases generated from the aircraft's current state */
 function phaseCommands(ac: Aircraft, env: SimEnv): CommandOption[] {
@@ -21,13 +43,14 @@ function phaseCommands(ac: Aircraft, env: SimEnv): CommandOption[] {
   if (ac.controller === "DEP") return out;
   if (ac.phase === "taxi_ready") {
     if (ac.kind === "arr" && env.mode === "standard" && ac.controller !== "GND") {
-      return [{ key: "contact-gnd", label: T.cmd.contact("GND"), group: T.group.handoff, command: { kind: "handoff", controller: "GND" }, tone: "primary" }];
+      return [{ key: "contact-gnd", label: T.cmd.contact("GND", freq(env, ac, "GND")), group: T.group.handoff, command: { kind: "handoff", controller: "GND" }, tone: "primary" }];
     }
     out.push({ key: "taxi-main", label: ac.kind === "dep" ? T.cmd.taxiDep : T.cmd.taxiArr(ac.standId), group: T.group.taxi, command: { kind: "taxi", route: "main" }, tone: "primary", disabledReason: ac.kind === "arr" && !ac.standId ? T.cmd.noStand : undefined });
     return out;
   }
 
   if (ac.phase === "parked" && ac.kind === "dep") {
+    if (ac.controller === "DEL") return [{ key: "clearance", label: T.cmd.clearance, group: T.group.delivery, command: { kind: "clearance" }, tone: "primary" }];
     for (const hdg of [0, 90, 180, 270]) {
       out.push({ key: `push-${hdg}`, label: T.cmd.pushback(compassSector(hdg)), group: T.group.ground, command: { kind: "pushback", hdg }, tone: hdg === 180 ? "primary" : undefined });
     }
@@ -45,7 +68,7 @@ function phaseCommands(ac: Aircraft, env: SimEnv): CommandOption[] {
   }
 
   if (ac.phase === "hold_short") {
-    if (env.mode === "standard" && ac.controller !== "TWR") return [{ key: "contact-twr", label: T.cmd.contact("TWR"), group: T.group.handoff, command: { kind: "handoff", controller: "TWR" }, tone: "primary" }];
+    if (env.mode === "standard" && ac.controller !== "TWR") return [{ key: "contact-twr", label: T.cmd.contact("TWR", freq(env, ac, "TWR")), group: T.group.handoff, command: { kind: "handoff", controller: "TWR" }, tone: "primary" }];
     out.push({ key: "lineup", label: T.cmd.lineup, group: T.group.runway, command: { kind: "lineup" }, disabledReason: permissionError(env, ac), warning: runwayWarning(env, ac) });
     out.push({ key: "takeoff", label: T.cmd.takeoff, group: T.group.runway, command: { kind: "takeoff" }, tone: "primary", disabledReason: permissionError(env, ac), warning: runwayWarning(env, ac) });
     return out;
@@ -65,7 +88,7 @@ function phaseCommands(ac: Aircraft, env: SimEnv): CommandOption[] {
 
   if (ac.phase === "approach" && ac.approach) {
     if (env.mode === "standard" && ac.controller !== "TWR") {
-      out.push({ key: "contact-twr", label: T.cmd.contact("TWR"), group: T.group.handoff, command: { kind: "handoff", controller: "TWR" }, tone: "primary" });
+      out.push({ key: "contact-twr", label: T.cmd.contact("TWR", freq(env, ac, "TWR")), group: T.group.handoff, command: { kind: "handoff", controller: "TWR" }, tone: "primary" });
       out.push({ key: "goaround", label: T.cmd.goAround, group: T.group.approach, command: { kind: "goAround" }, tone: "danger" });
       return out;
     }
@@ -121,11 +144,11 @@ function phaseCommands(ac: Aircraft, env: SimEnv): CommandOption[] {
 }
 
 export function availableCommands(ac: Aircraft, env: SimEnv): CommandOption[] {
-  const out = phaseCommands(ac, env);
-  if (env.mode === "standard" && ac.controller !== "DEP") {
-    if (ac.kind === "dep" && ac.phase === "taxi_out" && ac.controller === "GND") out.push({ key: "contact-twr", label: T.cmd.contactEarly("TWR"), group: T.group.handoff, command: { kind: "handoff", controller: "TWR" } });
-    if (ac.kind === "dep" && ac.controller === "TWR" && ["hold_short", "lineup", "takeoff", "departure"].includes(ac.phase)) out.push({ key: "contact-dep", label: ac.phase === "departure" ? T.cmd.contact("DEP") : T.cmd.contactEarly("DEP"), group: T.group.handoff, command: { kind: "handoff", controller: "DEP" }, tone: "primary" });
-    if (ac.kind === "arr" && ac.controller !== "GND" && ["landing", "taxi_in"].includes(ac.phase)) out.push({ key: "contact-gnd", label: T.cmd.contact("GND"), group: T.group.handoff, command: { kind: "handoff", controller: "GND" } });
+  const out = env.idx.radio.service === "info" ? infoCommands(ac, env) : hands(ac, env) ? [] : phaseCommands(ac, env);
+  if (env.mode === "standard" && ac.controller !== "DEP" && !hands(ac, env)) {
+    if (ac.kind === "dep" && ac.phase === "taxi_out" && ac.controller === "GND") out.push({ key: "contact-twr", label: T.cmd.contactEarly("TWR", freq(env, ac, "TWR")), group: T.group.handoff, command: { kind: "handoff", controller: "TWR" } });
+    if (ac.kind === "dep" && ac.controller === "TWR" && env.idx.radio.has("DEP") && ["hold_short", "lineup", "takeoff", "departure"].includes(ac.phase)) out.push({ key: "contact-dep", label: ac.phase === "departure" ? T.cmd.contact("DEP", freq(env, ac, "DEP")) : T.cmd.contactEarly("DEP", freq(env, ac, "DEP")), group: T.group.handoff, command: { kind: "handoff", controller: "DEP" }, tone: "primary" });
+    if (ac.kind === "arr" && ac.controller !== "GND" && ["landing", "taxi_in"].includes(ac.phase)) out.push({ key: "contact-gnd", label: T.cmd.contact("GND", freq(env, ac, "GND")), group: T.group.handoff, command: { kind: "handoff", controller: "GND" } });
   }
   return out.map((option) => ({ ...option, disabledReason: ac.pendingClearance ? T.cmd.talking : option.command.kind === "handoff" && ac.pendingHandoff ? T.cmd.handoffPending : option.disabledReason }));
 }
@@ -136,7 +159,7 @@ type SimEnvFunctionKeys = {
 
 /** Methods replaced by no-ops during a preview (writes only). Register new write methods here first. */
 const PREVIEW_NOOP_KEYS = [
-  "say", "notify", "countLanding", "countTakeoff", "countGoAround", "countService", "countHandoff",
+  "say", "notify", "countLanding", "countTakeoff", "countGoAround", "countService", "countHandoff", "countRequest",
   "addViolation", "occupyRunway", "vacateRunway", "finish",
 ] as const satisfies readonly SimEnvFunctionKeys[];
 
@@ -158,7 +181,7 @@ export function previewCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
   const overrides: Partial<Record<(typeof PREVIEW_NOOP_KEYS)[number], () => void>> = {};
   for (const key of PREVIEW_NOOP_KEYS) overrides[key] = noop;
   const preview = Object.assign(Object.create(env) as SimEnv, overrides, { groundLocks: new Map(env.groundLocks) });
-  return executeCommand(preview, { ...ac, pos: { ...ac.pos }, approach: ac.approach ? { ...ac.approach } : null, scored: { ...ac.scored } }, cmd);
+  return executeCommand(preview, { ...ac, pos: { ...ac.pos }, approach: ac.approach ? { ...ac.approach } : null, pilot: ac.pilot ? { ...ac.pilot, known: [...ac.pilot.known] } : null, scored: { ...ac.scored } }, cmd);
 }
 
 function reject(reason: string): CommandResult {
@@ -280,6 +303,7 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
     case "pushback": {
       if (ac.phase !== "parked") return reject(T.reject.alreadyPushed);
       if (ac.kind !== "dep") return reject(T.reject.arrivalPushback);
+      if (ac.controller === "DEL") return reject(T.reject.clearanceFirst);
       const stand = idx.stands.get(ac.standId ?? "");
       if (!stand) return reject(T.reject.noStandAssigned);
       const apron = idx.adjacency.get(stand.node)?.find((edge) => idx.nodes.get(edge.to)?.kind === "apron");
@@ -313,7 +337,28 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
       if (!valid || ac.controller === cmd.controller) return reject(T.reject.handoffPhase);
       ac.pendingHandoff = { controller: cmd.controller, confirmedAt: env.time };
       completeHandoff(ac, env);
-      return { ok: true, seat: sourceSeat, radio: T.radio.contact(cmd.controller) };
+      return { ok: true, seat: sourceSeat, radio: T.radio.contact(cmd.controller, freq(env, ac, cmd.controller)) };
+    }
+
+    case "clearance": {
+      if (ac.controller !== "DEL" || ac.phase !== "parked") return reject(T.reject.clearancePhase);
+      const from = env.idx.radio.station("DEL"), ground = env.idx.radio.station("GND", { standId: ac.standId });
+      ac.routeCleared = true; ac.controller = "GND"; env.countHandoff(ac);
+      return { ok: true, seat: "DEL", radio: T.radio.clearance(idx.def.departure[0]!, 5000, squawk(ac.callsign), from?.id === ground?.id ? "" : T.radio.contact("GND", freq(env, ac, "GND"))) };
+    }
+
+    case "fieldInfo": {
+      if (!ac.pilot || ac.pilot.informed) return reject(T.reject.noRequest);
+      ac.pilot.informed = true; ac.pilot.waitUntil = env.time + 5;
+      if (!ac.pilot.missed) env.countRequest(ac, true);
+      return { ok: true, seat: "INFO", radio: T.radio.fieldInfo(rwy, pad3(env.windDirDeg), Math.round(env.windKt), Math.round(env.windGustKt ?? env.windKt)) };
+    }
+
+    case "traffic": {
+      const other = env.aircraftList().find((item) => item.id === cmd.about);
+      if (!ac.pilot || !other || other.id === ac.id) return reject(T.reject.noTraffic);
+      if (!ac.pilot.known.includes(other.id)) ac.pilot.known.push(other.id);
+      return { ok: true, seat: "INFO", radio: T.radio.traffic(other.callsign, Math.max(1, Math.round(distanceToThreshold(idx, other.pos) / 1000)), other.phase === "approach") };
     }
 
     case "holdAir": {
@@ -358,8 +403,14 @@ function compassSector(hdg: number): number {
   return Math.round(norm360(hdg) / 45) % 8;
 }
 
+/** Transponder code from the callsign: four digits from 0 to 7, never an emergency code. */
+export function squawk(callsign: string): string {
+  const hash = [...callsign].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7);
+  return `${1 + hash % 6}${[3, 6, 9].map((shift) => (hash >>> shift) % 8).join("")}`;
+}
+
 /** Pilot readback text */
-export function readbackText(ac: Aircraft, cmd: Command): string {
+export function readbackText(ac: Aircraft, cmd: Command, env: SimEnv): string {
   const reply = (text: string) => `${text}, ${ac.callsign}`;
   switch (cmd.kind) {
     case "heading":
@@ -391,7 +442,10 @@ export function readbackText(ac: Aircraft, cmd: Command): string {
     case "exit":
       return reply(T.radio.rbExit);
     case "taxi": return reply(T.radio.rbTaxi);
-    case "handoff": return reply(T.radio.rbContact(cmd.controller));
+    case "handoff": return reply(T.radio.rbContact(cmd.controller, freq(env, ac, cmd.controller)));
+    case "clearance": return reply(T.radio.rbClearance(env.idx.def.departure[0]!, 5000, squawk(ac.callsign)));
+    case "fieldInfo": return reply(T.radio.rbFieldInfo(env.idx.runway.id));
+    case "traffic": return reply(T.radio.rbTraffic);
     case "holdAir": return reply(T.radio.rbHoldAir);
   }
 }
@@ -411,6 +465,11 @@ export function seatOf(cmd: Command): Seat {
     case "goAround":
     case "exit":
       return "TWR";
+    case "clearance":
+      return "DEL";
+    case "fieldInfo":
+    case "traffic":
+      return "INFO";
     default:
       return "APP";
   }

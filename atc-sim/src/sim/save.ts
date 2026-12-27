@@ -2,7 +2,7 @@ import type { ReplayRecord } from "./journal";
 import type { LevelDef } from "./types";
 import { TICK, World } from "./world";
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 /** Where every aircraft was when saving. Compared after loading to detect changed rules. */
 interface Checkpoint { callsign: string; phase: string; controller: string; x: number; y: number; altM: number }
@@ -57,7 +57,7 @@ export function restoreShift(save: SavedShift, level: LevelDef): RestoreResult {
   try {
     const { record } = save;
     if (rulesOf(record.level) !== rulesOf(level) || record.endedAt > level.durationMin * 60) return { ok: false };
-    const world = new World(level, { mode: record.mode, safetyMode: record.safetyMode });
+    const world = new World(level, { mode: record.mode, radio: record.radio, safetyMode: record.safetyMode });
     const end = Math.round(record.endedAt / TICK);
     let tick = Math.round(world.time / TICK), cursor = 0;
     for (;;) {

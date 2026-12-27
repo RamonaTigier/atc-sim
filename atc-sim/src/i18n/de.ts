@@ -6,8 +6,8 @@
  * radio calls lives in src/sim/radio.ts.
  */
 const compass = ["Nord", "Nordost", "Ost", "Südost", "Süd", "Südwest", "West", "Nordwest"] as const;
-type Seat = "APP" | "GND" | "TWR" | "DEP";
-const contact = { APP: "Anflug rufen", GND: "Boden rufen 121.7", TWR: "Turm rufen 118.1", DEP: "Abflug rufen 124.6" };
+/** Spoken names of the tasks. Frequencies come from the airport data. */
+const station: Record<string, string> = { DEL: "Delivery", GND: "Boden", TWR: "Turm", APP: "Anflug", DEP: "Abflug", INFO: "Info", ATIS: "ATIS" };
 
 export const de = {
   common: {
@@ -51,6 +51,9 @@ export const de = {
   },
 
   grade: {
+    infoS: "Alle gut informiert, niemand musste durchstarten",
+    infoA: "Gut informiert, mit kleinen Lücken",
+    infoB: "Geschafft, aber Piloten fehlten Informationen",
     unsafe: "Mehr auf Sicherheitsabstände achten, zuerst den Verkehr beruhigen",
     s: "Sicher, effizient und vollständig abgewickelt",
     a: "Schicht geschafft, mit etwas Luft nach oben",
@@ -76,6 +79,9 @@ export const de = {
   steps: {
     dep: ["Pushback", "Rollen", "Turm", "Start", "Übergabe"],
     arr: ["Anflug", "Turm", "Landung", "Abrollen", "Position"],
+    holding: "Rollhalt",
+    final: "Endanflug",
+    away: "Abflug",
   },
 
   attention: {
@@ -92,6 +98,10 @@ export const de = {
     handoffDeparture: "An Abflug übergeben",
     airHolding: "Wartet in der Luft · mit Direkt fortsetzen",
     none: "Führt Freigabe aus",
+    request: "Bittet um Information",
+    pilot: "Pilot entscheidet selbst",
+    external: "Wird vom Anflug geführt",
+    clearance: "Wartet auf Streckenfreigabe",
   },
 
   group: {
@@ -104,11 +114,16 @@ export const de = {
     vector: "Führung",
     altitude: "Höhe",
     sequence: "Staffelung",
+    delivery: "Freigabe",
+    info: "Information",
   },
 
   cmd: {
-    contact: (seat: Seat): string => contact[seat],
-    contactEarly: (seat: Seat) => `Vorab: ${contact[seat]}`,
+    contact: (seat: string, mhz: string): string => `${station[seat]} rufen${mhz}`,
+    contactEarly: (seat: string, mhz: string) => `Vorab: ${station[seat]} rufen${mhz}`,
+    clearance: "Streckenfreigabe geben",
+    fieldInfo: "Piste und Wind durchgeben",
+    traffic: (cs: string, km: number) => `Verkehrshinweis ${cs}, ${km} km`,
     taxiDep: "Über B zum Rollhalt",
     taxiArr: (stand: string | null) => `Über A zur Position ${stand ?? "(offen)"}`,
     noStand: "Wartet auf eine freie, passende Position",
@@ -160,8 +175,22 @@ export const de = {
     taxiDep: (rwy: string) => `Rollen Sie über B zum Rollhalt Piste ${rwy}`,
     taxiArr: (stand: string | null) => `Rollen Sie über A zur Position ${stand ?? "(offen)"}`,
     rbTaxi: "Rollen wie freigegeben",
-    contact: (seat: Seat) => ({ APP: "Rufen Sie Anflug", GND: "Rufen Sie Boden 121.7", TWR: "Rufen Sie Turm 118.1", DEP: "Rufen Sie Abflug 124.6" })[seat],
-    rbContact: (seat: Seat) => ({ APP: "Anflug", GND: "Boden 121.7", TWR: "Turm 118.1", DEP: "Abflug 124.6" })[seat],
+    contact: (seat: string, mhz: string) => `Rufen Sie ${station[seat]}${mhz}`,
+    rbContact: (seat: string, mhz: string) => `${station[seat]}${mhz}`,
+    clearance: (fix: string, ft: number, squawk: string, contact: string) => `Freigegeben über ${fix}, Anfangshöhe ${ft} Fuß, Squawk ${squawk}${contact && `, danach ${contact.replace("Rufen Sie ", "")}`}`,
+    rbClearance: (fix: string, ft: number, squawk: string) => `Freigegeben über ${fix}, ${ft} Fuß, Squawk ${squawk}`,
+    established: (rwy: string) => `Auf dem Leitstrahl Piste ${rwy}`,
+    fieldInfo: (rwy: string, dir: string, kt: number, gust: number) => `Betriebspiste ${rwy}, Wind ${dir} Grad, ${kt} Knoten${gust > kt ? `, Böen ${gust}` : ""}`,
+    rbFieldInfo: (rwy: string) => `Piste ${rwy}, verstanden`,
+    traffic: (cs: string, km: number, final: boolean) => `Verkehr ist ${cs}, ${final ? "im Endanflug" : "im Anflug"}, ${km} Kilometer`,
+    rbTraffic: "Verkehr verstanden, halten Ausschau",
+    requestTaxi: (stand: string | null) => `Auf Position ${stand ?? "(offen)"}, erbitten Rollinformationen`,
+    requestLanding: (km: number) => `${km} Kilometer entfernt, zur Landung, erbitten Landeinformationen`,
+    selfTaxiOut: (rwy: string) => `Rollen zum Rollhalt Piste ${rwy}`,
+    selfTakeoff: (rwy: string) => `Starten auf Piste ${rwy}`,
+    selfFinal: (rwy: string) => `Endanflug Piste ${rwy}`,
+    selfVacated: (rwy: string) => `Piste ${rwy} verlassen`,
+    selfTaxiIn: (stand: string | null) => `Rollen zur Position ${stand ?? "(offen)"}`,
     holdAir: "Warteschleife rechts herum, Höhe halten",
     rbHoldAir: "Warteschleife rechts herum",
     hold: "Halten Sie Position",
@@ -209,6 +238,13 @@ export const de = {
     taxiRoute: "Route nicht befahrbar oder keine passende Position frei",
     handoffPending: "Übergabe bestätigt, wird automatisch wirksam",
     handoffPhase: "In dieser Phase ist die Übergabe nicht möglich",
+    clearanceFirst: "Erst die Streckenfreigabe geben",
+    clearancePhase: "Die Streckenfreigabe gibt es nur vor dem Pushback",
+    noControl: "An diesem Flugplatz gibt es keine Freigaben, Piloten entscheiden selbst",
+    infoOnly: "Informationen dieser Art gibt es nur an Plätzen ohne Lotsen",
+    externalApproach: "Diesen Flug führt noch die Anflugkontrolle",
+    noRequest: "Dieser Flug hat keine offene Anfrage",
+    noTraffic: "Dieser Verkehr ist nicht mehr da",
     holdAirPhase: "Nur anfliegende Flugzeuge vor dem Endanflug können in die Warteschleife",
     holdAirSector: "Zu nah am Sektorrand, erst zum Flughafen führen",
     holdPhase: "Nur beim Pushback oder Rollen möglich",
@@ -311,6 +347,9 @@ export const de = {
   },
 
   event: {
+    answered: "Anfrage beantwortet",
+    unaware: (cs: string) => `Startet knapp vor ${cs}, ohne von diesem Anflug zu wissen`,
+    unanswered: "Keine Antwort bekommen, entscheidet ohne Information",
     landing: "Gelandet, rollt ab und dann zur Position",
     landed: (cs: string) => `${cs} gelandet`,
     takeoff: "Gestartet",
@@ -406,7 +445,38 @@ export const de = {
     idle: "Zur nächsten Anfrage springen oder den Verkehr beobachten.",
   },
 
-  radioLog: { title: "Funk", pilot: "Crew meldet zurück", controller: "Lotse spricht" },
+  radioLog: { title: "Funk", pilot: "Crew meldet zurück", controller: "Lotse spricht", info: "Info spricht" },
+
+  station: {
+    name: (id: string) => station[id] ?? id,
+    title: (names: string, mhz: number) => `${names} · ${mhz} MHz`,
+  },
+
+  frequencies: {
+    label: "Funkbetrieb",
+    own: "Wie am Flughafen",
+    airfield: "Flugplatz: nur Info",
+    tower: "Klein: Turm mit Boden",
+    regional: "Regional: Turm und Boden",
+    international: "International: mit Delivery",
+    note: {
+      own: "Frequenzen, wie sie für den Flughafen hinterlegt sind.",
+      airfield: "Eine Frequenz, keine Freigaben. Piloten fragen und entscheiden selbst, du informierst über Piste, Wind und Verkehr.",
+      tower: "Alles auf einer Frequenz, keine Übergaben. Jeder Funkspruch hält die anderen auf. Den Anflug reiht eine andere Stelle ein.",
+      regional: "Turm und Boden getrennt. Den Anflug reiht eine andere Stelle ein.",
+      international: "Abflüge brauchen vor dem Pushback eine Streckenfreigabe. Den Anflug führst du selbst.",
+    },
+    lesson: "Übungen nutzen immer die Frequenzen des Flughafens.",
+  },
+
+  atis: {
+    title: (letter: string) => `ATIS ${letter}`,
+    play: "ATIS anhören",
+    stop: "ATIS stoppen",
+    text: (name: string, letter: string, clock: string, rwy: string, dir: string, kt: number, gust: number, sight: string, rain: string) => `${name} Information ${letter}, Zeit ${clock}. Betriebspiste ${rwy}. Wind ${dir} Grad, ${kt} Knoten${gust > kt ? `, Böen ${gust} Knoten` : ""}. Sicht ${sight}. ${rain}Information ${letter} bei Erstanruf bestätigen.`,
+    sight: (km: number) => km >= 10 ? "über 10 Kilometer" : km >= 5 ? `${Math.round(km)} Kilometer` : `${Math.round(km * 10) * 100} Meter`,
+    rain: { light: "Leichter Regen. ", heavy: "Regen. " },
+  },
 
   guide: {
     blocked: (reason: string) => `${reason}. Rollt bei genug Abstand von selbst weiter, Anhalten ist möglich.`,
@@ -414,16 +484,16 @@ export const de = {
     arrival: "Reihenfolge planen: reduzieren, warten oder direkt führen. ILS-Anflug ab 32 km Entfernung freigeben.",
     landCleared: "Landung ist frei, weiter beobachten. Freigabe zurücknehmen oder durchstarten lassen ist möglich.",
     intercepting: "Fängt den Leitstrahl ein. Turm schon rufen lassen, danach die Landefreigabe geben.",
-    contactTower: "Auf dem Leitstrahl: Turm 118.1 rufen lassen, dann Landung freigeben.",
+    contactTower: (mhz: string) => `Auf dem Leitstrahl: Turm${mhz} rufen lassen, dann Landung freigeben.`,
     clearLanding: "Prüfen, ob die Piste frei ist, dann Landung freigeben.",
     parkedDep: "Pushback freigeben. Im Standardmodus folgt danach die Rollfreigabe.",
     parkedArr: "Position erreicht, Abfertigung beendet.",
     pushback: "Der Schlepper schiebt zurück. Danach bittet die Crew um Rollfreigabe.",
-    contactGround: "Piste ist frei: Boden 121.7 rufen lassen, dann zur Position rollen lassen.",
+    contactGround: (mhz: string) => `Piste ist frei: Boden${mhz} rufen lassen, dann zur Position rollen lassen.`,
     taxiReady: "Empfohlene Route wählen oder im Routenplaner anpassen. Das Flugzeug rollt erst nach deiner Freigabe.",
     taxiHolding: "Hält auf Anweisung. Mit „Weiterrollen“ geht es weiter.",
-    taxiOut: "Rollt wie freigegeben. Turm vorab rufen lassen ist möglich und gilt ab H27.",
-    holdShortContact: "Am Rollhalt: Turm 118.1 rufen lassen.",
+    taxiOut: "Rollt wie freigegeben. Turm vorab rufen lassen ist möglich und gilt ab dem Rollhalt.",
+    holdShortContact: (mhz: string) => `Am Rollhalt: Turm${mhz} rufen lassen.`,
     holdShort: "Anflugzeiten beachten und freie Piste prüfen, dann aufrollen lassen oder Start freigeben.",
     lineupCleared: "Start ist frei, der Startlauf beginnt nach dem Ausrichten.",
     lineup: "Rollt auf und hält. Startfreigabe ist jederzeit möglich.",
@@ -431,7 +501,15 @@ export const de = {
     vacating: "Rollt ab. Die Piste ist frei, sobald das Heck sie verlassen hat.",
     taxiIn: "Rollt zu einer passenden Position und wird dort abgefertigt.",
     departed: "An den Abflug übergeben, der Flug folgt seiner Abflugroute.",
-    departure: "Abflug 124.6 kann vorab gerufen werden. Gilt ab 1500 ft über dem Platz.",
+    departure: (mhz: string) => `Abflug${mhz} kann vorab gerufen werden. Gilt ab 1500 ft über dem Platz.`,
+    leaving: "Steigt und verlässt die Frequenz ab 1500 ft über dem Platz von selbst.",
+    taxiOutShared: "Rollt wie freigegeben. Turm und Boden teilen sich die Frequenz, eine Übergabe entfällt.",
+    interceptingShared: "Fängt den Leitstrahl ein. Danach Landung freigeben.",
+    delivery: "Streckenfreigabe geben. Danach wechselt der Flug von selbst zu Boden und bittet um Pushback.",
+    external: "Die Anflugkontrolle reiht diesen Flug ein und schickt ihn dir im Endanflug.",
+    pilotRequest: "Wartet auf Piste und Wind. Nach einer Minute entscheidet der Pilot ohne deine Information.",
+    pilotTraffic: "Der Pilot sieht Verkehr erst ab etwa 4,5 km. Weise ihn auf den anderen Flug hin.",
+    pilot: "Der Pilot entscheidet selbst. Du informierst, sobald er fragt oder Verkehr nicht sieht.",
     fallback: "Flug beobachten, offene Anfragen rechts zuerst bearbeiten.",
   },
 
@@ -488,7 +566,7 @@ export const de = {
     title: "Bodenverkehr",
     expand: "Vergrößern / planen",
     planner: "Rollroutenplaner",
-    toHolding: "zum Rollhalt H27",
+    toHolding: (name: string) => `zum Rollhalt ${name}`,
     toStand: (stand: string | null) => `zur Position ${stand ?? "(offen)"}`,
     pick: "Flugzeug am Boden auswählen, um die Route zu sehen",
     recommended: "Empfohlene Route B / A",
@@ -577,6 +655,9 @@ export const de = {
   },
 
   action: {
+    clearance: "Streckenfreigabe erteilt",
+    fieldInfo: "Platzinformation gegeben",
+    traffic: "Verkehrshinweis gegeben",
     safetyOn: "Schutz eingeschaltet",
     safetyOff: "Schutz ausgeschaltet",
     inspection: "Pistenkontrolle vorgezogen",
@@ -707,6 +788,7 @@ export const de = {
       "Leertaste für Pause, F1 blickt aus dem Turm, dort dreht Ziehen den Kopf und das Mausrad zoomt wie ein Fernglas. F2 folgt dem gewählten Flug, F3 zeigt alles von oben, F4 den ganzen Flughafen schräg von oben. Nebel und Regen verändern nur Bild und Ton, nicht die Regeln. Auf schmalen Bildschirmen wechselst du unten zwischen Flügen, Radar, Boden und Funk.",
     ],
     back: "Zurück zur Schicht",
+    radio: "Im Startmenü wählst du den Funkbetrieb. Teilen sich Turm und Boden eine Frequenz, entfallen Übergaben, aber jeder Spruch hält die anderen auf. Mit Delivery brauchen Abflüge zuerst eine Streckenfreigabe. Am Info-Platz gibst du keine Freigaben: Beantworte Anfragen innerhalb einer Minute und weise Piloten auf Verkehr hin, den sie noch nicht sehen. ATIS spricht Wetter und Piste auf Band.",
   },
 
   app: {
@@ -756,6 +838,7 @@ export const de = {
 
   /** Messages for invalid data, only seen during development. */
   error: {
+    radio: (icao: string, detail: string) => `Flughafen ${icao}: Funkfrequenzen ungültig (${detail})`,
     root: "#root nicht gefunden",
     level: (id: string) => `Unbekannte Schicht ${id}`,
     airport: (id: string) => `Unbekannter Flughafen ${id}`,

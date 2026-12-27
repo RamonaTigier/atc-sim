@@ -29,6 +29,10 @@ function radioUnits(ac: Aircraft, cmd: Command, env: SimEnv): [number, number] {
     case "holdAir": return [12, 4];
     case "hold": case "resume": return [4, 4];
     case "exit": return [5, 2];
+    // Long on purpose: squawk and route have to be read back completely.
+    case "clearance": return [34, 28];
+    case "fieldInfo": return [18, 5];
+    case "traffic": return [14, 5];
   }
 }
 

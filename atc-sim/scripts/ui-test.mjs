@@ -99,7 +99,7 @@ try {
   const roofAudit = await page.evaluate(async () => {
     const { buildAirportModel } = await import("/src/views/airport-model.ts");
     const { buildAirport } = await import("/src/sim/airport.ts");
-    const { KESTREL } = await import("/src/data/airports/kestrel.ts");
+    const { AIRPORTS: { kestrel: KESTREL } } = await import("/src/data/airports/index.ts");
     const root = buildAirportModel(buildAirport(KESTREL, "27")); root.updateMatrixWorld(true);
     const roofs = root.children.filter((child) => child.name === "hangar-roof").map((roof) => {
       roof.geometry.computeBoundingBox();

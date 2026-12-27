@@ -110,11 +110,11 @@ try {
     const { createChallenge, normalizeChallengeSeed, CHALLENGE_ID } = await import("/src/sim/challenge.ts");
     return { normalized: normalizeChallengeSeed("  ui  alpha  "),
       same: recordKey(CHALLENGE_ID, "standard", "  ui  alpha  ") === recordKey(CHALLENGE_ID, "standard", "UI-ALPHA"),
-      first: recordKey(CHALLENGE_ID, "standard", "UI-ALPHA"), second: recordKey(CHALLENGE_ID, "standard", "UI-BETA"),
+      first: recordKey(CHALLENGE_ID, "standard", "UI-ALPHA"), second: recordKey(CHALLENGE_ID, "standard", "UI-BETA"), radio: recordKey(CHALLENGE_ID, "standard", "UI-ALPHA", "airfield"),
       sameSchedule: JSON.stringify(createChallenge("ui-alpha")) === JSON.stringify(createChallenge("UI-ALPHA")) };
   });
   assert.equal(helperAudit.normalized, "UI-ALPHA"); assert(helperAudit.same && helperAudit.sameSchedule);
-  assert.notEqual(helperAudit.first, helperAudit.second);
+  assert.notEqual(helperAudit.first, helperAudit.second); assert.notEqual(helperAudit.first, helperAudit.radio);
 
   await page.goto(`${base}/?level=seed-challenge&mode=standard&seed=%20ui%20%20alpha%20&fast=999999&bot=1&lite=1`);
   await wait(".result"); assert.match(await page.$eval(".challenge-code", (item) => item.textContent), /UI-ALPHA/);

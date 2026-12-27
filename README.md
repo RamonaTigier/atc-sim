@@ -23,6 +23,7 @@
 - **Auswertung und Wiederholung**: Bewertung nach Umfang, Sicherheit und Verspätung, Verspätungsgründe je Flug, jede Aktion einzeln abspielbar und als JSON exportierbar.
 - **Zwei Modi**: „Mit Hilfe“ erledigt normales Rollen automatisch, „Standard“ überlässt dir alles.
 - **Funk zum Hören**: Lotse und Crews sprechen auf Deutsch oder Englisch, mit Knacken und Rauschen. Deine eigene Stimme wählst du im Startmenü, jedes Flugzeug behält seine.
+- **Funkbetrieb nach Flughafengröße**: Info-Platz ohne Freigaben, kleiner Turm auf einer Frequenz, regional oder international mit Delivery, dazu ATIS. Die Frequenzen stehen in den Flughafendaten.
 - **Klang des Flughafens**: Triebwerke je nach Typ, Schub und Entfernung, dazu Vögel, Vorfeld, Grillen und Wind passend zur Kamerahöhe. Alles entsteht im Browser, ohne Tondateien.
 - **Blick aus dem Turm und Wetter**: Umschauen und Zoomen wie mit einem Fernglas, Dunst, Nebel und Regen. Das Wetter ändert nur Bild und Ton.
 - **Zwei Sprachen**: Deutsch ist voreingestellt, Englisch lässt sich im Startmenü wählen.
@@ -53,7 +54,7 @@ npm run accept     # Typprüfung + alle Logiktests, ohne Browser
 npm run ui:test    # Tests im Browser, benötigt Chrome/Edge; vorher in einem zweiten Terminal npm run dev starten
 ```
 
-Die einzelnen Testgruppen (`sim` / `gameplay` / `planning` / `challenge` / `edge` / `experience` / `operations` / `decisions` / `control` / `i18n` / `save` / `radio` / `view`) und die zugehörigen Browsertests beschreibt [atc-sim/README.md](atc-sim/README.md).
+Die einzelnen Testgruppen (`sim` / `gameplay` / `planning` / `challenge` / `edge` / `experience` / `operations` / `decisions` / `control` / `i18n` / `save` / `radio` / `view` / `stations`) und die zugehörigen Browsertests beschreibt [atc-sim/README.md](atc-sim/README.md).
 
 ## Bedienung in Kürze
 

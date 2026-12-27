@@ -1,11 +1,33 @@
 import type { Vec2 } from "./vec";
 import type { RunwayPlanEntry } from "./planning";
 
-export type Seat = "GND" | "TWR" | "APP" | "SYS";
+export type Seat = "DEL" | "GND" | "TWR" | "APP" | "INFO" | "SYS";
 export type Wake = "L" | "M" | "H";
 export type ControlMode = "assisted" | "standard";
 export type SafetyMode = "guarded" | "consequence";
-export type Controller = "GND" | "TWR" | "APP" | "DEP";
+export type Controller = "DEL" | "GND" | "TWR" | "APP" | "DEP";
+
+/** Tasks on the radio. A station takes one or more of them. */
+export type RadioRole = Controller | "INFO" | "ATIS";
+export type AirportSize = "airfield" | "tower" | "regional" | "international";
+export interface StationDef {
+  /** Short label on screen, e.g. "TWR" or "GND WEST" */
+  id: string;
+  mhz: number;
+  roles: RadioRole[];
+  /** Run by a unit outside the game */
+  external?: boolean;
+  /** Sector: only these stands or runways. A station of the same role without a sector covers the rest. */
+  stands?: string[];
+  runways?: string[];
+}
+export interface RadioDef {
+  /** "info": uncontrolled airfield, the player informs and pilots decide */
+  service: "control" | "info";
+  /** Spoken name, defaults to the airport name */
+  callName?: string;
+  stations: StationDef[];
+}
 
 export interface AircraftTypeDef {
   id: string;
@@ -89,6 +111,10 @@ export interface AirportDef {
   elevationM: number;
   /** Tower position and height up to the cab. Optional: without it there is no tower building and the tower view shows the whole field. */
   tower?: { pos: Vec2; heightM: number };
+  /** Decides which standard frequencies apply if `radio` is missing. Defaults to "regional". */
+  size?: AirportSize;
+  /** The airport's own frequencies */
+  radio?: RadioDef;
   runways: RunwayDef[];
   nodes: TaxiNodeDef[];
   edges: TaxiEdgeDef[];
@@ -200,6 +226,10 @@ export interface Aircraft {
   phase: Phase;
   controller: Controller;
   pendingClearance: PendingClearance | null;
+  /** Route clearance received. Only needed where a delivery station exists. */
+  routeCleared: boolean;
+  /** Pilot at an uncontrolled airfield, otherwise null */
+  pilot: PilotState | null;
   pendingHandoff: { controller: Controller; confirmedAt: number } | null;
   touchdownAt: number | null;
   airHolding: boolean;
@@ -239,6 +269,17 @@ export interface Aircraft {
   scored: { landed: boolean; departed: boolean };
 }
 
+/** What a pilot without a controller knows and is waiting for */
+export interface PilotState {
+  requestedAt: number | null;
+  informed: boolean;
+  missed: boolean;
+  /** Aircraft the player has pointed out */
+  known: string[];
+  waitUntil: number;
+  finalCalled: boolean;
+}
+
 export interface Route {
   /** Minimum arc length already covered, keeps progress monotonic */
   minS: number;
@@ -266,7 +307,12 @@ export type Command =
   | { kind: "exit"; nodeId: string }
   | { kind: "taxi"; route: "main" | "bypass"; via?: string[] }
   | { kind: "handoff"; controller: Controller }
-  | { kind: "holdAir" };
+  | { kind: "holdAir" }
+  /** Delivery: route clearance before pushback */
+  | { kind: "clearance" }
+  /** Uncontrolled airfield: runway and wind, or other traffic. Neither is an instruction. */
+  | { kind: "fieldInfo" }
+  | { kind: "traffic"; about: string };
 
 export interface CommandOption {
   key: string;
@@ -291,7 +337,10 @@ export interface RadioLine {
   text: string;
   tone: "cmd" | "readback" | "event" | "warn";
   endsAt?: number;
-  channel?: Seat;
+  /** Frequency in use. Messages without one do not block anybody. */
+  channel?: string;
+  /** Station label for display */
+  station?: string;
   /** Safety-relevant instruction. Affects only playback, never the simulation. */
   urgent?: boolean;
 }
@@ -302,6 +351,8 @@ export interface PendingClearance {
   readbackAt: number;
   commitAt: number;
   seat: Seat;
+  /** Station whose frequency is used */
+  station: string;
   radio: string;
   readback: string;
   warning?: string;
@@ -326,6 +377,9 @@ export interface SimState {
     serviced: number;
     totalDelaySec: number;
     departuresTransferred: number;
+    /** Answered and unanswered requests at an uncontrolled airfield */
+    requests: number;
+    requestsMissed: number;
   };
   runwayOccupant: string | null;
   runwayOccupants: string[];

@@ -121,7 +121,7 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
       if (finished) {
         ac.phase = env.mode === "standard" ? "taxi_ready" : "taxi_out";
         ac.clearedHdg = null;
-        if (env.mode === "standard") { ac.route = null; env.say("GND", ac.callsign, T.radio.pushbackDone); }
+        if (env.mode === "standard") { ac.route = null; if (!ac.pilot) env.say("GND", ac.callsign, T.radio.pushbackDone); }
         else ac.route = taxiRoute(env, ac, { kind: "taxi", route: "main" });
       }
       return;
@@ -313,7 +313,8 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
           ac.phase = "taxi_ready"; ac.route = null; ac.groundGoal = null;
           env.vacateRunway(ac);
           if (env.mode === "assisted") { ac.route = taxiRoute(env, ac, { kind: "taxi", route: "main" }); if (ac.route) { ac.phase = "taxi_in"; ac.groundGoal = "stand"; } }
-          else env.say("TWR", ac.callsign, ac.controller === "GND" ? T.radio.vacatedTaxi : T.radio.vacatedContact);
+          else if (ac.pilot) env.say("INFO", ac.callsign, T.radio.selfVacated(idx.runway.id));
+          else env.say("TWR", ac.callsign, ac.controller === "GND" || env.idx.radio.same("TWR", "GND", { standId: ac.standId }) ? T.radio.vacatedTaxi : T.radio.vacatedContact);
           return;
         }
         const stand = idx.stands.get(ac.standId ?? "");
@@ -360,7 +361,7 @@ export interface SpawnSpec {
   initialSpeedKt?: number;
 }
 
-function baseAircraft(spec: SpawnSpec, type: AircraftTypeDef): Aircraft {
+function baseAircraft(env: SimEnv, spec: SpawnSpec, type: AircraftTypeDef): Aircraft {
   return {
     id: spec.id,
     callsign: spec.callsign,
@@ -373,7 +374,9 @@ function baseAircraft(spec: SpawnSpec, type: AircraftTypeDef): Aircraft {
     gs: 0,
     vs: 0,
     phase: "parked",
-    controller: spec.kind === "dep" ? "GND" : "APP",
+    controller: spec.kind === "dep" ? env.mode === "standard" && env.idx.radio.has("DEL") ? "DEL" : "GND" : "APP",
+    routeCleared: false,
+    pilot: env.idx.radio.service === "info" ? { requestedAt: null, informed: false, missed: false, known: [], waitUntil: env.time + 6, finalCalled: false } : null,
     pendingClearance: null,
     pendingHandoff: null,
     touchdownAt: null,
@@ -413,7 +416,7 @@ export function spawnArrival(env: SimEnv, spec: SpawnSpec): Aircraft {
   if (!entry || fixes.some((fix) => !fix) || fixes.length === 0) throw new Error(T.error.arrivalRoute(entryName, routeNames.join(" → ")));
   const points = [entry.pos, ...fixes.map((fix) => fix!.pos)];
   const type = getType(spec.typeId);
-  const ac = baseAircraft(spec, type);
+  const ac = baseAircraft(env, spec, type);
   ac.pos = { ...entry.pos };
   ac.altM = ft(spec.initialAltFt ?? 6000);
   ac.hdg = bearing(points[0]!, points[1]!);
@@ -434,7 +437,7 @@ export function spawnDeparture(env: SimEnv, spec: SpawnSpec): Aircraft | null {
   if (!stand) return null;
   const type = getType(spec.typeId);
   if (type.wake === "H" && stand.size !== "L") return null;
-  const ac = baseAircraft(spec, type);
+  const ac = baseAircraft(env, spec, type);
   ac.pos = { ...stand.pos };
   ac.altM = idx.def.elevationM;
   ac.hdg = stand.hdg;

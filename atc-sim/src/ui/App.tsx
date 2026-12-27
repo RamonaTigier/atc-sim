@@ -4,7 +4,8 @@ import { DEFAULT_SPEED } from "../format";
 import { rateShift } from "../sim/scoring";
 import { botTick } from "../sim/bot";
 import { CHALLENGE_ID, DEFAULT_CHALLENGE_SEED, createChallenge, normalizeChallengeSeed } from "../sim/challenge";
-import type { Command, ControlMode, SafetyMode, SimState } from "../sim/types";
+import { AIRPORT_SIZES } from "../sim/frequencies";
+import type { AirportSize, Command, ControlMode, SafetyMode, SimState } from "../sim/types";
 import { TIME_SCALE, TICK, World } from "../sim/world";
 import { latestSave, loadShift, readSaves, removeSave, saveKey, storeShift, type StoredShift } from "./saves";
 import { Scene3D, type ViewMode } from "../views/scene3d";
@@ -25,6 +26,7 @@ interface Session { world: World; levelId: string; saves: boolean; resumed?: boo
 const AUTOSAVE_MS = 10_000;
 /** Older radio lines come from fast-forwarding and are not played. */
 const RADIO_AGE_SEC = 5;
+const asRadio = (value: string | null) => AIRPORT_SIZES.find((size) => size === value);
 
 export default function App() {
   const [saves, setSaves] = useState(readSaves);
@@ -47,6 +49,7 @@ export default function App() {
   const [layoutReset, setLayoutReset] = useState(0);
   const [review, setReview] = useState<ReplayPlayer | null>(null);
   const [reviewPlaying, setReviewPlaying] = useState(false);
+  const [radio, setRadio] = useState(() => { try { return asRadio(localStorage.getItem("final-vector.radio")); } catch { return undefined; } });
   const [sound, setSound] = useState(readSound);
   const [safetyMode, setSafetyMode] = useState<SafetyMode>(() => { try { return localStorage.getItem("final-vector.safety") === "guarded" ? "guarded" : "consequence"; } catch { return "consequence"; } });
   const [quality, setQuality] = useState<"low" | "balanced" | "high">(() => { try { const saved = localStorage.getItem("final-vector.quality"); return saved === "low" || saved === "high" ? saved : "balanced"; } catch { return "balanced"; } });
@@ -86,18 +89,18 @@ export default function App() {
     const level = id === CHALLENGE_ID ? createChallenge(challengeSeed) : getLevel(id);
     if (level.seed) setChallengeSeed(level.seed);
     // Lessons teach the flow, so mistakes are rejected instead of ending the shift.
-    const world = new World(level, { mode, safetyMode: level.lesson ? "guarded" : safetyMode }); world.step();
-    removeSave(saveKey(id, level.seed));
+    const world = new World(level, { mode, radio: level.lesson ? undefined : radio, safetyMode: level.lesson ? "guarded" : safetyMode }); world.step();
+    removeSave(saveKey(id, level.seed, world.radioPreset));
     if (level.lesson) world.select(world.aircraftList()[0]?.id ?? null);
     enter({ world, levelId: id, saves: true }, !!level.lesson || !!level.handover);
   }
 
   function resume(save: StoredShift) {
-    const result = loadShift(save), key = saveKey(save.levelId, save.record.level.seed);
+    const result = loadShift(save), key = saveKey(save.levelId, save.record.level.seed, save.record.radio);
     if (!result.ok) { removeSave(key); setSaves(readSaves()); showToast(T.menu.saveInvalid, "danger"); return; }
     const world = result.world;
     if (world.level.seed) setChallengeSeed(world.level.seed);
-    setMode(world.mode);
+    setMode(world.mode); if (!world.level.lesson) changeRadio(world.radioPreset);
     enter({ world, levelId: save.levelId, saves: true, resumed: true }, true);
     audio.restoreCast(save.voices);
   }
@@ -120,7 +123,7 @@ export default function App() {
     const level = id === CHALLENGE_ID ? createChallenge(q.get("seed")) : template;
     if (level.seed) setChallengeSeed(level.seed);
     const debugMode = q.get("mode") === "standard" ? "standard" : "assisted";
-    const world = new World(level, { mode: debugMode, safetyMode: q.get("safety") === "guarded" || level.lesson ? "guarded" : safetyMode });
+    const world = new World(level, { mode: debugMode, radio: asRadio(q.get("radio")), safetyMode: q.get("safety") === "guarded" || level.lesson ? "guarded" : safetyMode });
     const raw = Number(q.get("fast") ?? "0");
     const fast = Number.isFinite(raw) ? Math.max(0, Math.min(raw, level.durationMin * 60)) : 0;
     for (let i = 0; i < fast / TICK && world.status === "running"; i++) { world.step(); if (q.get("bot") === "1" && i % 20 === 0) botTick(world); }
@@ -177,7 +180,7 @@ export default function App() {
     window.addEventListener("pagehide", save); document.addEventListener("visibilitychange", onVisibility);
     return () => { clearInterval(timer); window.removeEventListener("pagehide", save); document.removeEventListener("visibilitychange", onVisibility); };
   }, [session]);
-  useEffect(() => { if (session?.saves && snap && snap.status !== "running") removeSave(saveKey(session.levelId, session.world.level.seed)); }, [session, snap?.status]);
+  useEffect(() => { if (session?.saves && snap && snap.status !== "running") removeSave(saveKey(session.levelId, session.world.level.seed, session.world.radioPreset)); }, [session, snap?.status]);
 
   function closeOverlay() { setRouteOpen(false); setHelpOpen(false); setPlanOpen(false); setPaused(overlayWasPaused.current); }
   function openRoute() { overlayWasPaused.current = pausedRef.current; setPaused(true); setRouteOpen(true); }
@@ -233,8 +236,8 @@ export default function App() {
     if (!session || snap?.status !== "finished" || savedWorld.current === session.world) return;
     savedWorld.current = session.world;
     const movements = snap.score.landings + snap.score.takeoffs;
-    const record = { grade: rateShift(snap.score, session.world.level, session.world.mode).grade, points: snap.score.points, movements, violations: snap.score.violations, delaySec: snap.score.totalDelaySec };
-    const key = recordKey(session.levelId, session.world.mode, session.world.level.seed);
+    const record = { grade: rateShift(snap.score, session.world.level, session.world.mode, session.world.idx.radio.service).grade, points: snap.score.points, movements, violations: snap.score.violations, delaySec: snap.score.totalDelaySec };
+    const key = recordKey(session.levelId, session.world.mode, session.world.level.seed, session.world.radioPreset);
     setRecords((previous) => {
       const old = previous[key];
       const rank = (grade: string) => "CBAS".indexOf(grade);
@@ -323,6 +326,9 @@ export default function App() {
     try { await audio.unlock(); audio.cue("command"); } catch { showToast(T.app.soundUnavailable, "warning"); }
   }
   const soundControl = <SoundControl settings={sound} audio={audio} onChange={(next) => void changeSound(next)} />;
+  function changeRadio(next: AirportSize | undefined) {
+    setRadio(next); try { if (next) localStorage.setItem("final-vector.radio", next); else localStorage.removeItem("final-vector.radio"); } catch { /* Applies to this session only. */ }
+  }
   function changeQuality() {
     const next = quality === "balanced" ? "high" : quality === "high" ? "low" : "balanced";
     setQuality(next); try { localStorage.setItem("final-vector.quality", next); } catch { /* Session preference still applies. */ }
@@ -332,13 +338,13 @@ export default function App() {
   return <div ref={appRef} className={`app ${session ? "in-session" : "in-menu"} ${review ? "review-mode" : ""} ${selected || review ? "has-selection" : ""} ${focused ? "focus-mode" : ""} focus-${focusPane ?? "none"} compact-${compactPane ?? "none"}`}><div className="stage" ref={stageRef} /><div className="labels" ref={labelsRef} />
     {session && snap && world && <>
       <TopBar hasTower={!!world.idx.def.tower} readOnly={!!review} onSafety={() => { const nextMode: SafetyMode = world.safetyMode === "guarded" ? "consequence" : "guarded"; if (world.setSafetyMode(nextMode).ok) { if (!world.level.lesson) { setSafetyMode(nextMode); try { localStorage.setItem("final-vector.safety", nextMode); } catch {} } setSnap(world.snapshot()); } }} snap={snap} paused={review ? !reviewPlaying : paused} speed={speed} view={view} onPause={() => review ? setReviewPlaying((value) => !value) : setPaused((value) => !value)} onSpeed={setSpeed} onView={(value) => { setView(value); sceneRef.current?.setView(value); }} onBack={backToMenu} onHelp={openHelp} editing={layoutEditing} onLayout={() => { setFocused(false); setFocusPane(null); setLayoutEditing((value) => !value); }} onReset={() => { setLayoutEditing(false); setLayoutReset((value) => value + 1); }} onAdvance={advance} canAdvance={!review && snap.status === "running" && decisionFlights(world).length === 0} sound={soundControl} quality={quality} onQuality={changeQuality} focused={focused} onFocus={() => { setFocused((value) => !value); setFocusPane(null); setLayoutEditing(false); }} />
-      <div className="scene-caption"><span className="live-dot" />{review ? T.app.replay : T.app.live} / {view === "follow" && !selected ? T.app.chooseToFollow : T.app.caption[view === "tower" && !world.idx.def.tower ? "overview" : view]}<span>KEKS · {world.level.name}</span></div>
+      <div className="scene-caption"><span className="live-dot" />{review ? T.app.replay : T.app.live} / {view === "follow" && !selected ? T.app.chooseToFollow : T.app.caption[view === "tower" && !world.idx.def.tower ? "overview" : view]}<span>{world.idx.def.icao} · {world.level.name}</span></div>
       {focused && <div className="scene-tools" aria-label={T.app.tools}>{[["ground", T.app.ground], ["radar", T.app.radar], ["radio", T.app.radio]].map(([id, label]) => <button key={id} className={focusPane === id ? "on" : ""} aria-expanded={focusPane === id} onClick={() => setFocusPane((value) => value === id ? null : id!)}>{label}</button>)}<span>{T.app.restoreWorkspace}</span></div>}
       <Operations world={world} snap={snap} onPick={pick} onPlan={review ? () => {} : openPlan} onInspect={startInspection} readOnly={!!review} focusToken={operationFocus} /><WorkspaceWindow id="flights" editing={layoutEditing} resetToken={layoutReset}><FlightList world={world} snap={snap} onPick={pick} /></WorkspaceWindow>
       <div className={`workbench ${selected || review ? "with-selection" : ""}`}>
         <WorkspaceWindow id="ground" editing={layoutEditing} resetToken={layoutReset}><GroundMap world={world} snap={snap} onPick={pick} onOpenRoute={review ? () => {} : openRoute} /></WorkspaceWindow>
         <WorkspaceWindow id="radar" editing={layoutEditing} resetToken={layoutReset}><Radar world={world} snap={snap} onPick={pick} /></WorkspaceWindow>
-        <WorkspaceWindow id="radio" editing={layoutEditing} resetToken={layoutReset}><RadioLog snap={snap} baseClock={world.level.startClockMin} /></WorkspaceWindow>
+        <WorkspaceWindow id="radio" editing={layoutEditing} resetToken={layoutReset}><RadioLog snap={snap} world={world} audio={audio} /></WorkspaceWindow>
       </div>
       <nav className="mobile-navigation" aria-label={T.app.panels}>{[["flights", T.app.flights], ["radar", T.app.radar], ["ground", T.app.ground], ["radio", T.app.radio]].map(([id, label]) => <button key={id} className={compactPane === id ? "on" : ""} aria-pressed={compactPane === id} onClick={() => setCompactPane((current) => current === id ? null : id!)}>{label}</button>)}{snap.operations.length > 0 && <button className={`mobile-operations ${compactPane === "operations" ? "on" : ""} ${snap.operations.some((event) => event.stage === "active" || event.stage === "announced" || event.stage === "pending") ? "has-event" : ""}`} aria-controls="operation-board" aria-pressed={compactPane === "operations"} onClick={() => { setCompactPane("operations"); setOperationFocus((value) => value + 1); }}>{T.app.operations}<small>{snap.operations.filter((event) => event.stage === "active" || event.stage === "announced" || event.stage === "pending").length || "·"}</small></button>}</nav>
       {!review && (selected ? <CommandStrip ac={selected} world={world} options={world.commandOptions(selected)} onCmd={issue} onPlanRoute={openRoute} /> : <div className="hint">{T.strip.none} · <kbd>N</kbd> {T.strip.nextTodo} · <kbd>Tab</kbd> {T.strip.cycle}</div>)}
@@ -350,7 +356,7 @@ export default function App() {
       {review && <ReplayTransport record={review.record} start={session.world.startedAt} time={snap.time} playing={reviewPlaying} onPlay={() => { if (review.ended) seekReview(session.world.startedAt); setReviewPlaying((value) => !value); }} onSeek={seekReview} onClose={closeReview} />}
       {!review && snap.status !== "running" && <Result world={session.world} snap={snap} onRestart={() => start(levelId)} onMenu={backToMenu} onNext={next && snap.status !== "failed" ? () => start(next.id) : undefined} onReplay={beginReview} onExport={exportReview} />}
     </>}
-    {!session && <StartScreen levelId={levelId} mode={mode} records={records} saves={saves} onResume={resume} seed={challengeSeed} onSeed={setChallengeSeed} onNewSeed={() => setChallengeSeed(`KEKS-${crypto.getRandomValues(new Uint32Array(1))[0]!.toString(36).toUpperCase()}`)} onNormalizeSeed={() => setChallengeSeed(normalizeChallengeSeed(challengeSeed))} onPick={setLevelId} onMode={setMode} onStart={() => start(levelId)} sound={soundControl} voice={<OwnVoice settings={sound} audio={audio} onChange={(next) => void changeSound(next)} />} onLanguage={(next) => { audio.clear(); chooseLanguage(next); setLanguage(next); }} />}
+    {!session && <StartScreen levelId={levelId} mode={mode} records={records} saves={saves} onResume={resume} seed={challengeSeed} onSeed={setChallengeSeed} onNewSeed={() => setChallengeSeed(`KEKS-${crypto.getRandomValues(new Uint32Array(1))[0]!.toString(36).toUpperCase()}`)} onNormalizeSeed={() => setChallengeSeed(normalizeChallengeSeed(challengeSeed))} onPick={setLevelId} onMode={setMode} onStart={() => start(levelId)} radio={radio} onRadio={changeRadio} sound={soundControl} voice={<OwnVoice settings={sound} audio={audio} onChange={(next) => void changeSound(next)} />} onLanguage={(next) => { audio.clear(); chooseLanguage(next); setLanguage(next); }} />}
     {toast && <div className={`toast ${toastTone}`} role={toastTone === "danger" ? "alert" : "status"}>{toast}</div>}
   </div>;
 }

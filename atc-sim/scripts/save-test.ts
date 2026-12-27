@@ -90,7 +90,7 @@ test("Kurzschicht beginnt mitten im Betrieb mit mehreren Entscheidungen, aber oh
   assert.equal(Math.round(world.time), 600); assert.equal(world.startedAt, world.time); assert.equal(world.safetyMode, "consequence");
   assert(world.aircraftList().length >= 5); assert(decisionFlights(world).length >= 2);
   assert(world.aircraftList().some((ac) => ac.phase === "approach")); assert(world.aircraftList().some((ac) => ac.phase === "taxi_out" || ac.phase === "hold_short"));
-  assert.deepEqual(world.score, { landings: 0, takeoffs: 0, violations: 0, goArounds: 0, points: 0, serviced: 0, totalDelaySec: 0, departuresTransferred: 0 });
+  assert.deepEqual(world.score, { landings: 0, takeoffs: 0, violations: 0, goArounds: 0, points: 0, serviced: 0, totalDelaySec: 0, departuresTransferred: 0, requests: 0, requestsMissed: 0 });
   assert.equal(world.exportReplay().actions.length, 0, "Aktionen des Vorgängers gehören nicht ins Protokoll");
 });
 

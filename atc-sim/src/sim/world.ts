@@ -15,7 +15,8 @@ import { runwayBlockReason, runwayTraffic, type RunwayUse } from "./runway";
 import { delayReason, emptyDelays } from "./debrief";
 import { botTick } from "./bot";
 import type { JournalAction, PlanEdit, ReplayRecord } from "./journal";
-import type { Aircraft, Command, CommandOption, CommandResult, ControlMode, LevelDef, MovementReport, RadioLine, SafetyMode, Seat, SimEvent, SimState } from "./types";
+import type { AirportSize, Aircraft, Command, CommandOption, CommandResult, ControlMode, LevelDef, MovementReport, RadioLine, SafetyMode, Seat, SimEvent, SimState } from "./types";
+import { stepStations, syncController } from "./pilots";
 import { dist, dot, sub } from "./vec";
 import { OperationsManager, inspectionVehiclePose } from "./operations";
 import { findAirConflicts, findCollision, findParkedToRemove, findSectorViolations } from "./safety";
@@ -52,10 +53,12 @@ export class World implements SimEnv {
   safetyMode: SafetyMode;
   failureReason: string | null = null;
   private readonly initialSafetyMode: SafetyMode;
-  score = { landings: 0, takeoffs: 0, violations: 0, goArounds: 0, points: 0, serviced: 0, totalDelaySec: 0, departuresTransferred: 0 };
+  /** Set if the player chose other frequencies than the airport's own */
+  readonly radioPreset: AirportSize | undefined;
+  score = { landings: 0, takeoffs: 0, violations: 0, goArounds: 0, points: 0, serviced: 0, totalDelaySec: 0, departuresTransferred: 0, requests: 0, requestsMissed: 0 };
   conflicts: string[] = [];
 
-  private channelAvailable = new Map<Seat, number>();
+  private channelAvailable = new Map<string, number>();
   private spawnedFlights = new Set<number>();
   private nextAircraftId = 1;
   private nextRadioId = 1;
@@ -64,11 +67,12 @@ export class World implements SimEnv {
   private recording: boolean;
   private reports = new Map<string, MovementReport>();
 
-  constructor(level: LevelDef, options: { mode?: ControlMode; recording?: boolean; safetyMode?: SafetyMode } = {}) {
+  constructor(level: LevelDef, options: { mode?: ControlMode; radio?: AirportSize; recording?: boolean; safetyMode?: SafetyMode } = {}) {
     this.safetyMode = this.initialSafetyMode = options.safetyMode ?? "consequence";
     this.level = level;
     this.recording = options.recording !== false;
-    this.idx = buildAirport(getAirport(level.airportId), level.runwayId);
+    this.idx = buildAirport(getAirport(level.airportId), level.runwayId, options.radio);
+    this.radioPreset = options.radio;
     const callsigns = new Set<string>();
     for (const flight of level.flights) {
       if (!Number.isFinite(flight.atMin) || flight.atMin < 0 || callsigns.has(flight.callsign)) throw new Error(T.error.flightPlan(flight.callsign));
@@ -116,9 +120,16 @@ export class World implements SimEnv {
     return [...this.aircraft.values()];
   }
 
-  say(seat: RadioLine["seat"], callsign: string, text: string): void {
-    this.radio.push({ id: this.nextRadioId++, t: this.time, seat, callsign, text, tone: seat === "PILOT" ? "readback" : "cmd" });
+  say(seat: Seat, callsign: string, text: string): void {
+    const ac = this.aircraftList().find((item) => item.callsign === callsign), station = this.stationFor(seat, ac);
+    // On a shared frequency a crew report keeps everybody else waiting for a moment.
+    if (station && station.roles.length + Number(this.idx.radio.service === "info") > 1) this.channelAvailable.set(station.id, Math.max(this.time, this.channelAvailable.get(station.id) ?? 0) + 3);
+    this.radio.push({ id: this.nextRadioId++, t: this.time, seat, station: station?.id, callsign, text, tone: "cmd" });
     if (this.radio.length > 240) this.radio.splice(0, this.radio.length - 240);
+  }
+
+  private stationFor(seat: Seat, ac?: Aircraft) {
+    return seat === "SYS" ? undefined : this.idx.radio.station(seat, { standId: ac?.standId });
   }
 
   private systemLine(text: string): void {
@@ -167,6 +178,12 @@ export class World implements SimEnv {
   countHandoff(ac: Aircraft): void {
     if (ac.controller === "DEP") { this.score.departuresTransferred += 1; const report = this.reports.get(ac.callsign); if (report) report.transferred = true; }
     this.event(ac, "handoff", T.event.handoff(ac.controller), 0);
+  }
+
+  countRequest(ac: Aircraft, answered: boolean, text = answered ? T.event.answered : T.event.unanswered): void {
+    if (answered) this.score.requests += 1; else this.score.requestsMissed += 1;
+    this.event(ac, "handoff", text, answered ? 3 : -5);
+    if (!answered) this.notify(`${ac.callsign}: ${text}`, "warn");
   }
 
   operationEvent(text: string): void {
@@ -260,7 +277,8 @@ export class World implements SimEnv {
     this.spawnDue();
     this.updateDelays();
     this.flushRadio();
-    for (const ac of this.aircraftList()) { if (this.status !== "running") break; ac.lastPos = { ...ac.pos }; completeHandoff(ac, this); stepAircraft(ac, this); completeHandoff(ac, this); }
+    for (const ac of this.aircraftList()) { if (this.status !== "running") break; ac.lastPos = { ...ac.pos }; completeHandoff(ac, this); stepAircraft(ac, this); completeHandoff(ac, this); if (this.aircraft.has(ac.id)) syncController(ac, this); }
+    if (this.status === "running" && Math.round(this.time / TICK) % 10 === 0) stepStations(this);
     this.checkCollisions();
     if (this.status !== "running") return;
     this.updateConflicts();
@@ -342,11 +360,11 @@ export class World implements SimEnv {
       if (!p) continue;
       const urgent = ["goAround", "cancelLanding", "hold"].includes(p.command.kind);
       if (!p.sent && this.time >= p.startsAt) {
-        this.radio.push({ id: this.nextRadioId++, t: this.time, endsAt: p.readbackAt - .4, channel: p.seat, seat: p.seat, callsign: ac.callsign, text: p.radio, tone: p.warning ? "warn" : "cmd", ...(urgent && { urgent }) });
+        this.radio.push({ id: this.nextRadioId++, t: this.time, endsAt: p.readbackAt - .4, channel: p.station, station: p.station, seat: p.seat, callsign: ac.callsign, text: p.radio, tone: p.warning ? "warn" : "cmd", ...(urgent && { urgent }) });
         p.sent = true;
       }
       if (!p.pilotSent && this.time >= p.readbackAt) {
-        this.radio.push({ id: this.nextRadioId++, t: this.time, endsAt: p.commitAt, channel: p.seat, seat: "PILOT", callsign: ac.callsign, text: p.readback, tone: "readback", ...(urgent && { urgent }) });
+        this.radio.push({ id: this.nextRadioId++, t: this.time, endsAt: p.commitAt, channel: p.station, seat: "PILOT", callsign: ac.callsign, text: p.readback, tone: "readback", ...(urgent && { urgent }) });
         p.pilotSent = true;
       }
       if (this.time >= p.commitAt - 1e-6) {
@@ -359,6 +377,8 @@ export class World implements SimEnv {
   }
 
   private updateConflicts(): void {
+    // Radar separation is a rule of controlled airspace. Under visual rules pilots keep clear themselves.
+    if (this.idx.radio.service === "info") return;
     const found = findAirConflicts(this.aircraftList());
     this.conflicts = found.map((c) => c.key);
     for (const c of found) {
@@ -439,20 +459,29 @@ export class World implements SimEnv {
     const ac = this.aircraft.get(acId);
     if (!ac) return { ok: false, reason: T.reject.noAircraft };
     if (ac.pendingClearance) return { ok: false, reason: T.reject.talking };
+    const reason = this.notMine(ac, cmd); if (reason) return { ok: false, reason };
     const result = previewCommand(this, ac, cmd);
     if (result.ok) {
       if (this.recording) this.journal.push({ tick: Math.round(this.time / TICK), aircraftId: acId, callsign: ac.callsign, kind: "command", command: structuredClone(cmd) });
       const seat = result.seat ?? seatOf(cmd);
-      const readback = readbackText(ac, cmd);
-      const startsAt = Math.max(this.time, this.channelAvailable.get(seat) ?? 0);
+      const readback = readbackText(ac, cmd, this), station = this.stationFor(seat, ac)?.id ?? seat;
+      const startsAt = Math.max(this.time, this.channelAvailable.get(station) ?? 0);
       const duration = transmissionSeconds(ac, cmd, this);
       const readbackAt = startsAt + duration.controller + .4;
       const commitAt = readbackAt + duration.readback;
-      this.channelAvailable.set(seat, commitAt + .3);
-      ac.pendingClearance = { command: structuredClone(cmd), startsAt, readbackAt, commitAt, seat, radio: result.radio, readback, warning: result.warning, sent: false, pilotSent: false };
+      this.channelAvailable.set(station, commitAt + .3);
+      ac.pendingClearance = { command: structuredClone(cmd), startsAt, readbackAt, commitAt, seat, station, radio: result.radio, readback, warning: result.warning, sent: false, pilotSent: false };
       this.flushRadio();
     }
     return result;
+  }
+
+  /** Instructions need a controller. At an airfield there is none, and an external approach unit keeps its arrivals. */
+  private notMine(ac: Aircraft, cmd: Command): string | undefined {
+    const informing = cmd.kind === "fieldInfo" || cmd.kind === "traffic", { radio } = this.idx;
+    if (radio.service === "info") return informing ? undefined : T.reject.noControl;
+    if (informing) return T.reject.infoOnly;
+    return radio.externalApproach && ac.kind === "arr" && ac.controller === "APP" ? T.reject.externalApproach : undefined;
   }
 
   /** Repeats a logged action, for replays and saved games. */
@@ -468,14 +497,14 @@ export class World implements SimEnv {
   }
 
   exportReplay(): ReplayRecord {
-    return { version: 2, level: structuredClone(this.level), mode: this.mode, safetyMode: this.initialSafetyMode, endedAt: this.time, actions: structuredClone(this.journal) };
+    return { version: 2, level: structuredClone(this.level), mode: this.mode, radio: this.radioPreset, safetyMode: this.initialSafetyMode, endedAt: this.time, actions: structuredClone(this.journal) };
   }
 
   snapshot(): SimState {
     const aircraft = this.aircraftList().map((a) => {
       const route = a.route ? makeRoute(a.route.points.map((p) => ({ ...p }))) : null;
       if (route && a.route) route.minS = a.route.minS;
-      return { ...a, pendingClearance: a.pendingClearance ? structuredClone(a.pendingClearance) : null, pendingHandoff: a.pendingHandoff ? { ...a.pendingHandoff } : null, pos: { ...a.pos }, lastPos: { ...a.lastPos }, scored: { ...a.scored }, approach: a.approach ? { ...a.approach } : null, route };
+      return { ...a, pendingClearance: a.pendingClearance ? structuredClone(a.pendingClearance) : null, pendingHandoff: a.pendingHandoff ? { ...a.pendingHandoff } : null, pos: { ...a.pos }, lastPos: { ...a.lastPos }, pilot: a.pilot ? { ...a.pilot, known: [...a.pilot.known] } : null, scored: { ...a.scored }, approach: a.approach ? { ...a.approach } : null, route };
     });
     return {
       time: this.time,

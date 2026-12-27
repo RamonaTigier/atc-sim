@@ -43,7 +43,7 @@ export function RouteEditor(props: MapProps & { onClose: () => void; onCmd: (cmd
   const route = selected ? taxiRoute(props.world, selected, { kind: "taxi", route: "main", via: draft }) : null;
   const canIssue = selected?.phase === "taxi_ready" && !selected.pendingClearance && (selected.controller === "GND" || props.world.mode === "assisted");
   return <div className="overlay route-overlay"><div className="modal route-modal">
-    <div className="editor-head"><div><b>{T.map.planner}</b><p>{selected ? `${selected.callsign} · ${selected.kind === "dep" ? T.map.toHolding : T.map.toStand(selected.standId)}` : T.map.pick}</p></div><button onClick={props.onClose}>{T.common.close}</button></div>
+    <div className="editor-head"><div><b>{T.map.planner}</b><p>{selected ? `${selected.callsign} · ${selected.kind === "dep" ? T.map.toHolding(props.world.idx.nodes.get(props.world.idx.holdingNode)?.label ?? "") : T.map.toStand(selected.standId)}` : T.map.pick}</p></div><button onClick={props.onClose}>{T.common.close}</button></div>
     <GroundDrawing {...props} draft={draft} onNode={canIssue ? (id) => setDraft((items) => [...items, id]) : undefined} />
     <div className="route-tools"><button onClick={() => setDraft([])}>{T.map.recommended}</button><button onClick={() => setDraft((items) => items.slice(0, -1))}>{T.map.undo}</button></div>
     <p className="route-description">{canIssue ? T.map.canPlan : T.map.cannotPlan}</p>
