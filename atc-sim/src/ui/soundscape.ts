@@ -55,7 +55,7 @@ class Emitter {
     this.hiss = noiseLayer(context, noises.white, "highpass", 2600, .4, this.air, this.sources);
     this.tyres = noiseLayer(context, noises.brown, "bandpass", 240, .7, this.air, this.sources);
     this.whine = [tone(context, "sine", this.air, this.sources), tone(context, "triangle", this.air, this.sources)];
-    if (shape === "turboprop") {
+    if (shape === "turboprop" || shape === "light") {
       const soft = context.createBiquadFilter(); soft.type = "lowpass"; soft.frequency.value = 620; soft.connect(this.air);
       // Two propellers slightly apart give the typical slow beat.
       this.prop = [tone(context, "sawtooth", soft, this.sources), tone(context, "sawtooth", soft, this.sources)];
@@ -153,7 +153,7 @@ export class Soundscape {
     for (const ac of world.aircraft.values()) {
       const agl = Math.max(0, ac.altM - elevation), dx = ac.pos.x - listener.x, dy = agl - listener.height, dz = -ac.pos.y - listener.z;
       const distance = Math.hypot(dx, dy, dz), flat = Math.hypot(dx, dz) || 1, shape = getType(ac.typeId).shape;
-      const engine = engineFor({ phase: ac.phase, altAglM: agl, gs: ac.gs, vs: ac.vs, sinceTouchdown: ac.touchdownAt === null ? null : world.time - ac.touchdownAt });
+      const engine = engineFor({ phase: ac.phase, altAglM: agl, gs: ac.gs, vs: ac.vs, sinceTouchdown: ac.touchdownAt === null ? null : world.time - ac.touchdownAt, light: shape === "light" });
       const old = this.tracks.get(ac.id);
       const track: Track = old ?? { thrust: engine.thrust, reverse: 0, distance, time: world.time, approach: 0, touchdownAt: ac.touchdownAt };
       track.thrust += (engine.thrust - track.thrust) * (1 - Math.exp(-dt / SPOOL_SEC));

@@ -42,6 +42,8 @@ export const de = {
     holding: "Hält",
   },
 
+  aircraft: { UL: "Ultraleicht", SEP: "Einmotorig, Hochdecker", SEPL: "Einmotorig, Tiefdecker", MEP: "Zweimotorig" },
+
   delays: {
     traffic: "Boden / Kapazität",
     permission: "Warten auf Freigabe",
@@ -453,6 +455,7 @@ export const de = {
   },
 
   frequencies: {
+    infoOnly: (mhz: number) => `Dieser Flugplatz arbeitet immer als Info-Platz auf ${mhz} MHz. Piloten fragen und entscheiden selbst.`,
     label: "Funkbetrieb",
     own: "Wie am Flughafen",
     airfield: "Flugplatz: nur Info",
@@ -508,7 +511,7 @@ export const de = {
     delivery: "Streckenfreigabe geben. Danach wechselt der Flug von selbst zu Boden und bittet um Pushback.",
     external: "Die Anflugkontrolle reiht diesen Flug ein und schickt ihn dir im Endanflug.",
     pilotRequest: "Wartet auf Piste und Wind. Nach einer Minute entscheidet der Pilot ohne deine Information.",
-    pilotTraffic: "Der Pilot sieht Verkehr erst ab etwa 4,5 km. Weise ihn auf den anderen Flug hin.",
+    pilotTraffic: "Der Pilot sieht Verkehr erst aus der Nähe, kleine Flugzeuge ab etwa 2,5 km, große ab 4,5 km. Weise ihn auf den anderen Flug hin.",
     pilot: "Der Pilot entscheidet selbst. Du informierst, sobald er fragt oder Verkehr nicht sieht.",
     fallback: "Flug beobachten, offene Anfragen rechts zuerst bearbeiten.",
   },
@@ -713,9 +716,10 @@ export const de = {
     next: "Nächste Aktion",
   },
 
+  source: { osm: "© OpenStreetMap-Mitwirkende", data: (airport: string) => `${airport}: Kartendaten ` },
   menu: {
     credits: (developer: string, original: string, author: string) => `Weiterentwickelt von ${developer} · Basiert auf ${original} von ${author} · MIT-Lizenz`,
-    tagline: "Ein Flughafen. Eine Piste. Jede Freigabe verändert, was als Nächstes kommt.",
+    tagline: "Zwei Plätze, je eine Piste. Jede Entscheidung verändert, was als Nächstes kommt.",
     lesson: "Übung",
     shift: "Volle Schicht",
     short: "Kurze Schicht",
@@ -823,6 +827,9 @@ export const de = {
   },
 
   level: {
+    heideFirst: { name: "Schwarze Heide · Info geben", description: "Ein kleiner Flugplatz ohne Lotsen. Drei Flugzeuge fragen nach Piste und Wind und entscheiden selbst. Antworte schnell und weise auf Verkehr hin." },
+    heideWeekend: { name: "Schwarze Heide · Wochenende", description: "Betrieb auf Piste 26: Ultraleichte, Einmotorige und Zweimotorige kommen aus drei Richtungen, dazu Abflüge vom Vorfeld und von der westlichen Halle." },
+    heideEast: { name: "Schwarze Heide · Ostwind", description: "Abendbetrieb auf Piste 08. Alles rollt andersherum, die Wege zum Start sind länger. Später zieht Dunst auf." },
     tutorial: { name: "Übung 1 · Erste Landung", description: "Vom Auswählen des Fluges bis zu Landung, Abrollen und Parken. Ein einzelnes Flugzeug, die Übung endet danach sofort." },
     groundSchool: { name: "Übung 2 · Abflug am Boden", description: "Pushback freigeben, Rollroute ansehen, Turm rufen lassen, starten und übergeben. Der komplette Ablauf eines Abflugs." },
     intersection: { name: "Übung 3 · Wer darf zuerst?", description: "Zwei Abflüge und ein Anflug teilen sich eine Piste. Du entscheidest, wer zuerst dran ist." },

@@ -3,7 +3,7 @@ import type { LightPeriod } from "../views/lighting";
 
 /** What aircraft and surroundings sound like from the camera. Pure numbers, no audio API. */
 export type Shape = AircraftTypeDef["shape"];
-export interface EngineInput { phase: Phase; altAglM: number; gs: number; vs: number; sinceTouchdown: number | null }
+export interface EngineInput { phase: Phase; altAglM: number; gs: number; vs: number; sinceTouchdown: number | null; /** Small aircraft have no reverse thrust. */ light?: boolean }
 export interface Engine { thrust: number; reverse: boolean }
 
 /** Target power from 0 (off) to 1 (takeoff). */
@@ -20,6 +20,7 @@ export function engineFor(input: EngineInput): Engine {
     case "arrival": return run(input.vs > 1 ? .85 : input.vs < -1 ? .28 : .42);
     case "approach": return input.vs > 1 ? run(.95) : run(input.altAglM < 12 ? .16 : .4);
     case "landing": {
+      if (input.light) return run(.12);
       const since = input.sinceTouchdown;
       return since !== null && since > 1 && input.gs > 32 ? run(.62, true) : run(.18);
     }
@@ -50,6 +51,11 @@ export function engineSound(shape: Shape, thrust: number, reverse: number, dista
     whine: power ? .014 * ahead : 0, whineHz: 1500 + 900 * power,
     // Constant-speed propeller: power changes the bite of the blades, hardly the speed.
     prop: power ? .1 + power * .4 + reverse * .15 : 0, propHz: 84 + 26 * Math.min(1, power * 1.6), tyres,
+  };
+  if (shape === "light") return {
+    level: level * .62, cutoffHz, rumble: jet * .12, roar: (.05 * power + jet * .1) * behind, hiss: jet * .01, whine: 0, whineHz: 0,
+    // Piston engine with a fixed propeller: power is heard as speed.
+    prop: power ? .14 + power * .5 : 0, propHz: 38 + 48 * Math.min(1, power), tyres: tyres * .5,
   };
   const heavy = shape === "wide" ? 1 : 0;
   return {

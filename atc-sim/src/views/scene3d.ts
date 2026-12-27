@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { makeAircraftMesh, updateAircraftModel } from "./aircraft-model";
 import { buildAirportModel } from "./airport-model";
+import { buildAirfieldModel } from "./airfield-model";
 import type { World } from "../sim/world";
 import { toFt, toKt } from "../sim/units";
 import { AircraftLights } from "./aircraft-lights";
@@ -60,7 +61,9 @@ export class Scene3D {
   private halo = new THREE.Mesh(new THREE.RingGeometry(14, 14.35, 80), new THREE.MeshBasicMaterial({ color: 0xb7ebd8, transparent: true, opacity: .38, side: THREE.DoubleSide, depthWrite: false }));
   private routeRefresh = 0;
   private quality: "low" | "balanced" | "high";
-  private environment = new EnvironmentModel();
+  private environment: EnvironmentModel;
+  /** Airfields are smaller, so cameras stay closer. */
+  private small: boolean;
   private period: LightPeriod;
   private skyMap: THREE.Texture | null = null;
   private reflection: THREE.WebGLRenderTarget | null = null;
@@ -91,6 +94,7 @@ export class Scene3D {
     this.onSelect = onSelect;
     this.labels = labelsEl;
     this.shadows = opts.shadows !== false;
+    this.small = !!world.idx.def.scenery; this.environment = new EnvironmentModel(world.idx.def.scenery?.windsock);
     this.quality = opts.quality ?? "balanced";
     this.period = lightPeriod(world.level.startClockMin + world.time / 60);
 
@@ -108,7 +112,7 @@ export class Scene3D {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
     this.controls.maxPolarAngle = Math.PI * 0.495;
-    this.controls.minDistance = 60;
+    this.controls.minDistance = this.small ? 14 : 60;
     this.controls.maxDistance = 9000;
 
     this.buildSky();
@@ -160,7 +164,10 @@ export class Scene3D {
     sun.shadow.bias = -0.00015;
     sun.shadow.normalBias = .12;
     this.scene.add(sun, sun.target);
-    if (evening) {
+    if (evening && this.small) {
+      // A few floodlights on the hangars light the apron.
+      for (const stand of this.world.idx.def.stands.filter((_, i) => i % 2 === 0)) { const light = new THREE.SpotLight(0xffe8c7, this.period === "night" ? 5200 : 900, 90, Math.PI / 3, .7, 2); light.position.set(stand.pos.x + 6, 9, wz(stand.pos.y - 22)); light.target.position.set(stand.pos.x, 0, wz(stand.pos.y + 8)); this.scene.add(light, light.target); }
+    } else if (evening) {
       for (const stand of this.world.idx.def.stands) {
         const apronLight = new THREE.SpotLight(0xffe8c7, this.period === "night" ? 42000 : 7000, 260, Math.PI / 3, .6, 2);
         apronLight.position.set(stand.pos.x - 55, 46, wz(550));
@@ -171,7 +178,7 @@ export class Scene3D {
   }
 
   private buildAirport(): void {
-    const airport = buildAirportModel(this.world.idx, this.period, this.shadows && this.quality !== "low");
+    const airport = (this.small ? buildAirfieldModel : buildAirportModel)(this.world.idx, this.period, this.shadows && this.quality !== "low");
     this.towerModel = airport.getObjectByName("tower") ?? null;
     this.halos = (airport.getObjectByName("lamp-halos") as THREE.Points | undefined)?.material as THREE.PointsMaterial ?? null;
     this.scene.add(airport);
@@ -195,13 +202,14 @@ export class Scene3D {
     }
     if (view === "tower" || view === "overview") {
       this.controls.enabled = true;
-      this.camera.position.set(1080, 560, 840);
-      this.controls.target.set(140, 0, wz(120));
+      if (this.small) { this.camera.position.set(330, 200, -300); this.controls.target.set(-20, 0, wz(-95)); }
+      else { this.camera.position.set(1080, 560, 840); this.controls.target.set(140, 0, wz(120)); }
     } else if (view === "top") {
       this.controls.enabled = true;
       this.camera.up.set(0, 0, -1);
-      this.camera.position.set(0, 3000, wz(250));
-      this.controls.target.set(0, 0, wz(250));
+      const [height, north] = this.small ? [1650, -60] : [3000, 250];
+      this.camera.position.set(0, height, wz(north));
+      this.controls.target.set(0, 0, wz(north));
     } else {
       this.controls.enabled = true;
       const ac = this.followId ? this.world.aircraft.get(this.followId) : null;
@@ -262,7 +270,7 @@ export class Scene3D {
     const r = (hdg * Math.PI) / 180;
     const fwd = new THREE.Vector3(Math.sin(r), 0, -Math.cos(r));
     const side = new THREE.Vector3(Math.cos(r), 0, Math.sin(r));
-    const scale = THREE.MathUtils.clamp(length / 40, .8, 1.75);
+    const scale = THREE.MathUtils.clamp(length / 40, length < 15 ? .28 : .8, 1.75);
     return fwd.multiplyScalar(-78 * scale).addScaledVector(side, 58 * scale).add(new THREE.Vector3(0, 29 * scale, 0));
   }
 
@@ -330,7 +338,7 @@ export class Scene3D {
       const isSel = ac.id === selected;
       // Seen from far above, aircraft grow a little. Tower and chase view keep the true size.
       const pixels = ac.lengthM * this.renderHeight / (2 * Math.max(1, this.camera.position.distanceTo(mesh.position)) * Math.tan(this.camera.fov * Math.PI / 360));
-      mesh.scale.setScalar(this.seated || this.view === "follow" ? 1 : THREE.MathUtils.clamp(26 / pixels, 1, 1.7));
+      mesh.scale.setScalar(this.seated || this.view === "follow" ? 1 : THREE.MathUtils.clamp(26 / pixels, 1, ac.lengthM < 15 ? 3 : 1.7));
       updateAircraftModel(mesh, ac, dtReal, world.idx.def.elevationM, world.time);
       void isSel;
     }
@@ -378,10 +386,10 @@ export class Scene3D {
     this.routeRefresh += dtReal;
     const selectedAc = selected ? world.aircraft.get(selected) : null;
     this.halo.visible = !!selectedAc && selectedAc.altM - world.idx.def.elevationM < 5;
-    if (selectedAc) { this.halo.position.set(selectedAc.pos.x, .35, -selectedAc.pos.y); this.halo.scale.setScalar(Math.max(.85, selectedAc.lengthM / 40)); }
+    if (selectedAc) { this.halo.position.set(selectedAc.pos.x, .35, -selectedAc.pos.y); this.halo.scale.setScalar(Math.max(selectedAc.lengthM < 15 ? .45 : .85, selectedAc.lengthM / 40)); }
     if (this.sun && this.shadows) {
       const local = selectedAc && selectedAc.altM - world.idx.def.elevationM < 150;
-      const radius = local ? 300 : 1800, target = this.sun.target.position;
+      const radius = local ? this.small ? 160 : 300 : this.small ? 900 : 1800, target = this.sun.target.position;
       target.set(local ? Math.round(selectedAc.pos.x / 4) * 4 : 0, 0, local ? -Math.round(selectedAc.pos.y / 4) * 4 : 0);
       this.sun.position.copy(target).add(this.sunOffset);
       if (radius !== this.shadowRadius) {
@@ -434,7 +442,7 @@ export class Scene3D {
         this.labels.appendChild(el);
         this.labelEls.set(ac.id, el);
       }
-      this.tmp.set(wx(ac.pos.x), Math.max(0, ac.altM - world.idx.def.elevationM) + (ac.lengthM > 60 ? 18 : 12), wz(ac.pos.y));
+      this.tmp.set(wx(ac.pos.x), Math.max(0, ac.altM - world.idx.def.elevationM) + (ac.lengthM > 60 ? 18 : ac.lengthM < 15 ? 5 : 12), wz(ac.pos.y));
       this.tmp.project(this.camera);
       if (this.tmp.z > 1 || this.tmp.z < -1 || this.tmp.x < -0.98 || this.tmp.x > 0.98 || this.tmp.y < -0.98 || this.tmp.y > 0.98) {
         el.style.display = "none";

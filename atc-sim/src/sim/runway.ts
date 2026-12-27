@@ -92,7 +92,7 @@ export function runwayTraffic(env: SimEnv): Aircraft[] {
     ["lineup", "takeoff", "landing", "taxi_in", "departure"].includes(a.phase) &&
     a.altM - env.idx.def.elevationM < 100 &&
     Math.abs(lateralOffset(env.idx, a.pos)) < env.idx.runway.widthM / 2 + a.lengthM &&
-    alongRunway(env.idx, a.pos) >= 0 && alongRunway(env.idx, a.pos) <= env.idx.runway.lengthM + a.lengthM);
+    alongRunway(env.idx, a.pos) >= -(env.idx.runway.displacedM ?? 0) && alongRunway(env.idx, a.pos) <= env.idx.runway.lengthM + a.lengthM);
 }
 
 /** Advisory margins are deliberately separate from immediate physical danger. */

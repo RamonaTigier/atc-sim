@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { modeChoice, radioChoice } from "../data/airports";
 import { DEFAULT_LEVEL_ID, LEVELS, getLevel } from "../data/levels";
 import { DEFAULT_SPEED } from "../format";
 import { rateShift } from "../sim/scoring";
@@ -16,7 +17,7 @@ import { WorkspaceWindow } from "./window";
 import { RunwayPlan, type PlanAction } from "./planning";
 import { advanceToDecision, decisionFlights, recommendedCommand } from "../sim/flow";
 import { ReplayPlayer } from "../sim/replay";
-import { ReplayTransport, ShiftGoals, fmtDuration } from "./experience";
+import { DataSource, ReplayTransport, ShiftGoals, fmtDuration } from "./experience";
 import { RadioAudio, readSound, writeSound, type SoundSettings } from "./audio";
 import { OwnVoice, SoundControl } from "./sound";
 import { T, chooseLanguage, language } from "../i18n";
@@ -89,7 +90,7 @@ export default function App() {
     const level = id === CHALLENGE_ID ? createChallenge(challengeSeed) : getLevel(id);
     if (level.seed) setChallengeSeed(level.seed);
     // Lessons teach the flow, so mistakes are rejected instead of ending the shift.
-    const world = new World(level, { mode, radio: level.lesson ? undefined : radio, safetyMode: level.lesson ? "guarded" : safetyMode }); world.step();
+    const world = new World(level, { mode: modeChoice(level, mode), radio: radioChoice(level, radio), safetyMode: level.lesson ? "guarded" : safetyMode }); world.step();
     removeSave(saveKey(id, level.seed, world.radioPreset));
     if (level.lesson) world.select(world.aircraftList()[0]?.id ?? null);
     enter({ world, levelId: id, saves: true }, !!level.lesson || !!level.handover);
@@ -100,7 +101,7 @@ export default function App() {
     if (!result.ok) { removeSave(key); setSaves(readSaves()); showToast(T.menu.saveInvalid, "danger"); return; }
     const world = result.world;
     if (world.level.seed) setChallengeSeed(world.level.seed);
-    setMode(world.mode); if (!world.level.lesson) changeRadio(world.radioPreset);
+    if (modeChoice(world.level, "assisted") === "assisted") setMode(world.mode); if (!world.level.lesson && world.idx.def.radio?.service !== "info") changeRadio(world.radioPreset);
     enter({ world, levelId: save.levelId, saves: true, resumed: true }, true);
     audio.restoreCast(save.voices);
   }
@@ -122,8 +123,9 @@ export default function App() {
     if (!template) { showToast(T.app.levelMissing); return; }
     const level = id === CHALLENGE_ID ? createChallenge(q.get("seed")) : template;
     if (level.seed) setChallengeSeed(level.seed);
+    // Test links may change the radio setup of a lesson, but never that of an airfield without control.
     const debugMode = q.get("mode") === "standard" ? "standard" : "assisted";
-    const world = new World(level, { mode: debugMode, radio: asRadio(q.get("radio")), safetyMode: q.get("safety") === "guarded" || level.lesson ? "guarded" : safetyMode });
+    const world = new World(level, { mode: modeChoice(level, debugMode), radio: radioChoice({ ...level, lesson: false }, asRadio(q.get("radio"))), safetyMode: q.get("safety") === "guarded" || level.lesson ? "guarded" : safetyMode });
     const raw = Number(q.get("fast") ?? "0");
     const fast = Number.isFinite(raw) ? Math.max(0, Math.min(raw, level.durationMin * 60)) : 0;
     for (let i = 0; i < fast / TICK && world.status === "running"; i++) { world.step(); if (q.get("bot") === "1" && i % 20 === 0) botTick(world); }
@@ -338,7 +340,7 @@ export default function App() {
   return <div ref={appRef} className={`app ${session ? "in-session" : "in-menu"} ${review ? "review-mode" : ""} ${selected || review ? "has-selection" : ""} ${focused ? "focus-mode" : ""} focus-${focusPane ?? "none"} compact-${compactPane ?? "none"}`}><div className="stage" ref={stageRef} /><div className="labels" ref={labelsRef} />
     {session && snap && world && <>
       <TopBar hasTower={!!world.idx.def.tower} readOnly={!!review} onSafety={() => { const nextMode: SafetyMode = world.safetyMode === "guarded" ? "consequence" : "guarded"; if (world.setSafetyMode(nextMode).ok) { if (!world.level.lesson) { setSafetyMode(nextMode); try { localStorage.setItem("final-vector.safety", nextMode); } catch {} } setSnap(world.snapshot()); } }} snap={snap} paused={review ? !reviewPlaying : paused} speed={speed} view={view} onPause={() => review ? setReviewPlaying((value) => !value) : setPaused((value) => !value)} onSpeed={setSpeed} onView={(value) => { setView(value); sceneRef.current?.setView(value); }} onBack={backToMenu} onHelp={openHelp} editing={layoutEditing} onLayout={() => { setFocused(false); setFocusPane(null); setLayoutEditing((value) => !value); }} onReset={() => { setLayoutEditing(false); setLayoutReset((value) => value + 1); }} onAdvance={advance} canAdvance={!review && snap.status === "running" && decisionFlights(world).length === 0} sound={soundControl} quality={quality} onQuality={changeQuality} focused={focused} onFocus={() => { setFocused((value) => !value); setFocusPane(null); setLayoutEditing(false); }} />
-      <div className="scene-caption"><span className="live-dot" />{review ? T.app.replay : T.app.live} / {view === "follow" && !selected ? T.app.chooseToFollow : T.app.caption[view === "tower" && !world.idx.def.tower ? "overview" : view]}<span>{world.idx.def.icao} · {world.level.name}</span></div>
+      <div className="scene-caption"><span className="live-dot" />{review ? T.app.replay : T.app.live} / {view === "follow" && !selected ? T.app.chooseToFollow : T.app.caption[view === "tower" && !world.idx.def.tower ? "overview" : view]}<span><span className="caption-name">{world.idx.def.icao} · {world.level.name}{world.idx.def.source && " · "}</span><DataSource airport={world.idx.def} /></span></div>
       {focused && <div className="scene-tools" aria-label={T.app.tools}>{[["ground", T.app.ground], ["radar", T.app.radar], ["radio", T.app.radio]].map(([id, label]) => <button key={id} className={focusPane === id ? "on" : ""} aria-expanded={focusPane === id} onClick={() => setFocusPane((value) => value === id ? null : id!)}>{label}</button>)}<span>{T.app.restoreWorkspace}</span></div>}
       <Operations world={world} snap={snap} onPick={pick} onPlan={review ? () => {} : openPlan} onInspect={startInspection} readOnly={!!review} focusToken={operationFocus} /><WorkspaceWindow id="flights" editing={layoutEditing} resetToken={layoutReset}><FlightList world={world} snap={snap} onPick={pick} /></WorkspaceWindow>
       <div className={`workbench ${selected || review ? "with-selection" : ""}`}>

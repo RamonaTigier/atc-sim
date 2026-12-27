@@ -43,7 +43,9 @@ export interface AircraftTypeDef {
   decelKt: number;
   /** For 3D: fuselage length (m) and shape class */
   lengthM: number;
-  shape: "narrow" | "wide" | "turboprop";
+  shape: "narrow" | "wide" | "turboprop" | "light";
+  /** Small aircraft: fly lower and slower and stay close to the field */
+  light?: { cruiseKt: number; wing: "high" | "low"; engines: 1 | 2; spanM: number };
 }
 
 export type NodeKind = "taxi" | "stand" | "apron" | "exit" | "holding" | "lineup";
@@ -63,6 +65,8 @@ export interface TaxiEdgeDef {
   maxKt?: number;
   oneWay?: boolean;
   traffic?: "arr" | "dep";
+  /** Only while one of these runways is in use. Allows a different flow for each direction. */
+  runways?: string[];
 }
 
 export interface StandDef {
@@ -73,6 +77,8 @@ export interface StandDef {
   /** Parked heading */
   hdg: number;
   size: "S" | "M" | "L";
+  /** "dep": arrivals are never sent here */
+  use?: "dep";
 }
 
 export interface RunwayExitDef {
@@ -96,6 +102,43 @@ export interface RunwayDef {
   /** Coordinates of the far end */
   end: Vec2;
   exits: RunwayExitDef[];
+  /** Pavement before the threshold, usable for takeoff but not for landing */
+  displacedM?: number;
+  /** Holding point and line-up position of this direction. Default: the only nodes of that kind. */
+  holding?: string;
+  lineup?: string;
+  /** Visual circuit, flown after a go-around. Without it the wide instrument pattern applies. */
+  circuit?: { side: "left" | "right"; altFt: number };
+  /** Procedures of this direction, if they differ from the airport's */
+  arrival?: AirportDef["arrival"];
+  departure?: string[];
+}
+
+/** What the airport looks like. For the picture only, rules never read it. */
+export interface SceneryDef {
+  aprons: Vec2[][];
+  taxiways: Vec2[][];
+  /** Grass strips, e.g. for gliders */
+  strips: { a: Vec2; b: Vec2; widthM: number }[];
+  boundary?: Vec2[];
+  signalArea?: Vec2[];
+  windsock?: Vec2;
+  holds: Vec2[];
+  papi: Vec2[];
+  taxiLamps: Vec2[];
+  runwayLamps: Vec2[];
+  buildings: BuildingDef[];
+  woods: Vec2[][];
+  fields: { kind: "pit" | "crop" | "grain" | "green"; outline: Vec2[] }[];
+}
+export interface BuildingDef {
+  kind: "hangar" | "hall" | "office" | "house" | "shed" | "tank";
+  /** Counterclockwise */
+  outline: Vec2[];
+  heightM: number;
+  roof: "light" | "dark" | "solar" | "tile";
+  /** Walls with hangar doors, by the index of their first corner */
+  doors?: number[];
 }
 
 export interface FixDef {
@@ -107,6 +150,10 @@ export interface AirportDef {
   id: string;
   icao: string;
   name: string;
+  /** Origin of the data if it has a license of its own. Shown in the menu and while playing. */
+  source?: { attribution: string; url: string; license: string; licenseUrl: string; retrieved?: string };
+  /** Without it the airport is drawn by its own model (Kestrel). */
+  scenery?: SceneryDef;
   /** Field elevation (m) */
   elevationM: number;
   /** Tower position and height up to the cab. Optional: without it there is no tower building and the tower view shows the whole field. */
@@ -278,6 +325,8 @@ export interface PilotState {
   known: string[];
   waitUntil: number;
   finalCalled: boolean;
+  /** Flying a full circle for spacing until then */
+  orbitUntil: number;
 }
 
 export interface Route {
@@ -287,6 +336,7 @@ export interface Route {
   points: Vec2[];
   follow(pos: Vec2, lookaheadM: number): { target: Vec2; s: number; finished: boolean; total: number };
   pointAt(s: number): Vec2;
+  project(pos: Vec2): number;
   remaining(pos: Vec2): number;
 }
 

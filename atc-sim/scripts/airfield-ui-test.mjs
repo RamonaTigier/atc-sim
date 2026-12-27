@@ -1,0 +1,49 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync } from "node:fs";
+import puppeteer from "puppeteer-core";
+import { testBase as base } from "./test-base.mjs";
+
+const executablePath = [process.env.CHROME_PATH, "C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].find((file) => file && existsSync(file));
+const browser = await puppeteer.launch({ executablePath, headless: true, args: ["--enable-unsafe-swiftshader", "--disable-gpu"], defaultViewport: { width: 1280, height: 720 } });
+const page = await browser.newPage(), errors = [];
+page.on("pageerror", (error) => errors.push(error.message)); page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+const settle = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve)))));
+mkdirSync(".tmp", { recursive: true });
+/** Remembers the live scene by listening in on its update. */
+const watch = () => page.evaluate(async () => {
+  const { Scene3D } = await import("/src/views/scene3d.ts"), update = Scene3D.prototype.update;
+  if (!Scene3D.watched) { Scene3D.watched = true; Scene3D.prototype.update = function (...args) { window.scene = this; return update.apply(this, args); }; }
+});
+const camera = () => page.evaluate(() => { const { camera, seated, towerModel, scene } = window.scene, d = camera.getWorldDirection(camera.position.clone()); return { position: camera.position.toArray().map(Math.round), direction: d.toArray(), fov: camera.fov, seated, tower: towerModel?.visible ?? null, fog: scene.fog.far, rain: scene.getObjectByName("rain").visible }; });
+const views = () => page.$$eval(".camera-controls button", (buttons) => buttons.map((button) => button.textContent));
+const text = (selector) => page.$eval(selector, (el) => el.textContent);
+const card = async (label) => { for (const element of await page.$$(".card")) if ((await element.evaluate((el) => el.textContent)).includes(label)) { await element.click(); return; } throw new Error(`Nicht gefunden: ${label}`); };
+const visible = (selector) => page.$eval(selector, (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; });
+try {
+  await page.goto(`${base}/?lite=1`); await page.waitForSelector(".cards"); assert.equal(await page.$(".data-credit"), null);
+  for (const [width, height] of [[1440, 900], [1280, 720], [390, 844]]) {
+    await page.setViewport({ width, height }); await card("Schwarze Heide · Wochenende"); await page.waitForSelector(".data-credit"); await page.screenshot({ path: `.tmp/airfield-menu-${width}.png` });
+    assert(await visible(".start-modal > .primary"), `Startknopf im Bild bei ${width}×${height}`); assert(await page.$eval(".start-modal", (el) => el.scrollWidth <= el.clientWidth + 1));
+    assert.match(await text(".data-credit"), /Schwarze Heide.*OpenStreetMap.*ODbL-1\.0/); assert.equal(await page.$(".mode-picker"), null); assert.equal(await page.$eval("#radio-plan", (el) => el.disabled), true);
+  }
+  assert.deepEqual(await page.$$eval(".data-credit a", (links) => links.map((link) => link.href)), ["https://www.openstreetmap.org/copyright", "https://opendatacommons.org/licenses/odbl/1-0/"]);
+  await page.setViewport({ width: 1280, height: 720 }); console.log("✓ Startmenü: Platz, Quelle und Lizenz sichtbar, Startknopf in drei Größen erreichbar");
+
+  await page.click(".start-modal > .primary"); await page.waitForSelector(".topbar"); assert.match(await text(".scene-caption"), /EDLD.*OpenStreetMap/); assert(await visible(".scene-caption a")); assert.match(await text("#root"), /RWY 26/);
+  await page.waitForFunction(() => /1 offene Anfrage/.test(document.querySelector(".dispatch-summary").textContent), { timeout: 30000 }); await page.keyboard.press("n"); await page.waitForSelector(".strip"); await page.keyboard.press("e");
+  await page.waitForFunction(() => /Delta|D-E/.test(document.querySelector(".radio").textContent), { timeout: 30000 }); console.log("✓ Schicht beginnt, Anfrage wird beantwortet, Quelle steht in der Ansicht");
+
+  for (const [level, runway] of [["heide-weekend", "26"], ["heide-east", "08"]]) {
+    await page.goto(`${base}/?level=${level}&mode=standard&fast=420&bot=1&lite=1&paused=1`); await page.waitForSelector(".topbar"); await watch(); await page.waitForFunction(() => window.scene); await settle();
+    const at = await camera(); assert(at.seated && at.tower === false); assert(Math.hypot(at.position[0] - 108, at.position[2] - 123) < 3, "Kamera sitzt in der Kanzel"); assert(at.direction[2] < 0, "Blick nach Norden zur Piste");
+    assert.match(await text("#root"), new RegExp(`RWY ${runway}`)); assert.doesNotMatch(await text("#root"), /RWY 27/); await page.screenshot({ path: `.tmp/airfield-${runway}-tower.png` });
+    const model = await page.evaluate(() => { const { scene, towerModel } = window.scene; let meshes = 0; scene.traverse((item) => { if (item.isMesh) meshes++; }); return { tower: towerModel.name, meshes }; });
+    assert.equal(model.tower, "tower"); assert(model.meshes < 500, `Zu viele Objekte: ${model.meshes}`);
+    for (const [key, name] of [["F3", "top"], ["F4", "overview"]]) { await page.keyboard.press(key); await settle(); await page.screenshot({ path: `.tmp/airfield-${runway}-${name}.png` }); } assert.equal((await camera()).tower, true);
+  }
+  console.log("✓ 26 und 08: Blick aus dem Turm, Turmmodell von außen, aktive Piste richtig angezeigt");
+
+  await page.setViewport({ width: 390, height: 844 }); await page.goto(`${base}/?level=heide-weekend&fast=300&bot=1&lite=1&paused=1`); await page.waitForSelector(".topbar"); await settle(); assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert(await visible(".scene-caption a"), "Quelle auch auf dem Handy sichtbar"); await page.screenshot({ path: ".tmp/airfield-phone.png" });
+  await page.setViewport({ width: 1280, height: 720 }); await page.goto(`${base}/?level=heide-weekend&lang=en&lite=1&paused=1`); await page.waitForSelector(".topbar"); assert.match(await text(".scene-caption"), /OpenStreetMap contributors/); console.log("✓ Handy ohne Querlauf, englische Oberfläche mit Quelle");
+  assert.deepEqual(errors, []); console.log("\nBrowsertest Schwarze Heide bestanden");
+} finally { await browser.close(); }

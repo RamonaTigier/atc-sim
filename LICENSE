@@ -20,3 +20,19 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+--------------------------------------------------------------------------------
+Map data (not covered by the MIT License above)
+
+The airport Schwarze Heide (EDLD) contains information from OpenStreetMap,
+which is made available under the Open Database License (ODbL) v1.0:
+
+  (c) OpenStreetMap contributors, https://www.openstreetmap.org/copyright
+  License: https://opendatacommons.org/licenses/odbl/1-0/
+
+Affected files:
+  atc-sim/src/data/airports/edld.json
+  atc-sim/scripts/airports/edld.profile.json
+
+If you change and pass on these files, keep this notice and offer them under
+the ODbL again. Details: atc-sim/src/data/airports/LICENSE.md

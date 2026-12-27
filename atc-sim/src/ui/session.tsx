@@ -6,11 +6,12 @@ import { fmtClock, realMinutes } from "../format";
 import { rateShift } from "../sim/scoring";
 import { CHALLENGE_ID, CHALLENGE_VERSION, createChallenge, normalizeChallengeSeed } from "../sim/challenge";
 import { AIRPORT_SIZES } from "../sim/frequencies";
+import { modeChoice, radioChoice } from "../data/airports";
 import type { AirportSize, ControlMode, LevelDef, SimState } from "../sim/types";
 import { saveKey, type Saves, type StoredShift } from "./saves";
 import type { World } from "../sim/world";
 import { Metric } from "./panels";
-import { AirportPreview, Debrief, ShiftGoals } from "./experience";
+import { AirportPreview, DataSource, Debrief, ShiftGoals } from "./experience";
 import { OperationReview } from "./operations";
 import { LANGUAGES, T, language, type Language } from "../i18n";
 
@@ -30,24 +31,24 @@ export function writeRecords(records: Records) { try { localStorage.setItem("fin
 export function StartScreen({ levelId, mode, records, saves, onResume, seed, onSeed, onNewSeed, onNormalizeSeed, onPick, onMode, onStart, radio, onRadio, sound, voice, onLanguage }: { levelId: string; mode: ControlMode; records: Records; saves: Saves; onResume: (save: StoredShift) => void; seed: string; onSeed: (seed: string) => void; onNewSeed: () => void; onNormalizeSeed: () => void; onPick: (id: string) => void; onMode: (mode: ControlMode) => void; onStart: () => void; radio: AirportSize | undefined; onRadio: (radio: AirportSize | undefined) => void; sound: ReactNode; voice: ReactNode; onLanguage: (language: Language) => void }) {
   const selected = levelId === CHALLENGE_ID ? createChallenge(seed) : LEVELS.find((level) => level.id === levelId)!;
   // Lessons explain the airport's own procedures step by step.
-  const radioOf = (level: LevelDef) => level.lesson ? undefined : radio;
+  const radioOf = (level: LevelDef) => radioChoice(level, radio), airport = getAirport(selected.airportId), infoOnly = airport.radio?.service === "info";
   const save = saves[saveKey(levelId, seed, radioOf(selected))];
   const minutes = (level: LevelDef) => realMinutes(level.typicalMin ?? level.durationMin);
   return <div className="overlay menu-overlay"><div className="modal start-modal"><div className="menu-head"><div className="brand">{GAME.name.toUpperCase()}<span>{GAME.subtitle}</span></div><div className="menu-options">{sound}<div className="language-picker" role="group" aria-label={T.language.label}>{LANGUAGES.map((item) => <button key={item.id} lang={item.id} className={item.id === language() ? "on" : ""} aria-pressed={item.id === language()} onClick={() => onLanguage(item.id)}>{item.label}</button>)}</div></div></div><div className="sub">{T.menu.tagline}</div>
     <div className="menu-layout"><div className="cards">{LEVELS.map((level, i) => {
-      const best = records[recordKey(level.id, mode, level.id === CHALLENGE_ID ? seed : undefined, radioOf(level))];
-      return <button key={level.id} className={`card ${levelId === level.id ? "sel" : ""}`} onClick={() => onPick(level.id)}><span className="card-index">0{i + 1}</span><div><div className="card-name">{level.name}</div><div className="card-meta">{T.menu.meta(level.lesson ? T.menu.lesson : level.handover ? T.menu.short : T.menu.shift, level.flights.length, minutes(level))}{saves[saveKey(level.id, seed, radioOf(level))] && <span className="save-tag">{T.menu.saved}</span>}</div></div><span className="best-grade">{best?.grade ?? "—"}</span></button>;
-    })}</div><div className={`scenario-detail ${selected.seed ? "with-seed" : ""}`}><AirportPreview evening={selected.startClockMin >= 17 * 60} /><span className="eyebrow">{selected.lesson ? T.menu.lessonTag : T.menu.shiftTag}</span><h2>{selected.name}</h2><p>{selected.description}</p><div className="scenario-stats"><Metric label={T.menu.airport} value={getAirport(selected.airportId).icao} /><Metric label={T.menu.runway} value="27" /><Metric label={T.menu.goal} value={T.menu.goalValue(selected.targetMovements)} /></div>
-      <div className="mode-picker"><button className={mode === "standard" ? "on" : ""} onClick={() => onMode("standard")}>{T.menu.standard}<span>{T.menu.standardInfo}</span></button><button className={mode === "assisted" ? "on" : ""} onClick={() => onMode("assisted")}>{T.menu.assisted}<span>{T.menu.assistedInfo}</span></button></div>
-      <div className="radio-picker"><label htmlFor="radio-plan">{T.frequencies.label}</label><select id="radio-plan" disabled={selected.lesson} value={radioOf(selected) ?? "own"} onChange={(event) => onRadio(event.target.value === "own" ? undefined : event.target.value as AirportSize)}>{(["own", ...AIRPORT_SIZES] as const).map((id) => <option key={id} value={id}>{T.frequencies[id]}</option>)}</select><p>{selected.lesson ? T.frequencies.lesson : T.frequencies.note[radio ?? "own"]}</p></div>
-      <div className="scenario-note">{radioOf(selected) ? null : mode === "standard" ? T.menu.standardNote : T.menu.assistedNote}</div>
+      const best = records[recordKey(level.id, modeChoice(level, mode), level.id === CHALLENGE_ID ? seed : undefined, radioOf(level))];
+      return <button key={level.id} className={`card ${levelId === level.id ? "sel" : ""}`} onClick={() => onPick(level.id)}><span className="card-index">{String(i + 1).padStart(2, "0")}</span><div><div className="card-name">{level.name}</div><div className="card-meta">{T.menu.meta(level.lesson ? T.menu.lesson : level.handover ? T.menu.short : T.menu.shift, level.flights.length, minutes(level))}{saves[saveKey(level.id, seed, radioOf(level))] && <span className="save-tag">{T.menu.saved}</span>}</div></div><span className="best-grade">{best?.grade ?? "—"}</span></button>;
+    })}</div><div className={`scenario-detail ${selected.seed ? "with-seed" : ""}`}><AirportPreview airport={airport} runwayId={selected.runwayId} evening={selected.startClockMin >= 17 * 60} /><span className="eyebrow">{selected.lesson ? T.menu.lessonTag : T.menu.shiftTag}</span><h2>{selected.name}</h2><p>{selected.description}</p><div className="scenario-stats"><Metric label={T.menu.airport} value={airport.icao} /><Metric label={T.menu.runway} value={selected.runwayId} /><Metric label={T.menu.goal} value={T.menu.goalValue(selected.targetMovements)} /></div>
+      {!infoOnly && <div className="mode-picker"><button className={mode === "standard" ? "on" : ""} onClick={() => onMode("standard")}>{T.menu.standard}<span>{T.menu.standardInfo}</span></button><button className={mode === "assisted" ? "on" : ""} onClick={() => onMode("assisted")}>{T.menu.assisted}<span>{T.menu.assistedInfo}</span></button></div>}
+      <div className="radio-picker"><label htmlFor="radio-plan">{T.frequencies.label}</label><select id="radio-plan" disabled={selected.lesson || infoOnly} value={radioOf(selected) ?? "own"} onChange={(event) => onRadio(event.target.value === "own" ? undefined : event.target.value as AirportSize)}>{(["own", ...AIRPORT_SIZES] as const).map((id) => <option key={id} value={id}>{T.frequencies[id]}</option>)}</select><p>{infoOnly ? T.frequencies.infoOnly(airport.radio!.stations[0]!.mhz) : selected.lesson ? T.frequencies.lesson : T.frequencies.note[radio ?? "own"]}</p></div>
+      <div className="scenario-note">{radioOf(selected) || infoOnly ? null : mode === "standard" ? T.menu.standardNote : T.menu.assistedNote}</div>
       {selected.handover && <div className="scenario-note">{T.menu.handoverNote}</div>}
       {selected.operations && <div className="scenario-operations">{selected.operations.map((event) => <div key={event.id}><b>{fmtClock(selected.startClockMin + event.atMin)}</b><span>{event.name}</span><em>{Math.round(event.durationSec / 60 * 10) / 10}′</em></div>)}<p>{T.menu.operationsNote}</p></div>}
       {selected.seed && <div className="seed-picker"><label htmlFor="challenge-seed">{T.menu.seed} <small>{T.menu.seedNote}</small></label><div><input id="challenge-seed" value={seed} maxLength={40} onChange={(event) => onSeed(event.target.value)} onBlur={onNormalizeSeed} spellCheck={false} /><button onClick={onNewSeed}>{T.menu.newSeed}</button></div><p>{T.menu.seedInfo(fmtClock(selected.startClockMin))}</p></div>}
     </div></div>
     {voice}{save ? <><p className="save-info">{T.menu.saveInfo(fmtClock(save.record.level.startClockMin + save.record.endedAt / 60), `${save.movements}/${selected.targetMovements}`, save.record.mode === "standard" ? T.menu.standard : T.menu.assisted, new Date(save.savedAt).toLocaleString(language(), { dateStyle: "short", timeStyle: "short" }))}</p>
       <div className="save-actions"><button className="primary" onClick={() => onResume(save)}>{T.menu.resume} <span>→</span></button><button className="ghost restart-shift" onClick={onStart}>{T.menu.restart}</button></div></> :
-    <button className="primary" onClick={onStart}>{T.menu.start} <span>→</span></button>}<div className="help menu-keys">{T.menu.keys}</div><div className="credits"><b>v{GAME.version}</b> · {T.menu.credits(GAME.developer, GAME.original, GAME.originalAuthor)}</div>
+    <button className="primary" onClick={onStart}>{T.menu.start} <span>→</span></button>}<div className="help menu-keys">{T.menu.keys}</div><div className="credits"><b>v{GAME.version}</b> · {T.menu.credits(GAME.developer, GAME.original, GAME.originalAuthor)}{airport.source && <span className="data-credit"><DataSource airport={airport} full /></span>}</div>
   </div></div>;
 }
 

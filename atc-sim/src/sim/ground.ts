@@ -1,5 +1,6 @@
-import { findTaxiPath } from "./airport";
+import { findTaxiPath, lateralOffset } from "./airport";
 import type { SimEnv } from "./env";
+import { getType } from "../data/aircraft-types";
 import { makeRoute, makeGroundRoute } from "./route";
 import type { Aircraft, Command, Route } from "./types";
 import { angleDiff, clamp, kt, norm360 } from "./units";
@@ -61,6 +62,8 @@ export function advanceGround(ac: Aircraft, env: SimEnv, speedKt: number, noseHd
     const ahead = dx * direction.x + dy * direction.y;
     const lateral = Math.abs(dx * direction.y - dy * direction.x);
     const clearance = (ac.lengthM + other.lengthM) / 2 + 12;
+    // Small aircraft are pulled out by hand where others taxi past. Those wait, otherwise both would.
+    if (ac.phase === "pushback" && ac.pilot && getType(ac.typeId).light && Math.hypot(dx, dy) > clearance) continue;
     if (ahead > 0 && ahead < clearance + 100 + ac.gs * 8 && (continuesStraight || ahead < segLength - progress + other.lengthM / 2 + 5) && lateral < 18) {
       const sameDirection = Math.abs(angleDiff(other.hdg, bearing(a, b))) < 60 && other.phase !== "pushback";
       const leadSpeed = sameDirection ? other.gs : 0;
@@ -69,6 +72,9 @@ export function advanceGround(ac: Aircraft, env: SimEnv, speedKt: number, noseHd
       ac.blockedBy = T.ground.follow(other.callsign);
     }
   }
+  // On short taxiways a queue must not reserve a junction it cannot reach yet: whoever is closer, or not stuck behind somebody, goes first.
+  if (getType(ac.typeId).light && junction && keys.includes(endKey) && (ac.gs < .1 && stopS < route.minS + junctionRemaining - 1 ||
+    env.aircraftList().some((other) => other.id !== ac.id && other.groundNodeId === ac.groundNodeId && other.phase === ac.phase && dist(other.pos, junctionPoint) < dist(ac.pos, junctionPoint) - 2))) keys.splice(keys.indexOf(endKey), 1);
   for (const [key, owner] of env.groundLocks) if (owner === ac.id && !keys.includes(key)) env.groundLocks.delete(key);
   keys.forEach((key) => env.groundLocks.set(key, ac.id));
   target = Math.min(target, Math.sqrt(2 * 1.2 * Math.max(0, stopS - route.minS - .05)));
@@ -130,17 +136,32 @@ export function pushbackRoute(ac: Aircraft, target: Vec2, nose: number): Route {
   return route;
 }
 
-export function lineupRoute(env: SimEnv, ac: Aircraft): Route {
-  return steeringRoute(ac.pos, env.idx.nodes.get(env.idx.lineupNode)!.pos, 180, env.idx.runway.hdg, 60);
+/** Straight onto the runway from either side, then along it. Short connections need tighter curves. */
+function ontoRunway(idx: SimEnv["idx"], from: Vec2): Route {
+  const target = idx.nodes.get(idx.lineupNode)!.pos;
+  return steeringRoute(from, target, norm360(idx.runway.hdg + (lateralOffset(idx, from) > 0 ? 90 : -90)), idx.runway.hdg, Math.min(60, dist(from, target) * .55));
+}
+/** Off the runway to the first point of an exit */
+export function exitRoute(from: Vec2, exit: Vec2, clear: Vec2, runwayHdg: number): Route {
+  return steeringRoute(from, clear, runwayHdg, bearing(exit, clear), Math.min(45, dist(exit, clear) * .55));
+}
+
+export function lineupRoute(env: SimEnv, ac: Aircraft): Route { return ontoRunway(env.idx, ac.pos); }
+
+/** Direction the nose should point after pushback: the way the aircraft will taxi. */
+export function pushbackNose(env: Pick<SimEnv, "idx">, standId: string | null): number {
+  const { idx } = env, stand = idx.stands.get(standId ?? ""), apron = stand && idx.adjacency.get(stand.node)?.find((edge) => idx.nodes.get(edge.to)?.kind === "apron")?.to;
+  const path = apron ? findTaxiPath(idx, apron, idx.holdingNode, "dep") : null;
+  return path && path.length > 1 ? Math.round(bearing(idx.nodes.get(path[0]!)!.pos, idx.nodes.get(path[1]!)!.pos)) % 360 : 180;
 }
 
 /** Paved curve and simulation trajectory share endpoints and steering handles. */
 export function groundEdgePoints(env: Pick<SimEnv, "idx">, aId: string, bId: string): Vec2[] {
   const a = env.idx.nodes.get(aId)!, b = env.idx.nodes.get(bId)!;
-  if (b.kind === "lineup") return steeringRoute(a.pos, b.pos, 180, env.idx.runway.hdg, 60).points;
+  if (b.kind === "lineup") return ontoRunway(env.idx, a.pos).points;
   if (a.kind === "exit") {
     const start = { x: a.pos.x - env.idx.dir.x * 35, y: a.pos.y - env.idx.dir.y * 35 };
-    return steeringRoute(start, b.pos, env.idx.runway.hdg, bearing(a.pos, b.pos), 45).points;
+    return exitRoute(start, a.pos, b.pos, env.idx.runway.hdg).points;
   }
   return [a.pos, b.pos];
 }

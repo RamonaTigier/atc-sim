@@ -18,7 +18,8 @@
 - **Sicherheitsprüfungen**: Pistenbelegung, reservierte Landungen, Wirbelschleppen-Abstand und Reserve im Startfenster. Unzulässige Freigaben werden abgefangen und mit Grund erklärt.
 - **Pistenplan mit Vergleich**: Reihenfolge von Anflügen und Abflügen durch Ziehen ändern, voraussichtliche Belegung und Verspätung vergleichen. Noch nicht freigegebene Flüge lassen sich folgenlos probeweise tauschen.
 - **Betriebsereignisse**: Pistenkontrollen und Böen werden angekündigt. Kontrollen kannst du in eine Lücke vorziehen. Seitenwindgrenzen hängen von Pistenrichtung und Flugzeugtyp ab.
-- **9 Schichten und Seed-Modus**: von der ersten Landung über eine dichte Kurzschicht von etwa 14 Minuten bis zu Verkehrswellen und drei Anflugströmen. Gleicher Seed bedeutet gleicher Flugplan, Bestwerte werden je Seed und Regelversion gespeichert.
+- **Zwei Plätze**: der erfundene Flughafen Kestrel und der echte Flugplatz Schwarze Heide (EDLD) mit seinen Gebäuden, Betrieb auf 08 und 26 und Kleinflugzeugen.
+- **12 Schichten und Seed-Modus**: von der ersten Landung über eine dichte Kurzschicht von etwa 14 Minuten bis zu Verkehrswellen und drei Anflugströmen. Gleicher Seed bedeutet gleicher Flugplan, Bestwerte werden je Seed und Regelversion gespeichert.
 - **Spielstände**: Laufende Schichten werden automatisch gespeichert und gehen an exakt derselben Stelle weiter.
 - **Auswertung und Wiederholung**: Bewertung nach Umfang, Sicherheit und Verspätung, Verspätungsgründe je Flug, jede Aktion einzeln abspielbar und als JSON exportierbar.
 - **Zwei Modi**: „Mit Hilfe“ erledigt normales Rollen automatisch, „Standard“ überlässt dir alles.
@@ -54,7 +55,7 @@ npm run accept     # Typprüfung + alle Logiktests, ohne Browser
 npm run ui:test    # Tests im Browser, benötigt Chrome/Edge; vorher in einem zweiten Terminal npm run dev starten
 ```
 
-Die einzelnen Testgruppen (`sim` / `gameplay` / `planning` / `challenge` / `edge` / `experience` / `operations` / `decisions` / `control` / `i18n` / `save` / `radio` / `view` / `stations`) und die zugehörigen Browsertests beschreibt [atc-sim/README.md](atc-sim/README.md).
+Die einzelnen Testgruppen (`sim` / `gameplay` / `planning` / `challenge` / `edge` / `experience` / `operations` / `decisions` / `control` / `i18n` / `save` / `radio` / `view` / `stations` / `airfield`) und die zugehörigen Browsertests beschreibt [atc-sim/README.md](atc-sim/README.md).
 
 ## Bedienung in Kürze
 
@@ -96,5 +97,6 @@ Simulation, Darstellung und Oberfläche sind strikt getrennt. Echtzeit, Vorspule
 
 - Ursprüngliches Projekt [atc-sim](https://github.com/starlake4G/atc-sim): © 2026 starlake4G
 - Weiterentwicklung als Final Vector: © 2026 CAMASS
+- Kartendaten des Flugplatzes Schwarze Heide: © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), Lizenz [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), siehe [Lizenz der Flughafendaten](atc-sim/src/data/airports/LICENSE.md)
 
-Beide Hinweise und der Lizenztext müssen in jeder Kopie erhalten bleiben. Ein Build legt sie deshalb als `LICENSE.txt` ab, die Lizenzen der Bibliotheken als `THIRD-PARTY-LICENSES.md`.
+Alle Hinweise und der Lizenztext müssen in jeder Kopie erhalten bleiben. Ein Build legt sie deshalb als `LICENSE.txt` ab, die Lizenzen der Bibliotheken als `THIRD-PARTY-LICENSES.md`.

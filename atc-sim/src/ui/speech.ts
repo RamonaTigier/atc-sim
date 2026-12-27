@@ -29,6 +29,8 @@ const spell = (value: string) => [...value].map((letter) => LETTERS[letter.charC
 export function spokenText(text: string): string {
   return text
     .replace(/[()]/g, "")
+    // Aircraft registrations are spelled out: D-EKLM.
+    .replace(/(?<![\p{L}\d])([A-Z])-([A-Z]{4})(?![\p{L}\d])/gu, (_, country: string, rest: string) => spell(country + rest))
     .replace(/(\d{3})\.(\d+)/g, (_, whole: string, part: string) => `${digits(whole)} ${T.speech.decimal} ${digits(part)}`)
     .replace(/(?<![\p{L}\d])([A-Z]{3})(\d+)/gu, (_, prefix: string, number: string) => `${TELEPHONY[prefix] ?? spell(prefix)} ${digits(number)}`)
     .replace(/(?<![\p{L}\d])([A-Z])(\d*)(?![\p{L}\d])/gu, (_, letter: string, number: string) => `${spell(letter)} ${digits(number)}`.trim())

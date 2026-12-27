@@ -113,7 +113,7 @@ test("Bewusstes Warten und Stau werden getrennt, freigegebenes Aufrollen zählt 
   assert.equal(delayReason(ac, false), "runway");
 });
 
-test("Sechs Modelle bleiben nach dem Bündeln auswählbar, stehen am Boden und halten das Objektbudget", () => {
+test("Alle Modelle bleiben nach dem Bündeln auswählbar, stehen am Boden und halten das Objektbudget", () => {
   for (const type of Object.keys(AIRCRAFT_TYPES)) {
     const mesh = makeAircraftMesh(type, "Aurora Air"); mesh.userData.aircraftId = type; mesh.updateMatrixWorld(true);
     let count = 0; mesh.traverse((object) => { if (object instanceof THREE.Mesh) count++; });

@@ -122,13 +122,13 @@ test("Note unterscheidet Position und Verspätung, sicheres Durchstarten schadet
   score.serviced = 0; assert.equal(rateShift(score, level).grade, "B");
 });
 
-test("Reifen aller sechs Modelle stehen am Boden, Maße sind plausibel", () => {
+test("Reifen aller Modelle stehen am Boden, Maße sind plausibel", () => {
   for (const type of Object.values(AIRCRAFT_TYPES)) {
     const mesh = makeAircraftMesh(type.id, "Aurora Air"); mesh.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(mesh), size = box.getSize(new THREE.Vector3());
     assert(box.min.y >= -.01 && box.min.y < .01, `${type.id}: im Boden oder schwebend ${box.min.y}`);
     assert(size.x >= type.lengthM * .95 && size.x <= type.lengthM * 1.1, type.id);
-    assert(size.y > 7 && size.y < 22, type.id);
+    assert(type.light ? size.y > 2 && size.y < 4 : size.y > 7 && size.y < 22, type.id);
     if (type.wake === "H") assert(size.z >= 64 && size.z < 70);
   }
 });

@@ -28,7 +28,10 @@ npm run view:test  # Turmblick, Wetterverlauf, Flugzeuglichter
 npm run view:ui:test # Turmkamera, Umschauen, Zoom, Wetter, Flughafen ohne Turm
 npm run stations:test # Frequenzen, Info-Platz, Delivery, externer Anflug, ATIS
 npm run stations:ui:test # Funkbetrieb im Browser
-npm run accept     # Typprüfung + alle vierzehn Logikgruppen
+npm run airfield:test # Schwarze Heide: beide Richtungen, Kleinflugzeuge, Datenlizenz, Zufallsschichten
+npm run airfield:ui:test # Menü, Ansichten und Quellenangabe im Browser
+npm run airport:import # OpenStreetMap-Export in Flughafendaten umwandeln, siehe ../docs/CONTENT-GUIDE.md §1.8
+npm run accept     # Typprüfung + alle fünfzehn Logikgruppen
 npm run ui:test    # erst den Entwicklungsserver starten; Bedienung im Browser (Chrome/Edge nötig)
 npm run build
 ```
@@ -71,6 +74,7 @@ Deutsch ist voreingestellt, im Startmenü lässt sich Englisch wählen. Die Wahl
   - *Klein*: Turm und Boden teilen sich eine Frequenz. Übergaben entfallen, jeder Spruch hält die anderen auf. Der Anflug kommt von außen.
   - *Regional*: Turm und Boden getrennt, der Anflug kommt von außen.
   - *International*: Dazu Delivery. Abflüge brauchen im Standardmodus zuerst eine Streckenfreigabe.
+- **Schwarze Heide (EDLD)**: Echter Flugplatz, immer als Info-Platz auf 122.705 MHz. Funkbetrieb und Modus sind deshalb fest. Je nach Schicht wird auf 26 oder 08 gestartet und gelandet. Es fliegen Ultraleichte, Ein- und Zweimotorige, sie rollen selbstständig und sehen Verkehr erst ab 2,5 km. Ist der Vordermann zu nah, fliegen sie einen Vollkreis. Lage und Umrisse stammen aus OpenStreetMap, Gebäudehöhen, Parkpositionen und Umland sind geschätzt. Nicht für die echte Luftfahrt bestimmt.
 - **ATIS**: Wind, Piste, Sicht und Regen auf Band, abrufbar im Funkfenster. Ändert sich das Wetter, gibt es einen neuen Kennbuchstaben. Reine Information ohne Einfluss auf die Regeln.
 - **Funkstimmen**: Bei eingeschaltetem Ton sprechen Lotse und Crews die Sprüche, deine Stimme wählst du im Startmenü unter „Deine Stimme im Funk“ (mit Probe, je Sprache gespeichert). Jedes Flugzeug bekommt eine andere und behält sie, auch nach dem Laden. Sind zu wenige Stimmen da, teilen sich Flugzeuge eine in anderer Tonlage. Es spricht immer nur einer. Durchstarten, zurückgenommene Landefreigaben und „Position halten“ kommen zuerst dran, veraltete Sprüche fallen weg, bei 4× auch normale Rückmeldungen. Pause bricht ab und wiederholt den Spruch danach. Die Stimmen kommen aus Browser und Windows. Edge bietet neben den installierten auch Online-Stimmen an und schickt dafür den Text des Funkspruchs an Microsoft. Unter ▾ lassen sie sich abschalten, ohne Internet übernimmt eine installierte Stimme. Gibt es keine passende Stimme, bleiben die Signaltöne. Die Simulation wartet nie auf den Ton.
 - **Klang**: Zu hören sind die fünf lautesten Flugzeuge, mit Leerlauf, Rollen, Startschub, Anflug, Aufsetzen und Schubumkehr. Jets und Propeller klingen verschieden, Entfernung macht leiser und dumpfer. Nahe am Boden hörst du Vögel, Gras und Vorfeld, nachts Grillen. Mit der Höhe bleibt nur Wind, beim Mitfliegen kommt Fahrtwind dazu. Wind und Böen folgen der Simulation. Während eines Funkspruchs wird alles leiser, in der Pause still.
@@ -83,7 +87,7 @@ Deutsch ist voreingestellt, im Startmenü lässt sich Englisch wählen. Die Wahl
 - **Zeitreserve zum Anflug**: Am Rollhalt siehst du den maßgeblichen Anflug und die Reserve des ganzen Startfensters: Aufrollen/Startlauf, Steigflug, 2 NM und 5 Sekunden Puffer. Es zählt der kleinste Wert aller Flüge im Endanflug, die Rechnung lässt sich aufklappen. Auch bei positiver Reserve können Belegung, Wirbelschleppen, Wind, Kontrolle, Plan oder Zuständigkeit im Weg stehen; ob das zur Ablehnung führt, bestimmt der Schutz. Ohne Anflug wird das klar gesagt und kein unbegrenztes Fenster angezeigt.
 - Eine Landefreigabe reserviert die Piste. „Landefreigabe zurücknehmen“ gibt sie frei. Vor dem Erreichen des Leitstrahls ist keine Landefreigabe möglich. Ob belegte Pisten und andere Risiken warnen oder ablehnen, hängt am Schutz; Gründe stehen im Tooltip.
 - Entfernte Flugzeuge wählst du links im Radar, am Boden auf der Bodenkarte. Unten steht der nächste Schritt zur aktuellen Phase.
-- Die 9 Schichten: einzelne Landung, Abflug am Boden, Kreuzungsverkehr, Kurzschicht, Morgenverkehr, dichte Welle, schwere Jets in der Dämmerung, Seed-Modus und Betriebslage. Sind alle Flüge abgewickelt, endet die Schicht früher.
+- Die 12 Schichten: Auf Kestrel einzelne Landung, Abflug am Boden, Kreuzungsverkehr, Kurzschicht, Morgenverkehr, dichte Welle, schwere Jets in der Dämmerung, Seed-Modus und Betriebslage. Auf Schwarze Heide „Info geben“, „Wochenende“ und „Ostwind“. Sind alle Flüge abgewickelt, endet die Schicht früher.
 - **Übungen** beginnen immer mit Schutz, damit ein Fehler abgelehnt wird und nicht die Schicht beendet. Deine Einstellung für andere Schichten bleibt unberührt.
 - **Kurzschicht „Fliegender Wechsel“**: 7 Flüge in etwa 14 Minuten. Du übernimmst mitten im Betrieb, das Spiel startet dafür pausiert. Was der Vorgänger getan hat, zählt nicht in deine Wertung. Um 12:08 Uhr ist eine Pistenkontrolle geplant. Wer sie nach der Ankündigung in eine Lücke vorzieht, spart Verspätung.
 - **Spielstände**: Laufende Schichten werden alle 10 Sekunden, beim Beenden und beim Schließen der Seite im Browser gespeichert, je Schicht und Seed ein Stand. Das Menü bietet dann „Weiterspielen“ und „Neu beginnen“, geladen wird immer pausiert. Eine beendete Schicht löscht ihren Stand. Passt ein Stand nach einer Spieländerung nicht mehr, wird das gemeldet und er wird entfernt. Per Link geöffnete Schichten (`?level=…`) speichern nicht.
@@ -136,3 +140,9 @@ Betriebsereignisse: `npm run operations:ui:test -- http://localhost:5174`. Enth�
 Entscheidungen: `npm run decisions:ui:test -- http://localhost:5174`. Enthält Vergleich/Übernahme/Wiederholung in einer echten Schicht, Kosten der Wirbelschleppen zwischen schwer und leicht, offene und gesperrte Fälle, positive und negative Fenster, Seitenwindgrenze trotz positiver Reserve, aufgeklappte Rechnung in drei Größen und Übernahme am Handy. Der feste Vergleich schwer/leicht nutzt eine eigene, pausierte Testszene.
 
 Grafik und Fokus-Ansicht: `npm run visual:ui:test -- http://localhost:5174`. Enthält den tatsächlichen Bildanteil der Szene, erreichbare Werkzeuge und Freigaben, gespeicherte Ansicht, Wechsel auf schmale Bildschirme und Screenshots zu mehreren Tageszeiten. Nachtbilder stammen aus einer eigenen Lichtszene, es gibt noch keine Nachtschicht. Zeiten beim Software-Rendern sagen nichts über die Bildrate auf Zielgeräten aus.
+
+Schwarze Heide: `npm run airfield:ui:test -- http://localhost:5174`. Prüft Startmenü in drei Größen, Quellenangabe, Turmblick und Übersicht auf 26 und 08 sowie das Handy-Layout.
+
+## Lizenz
+
+Code unter MIT, siehe `../LICENSE`. Die Daten von Schwarze Heide enthalten Informationen aus OpenStreetMap, © OpenStreetMap-Mitwirkende, und stehen unter der ODbL 1.0, siehe [Lizenz der Flughafendaten](src/data/airports/LICENSE.md).

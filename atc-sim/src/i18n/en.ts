@@ -37,6 +37,8 @@ export const en: Messages = {
     holding: "Holding",
   },
 
+  aircraft: { UL: "microlight", SEP: "single engine, high wing", SEPL: "single engine, low wing", MEP: "twin engine" },
+
   delays: {
     traffic: "Ground / capacity",
     permission: "Awaiting clearance",
@@ -445,6 +447,7 @@ export const en: Messages = {
   },
 
   frequencies: {
+    infoOnly: (mhz: number) => `This airfield always works as an info station on ${mhz} MHz. Pilots ask and decide for themselves.`,
     label: "Radio",
     own: "As at the airport",
     airfield: "Airfield: info only",
@@ -500,7 +503,7 @@ export const en: Messages = {
     delivery: "Give the route clearance. The flight then switches to Ground by itself and requests pushback.",
     external: "Approach control sequences this flight and sends it to you on final.",
     pilotRequest: "Waiting for runway and wind. After one minute the pilot decides without your information.",
-    pilotTraffic: "The pilot only sees traffic within about 4.5 km. Point out the other flight.",
+    pilotTraffic: "The pilot only sees traffic close by, small aircraft from about 2.5 km, large ones from 4.5 km. Point out the other flight.",
     pilot: "The pilot decides. You inform when asked, or when traffic is out of sight.",
     fallback: "Watch the flight and handle the open requests on the right first.",
   },
@@ -705,9 +708,10 @@ export const en: Messages = {
     next: "Next action",
   },
 
+  source: { osm: "© OpenStreetMap contributors", data: (airport: string) => `${airport}: map data ` },
   menu: {
     credits: (developer, original, author) => `Further developed by ${developer} · Based on ${original} by ${author} · MIT License`,
-    tagline: "One airport. One runway. Every clearance changes what comes next.",
+    tagline: "Two airports, one runway each. Every decision changes what comes next.",
     lesson: "Training",
     shift: "Full shift",
     short: "Short shift",
@@ -815,6 +819,9 @@ export const en: Messages = {
   },
 
   level: {
+    heideFirst: { name: "Schwarze Heide · Give information", description: "A small airfield without controllers. Three aircraft ask for runway and wind and decide for themselves. Answer quickly and point out traffic." },
+    heideWeekend: { name: "Schwarze Heide · Weekend", description: "Runway 26 in use: microlights, singles and twins arrive from three directions, with departures from the apron and the western hangar." },
+    heideEast: { name: "Schwarze Heide · East wind", description: "Evening on runway 08. Everything taxis the other way round and the way to takeoff is longer. Haze moves in later." },
     tutorial: { name: "Lesson 1 · First landing", description: "From selecting the flight to landing, vacating and parking. A single aircraft, and the lesson ends right after." },
     groundSchool: { name: "Lesson 2 · Ground departure", description: "Approve pushback, preview the taxi route, contact Tower, take off and hand off. The complete flow of a departure." },
     intersection: { name: "Lesson 3 · Who goes first?", description: "Two departures and one arrival share a runway. You decide who goes first." },

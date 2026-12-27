@@ -14,6 +14,16 @@
 - In `LICENSE` bleibt die Zeile `Copyright (c) 2026 starlake4G` samt Lizenztext immer unverändert stehen, das verlangt die MIT-Lizenz. Auch die Nennung im Startmenü bleibt.
 - Speicherschlüssel im Browser beginnen mit `final-vector.`. Daten mit dem alten Präfix `kestrel.` werden nicht mehr übernommen, `src/ui/storage.ts` löscht sie beim Start. Flughafen Kestrel und Standard-Seed behalten ihre Bezeichner, sonst passen Spielstände und Bestwerte nicht mehr.
 
+- `edld.json` und `edld.profile.json` enthalten Daten aus OpenStreetMap und stehen unter der ODbL 1.0, der Code unter MIT. Quelle und Lizenz gehören in `AirportDef.source`, `LICENSE`, `src/data/airports/LICENSE.md` und auf den Bildschirm (`DataSource` in Startmenü und 3D-Ansicht). `npm run airfield:test` prüft das.
+- Keine Namen von Firmen oder Vereinen, keine Adressen und Telefonnummern ins Repository. OSM-Exporte enthalten solche Angaben, deshalb nie den Export selbst ablegen.
+
+## Flughäfen und Kleinflugzeuge
+
+- `edld.json` wird erzeugt, nie von Hand ändern. Anpassungen gehören in `scripts/airports/edld.profile.json`, danach `npm run airport:import -- <export.geojson> scripts/airports/edld.profile.json src/data/airports/edld.json`.
+- Mit `scenery` baut `src/views/airfield-model.ts` den Platz aus den Daten, ohne gilt das feste Modell von Kestrel in `airport-model.ts`. Gemeinsame Hilfen liegen in `model-tools.ts`.
+- Eine Schicht nutzt eine Richtung (`LevelDef.runwayId`). Rollhalt, Aufrollpunkt, Verfahren und Rollrichtungen können je Richtung verschieden sein. Texte und Anzeigen lesen die Piste aus `world.idx.runway.id`, nie fest „27“.
+- Kleinflugzeuge haben `light` in `src/data/aircraft-types.ts`. Ihr Verhalten in der Luft (Vollkreis, Abstand, Platzrunde nach dem Durchstarten) steht in `src/sim/pilots.ts`, das Rollen in `ground.ts`.
+
 ## Funk und Frequenzen
 
 - Aufgabe und Frequenz sind getrennt. Regeln fragen nach einer Aufgabe (`TWR`, `GND`, `DEL` ...), `RadioPlan` in `src/sim/frequencies.ts` liefert die zuständige Stelle. Frequenzen nie in Code oder Texte schreiben.
@@ -47,9 +57,9 @@
 
 - `npm run dev`: Vite-Entwicklungsserver auf http://localhost:5173, nur auf diesem Rechner erreichbar. `npm run dev:lan` öffnet ihn bewusst für das lokale Netz.
 - `npm run accept`: das Prüftor (läuft auch in der CI), Typprüfung + alle Logiktests. Vor jedem „fertig“ ausführen.
-- Einzelne Logiktests (ohne Browser): `npm run sim:test`, `gameplay:test`, `planning:test`, `challenge:test`, `edge:test`, `experience:test`, `operations:test`, `decisions:test`, `control:test`, `i18n:test`, `save:test`, `radio:test`, `view:test`, `stations:test`. Jeder ist ein `tsx`-Skript in `scripts/`. Für neue Tests die Hilfsfunktionen und das Muster der passenden Gruppe übernehmen. Bei Fehlern endet das Skript mit einem Code ungleich null.
+- Einzelne Logiktests (ohne Browser): `npm run sim:test`, `gameplay:test`, `planning:test`, `challenge:test`, `edge:test`, `experience:test`, `operations:test`, `decisions:test`, `control:test`, `i18n:test`, `save:test`, `radio:test`, `view:test`, `stations:test`, `airfield:test`. Jeder ist ein `tsx`-Skript in `scripts/`. Für neue Tests die Hilfsfunktionen und das Muster der passenden Gruppe übernehmen. Bei Fehlern endet das Skript mit einem Code ungleich null.
 - `npm run typecheck`: `tsc --noEmit` mit `strict` + `noUnusedLocals`.
-- Browsertests: `npm run dev` in einem Terminal starten, dann `npm run ui:test` (Varianten: `planning:ui:test`, `experience:ui:test`, `operations:ui:test`, `decisions:ui:test`, `control:ui:test`, `visual:ui:test`, `save:ui:test`, `sound:ui:test`, `view:ui:test`, `stations:ui:test`). Benötigt lokales Chrome/Edge (Pfad per Umgebungsvariable `CHROME_PATH`), dauert Minuten, Screenshots landen in `.tmp/`. Andere Adresse als Argument: `npm run ui:test -- http://localhost:5174`. Die Tests suchen nach deutschen Texten, bei Textänderungen also mit anpassen.
+- Browsertests: `npm run dev` in einem Terminal starten, dann `npm run ui:test` (Varianten: `planning:ui:test`, `experience:ui:test`, `operations:ui:test`, `decisions:ui:test`, `control:ui:test`, `visual:ui:test`, `save:ui:test`, `sound:ui:test`, `view:ui:test`, `stations:ui:test`, `airfield:ui:test`). Benötigt lokales Chrome/Edge (Pfad per Umgebungsvariable `CHROME_PATH`), dauert Minuten, Screenshots landen in `.tmp/`. Andere Adresse als Argument: `npm run ui:test -- http://localhost:5174`. Die Tests suchen nach deutschen Texten, bei Textänderungen also mit anpassen.
 - `npm run build` = Typprüfung + `vite build`. Die CI (`.github/workflows/deploy.yml`, bei Push auf `main`) führt `npm run accept` und danach `vite build --base=/atc-sim/` für GitHub Pages aus. Lokale Builds brauchen `--base` nicht.
 - Es gibt weder Linter noch Formatter. Typprüfung und Testskripte sind das ganze Prüftor.
 

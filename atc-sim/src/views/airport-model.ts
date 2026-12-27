@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { AirportIndex } from "../sim/airport";
 import { pavementMaterial, projectPavementUV, rubberMarks, terminalGlassMaterial } from "./surface-textures";
 import type { LightPeriod } from "./lighting";
 import { groundEdgePoints } from "../sim/ground";
+import { grassTerrain, lampLights, mergeStatic, type Lamp } from "./model-tools";
 
 export function buildAirportModel(idx: AirportIndex, period: LightPeriod = "day", detailed = true): THREE.Group {
   const root = new THREE.Group();
@@ -30,30 +30,7 @@ export function buildAirportModel(idx: AirportIndex, period: LightPeriod = "day"
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }));
     mesh.rotation.x = -Math.PI / 2; mesh.position.set(x, .18, -z); root.add(mesh);
   }
-  const pixels = new Uint8Array(128 * 128 * 4);
-  let seed = 71421;
-  for (let i = 0; i < 128 * 128; i++) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    const value = 155 + (seed >>> 26) * .32 + Math.sin(i % 128 / 7) * 3;
-    pixels.set([value * .93, value, value * .82, 255], i * 4);
-  }
-  const grassTexture = new THREE.DataTexture(pixels, 128, 128);
-  grassTexture.colorSpace = THREE.SRGBColorSpace; grassTexture.wrapS = grassTexture.wrapT = THREE.RepeatWrapping;
-  grassTexture.magFilter = THREE.LinearFilter; grassTexture.minFilter = THREE.LinearMipmapLinearFilter; grassTexture.generateMipmaps = true; grassTexture.needsUpdate = true;
-  const grass = new THREE.MeshStandardMaterial({ color: 0x9eae87, map: grassTexture, roughness: 1, vertexColors: true });
-  grass.userData.worldTile = 52;
-  // Large two-triangle ground planes lose depth interpolation precision at low
-  // camera angles. Tessellation keeps nearby pavement above the terrain.
-  const terrain = new THREE.Mesh(new THREE.PlaneGeometry(90000, 90000, 256, 256), grass);
-  const groundPoints = terrain.geometry.getAttribute("position"), colors = new Float32Array(groundPoints.count * 3);
-  for (let i = 0; i < groundPoints.count; i++) {
-    const x = groundPoints.getX(i), z = groundPoints.getY(i);
-    const shade = .89 + Math.sin(x / 1100 + Math.cos(z / 670)) * .06 + Math.sin(z / 550 + x / 1700) * .035;
-    colors.set([shade, shade, shade], i * 3);
-  }
-  terrain.geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  terrain.name = "terrain";
-  terrain.rotation.x = -Math.PI / 2; terrain.position.y = -.18; terrain.receiveShadow = true; root.add(terrain);
+  const { terrain, grass } = grassTerrain(); root.add(terrain);
   // Quiet bands of mown grass express scale without noisy repeated texture.
   const mownGrass = grass.clone(); mownGrass.color.setHex(0xa1b18a); mownGrass.vertexColors = false;
   for (let i = -3; i <= 5; i++) box(2900, .02, 72, 0, -.12, i * 144, mownGrass);
@@ -174,28 +151,12 @@ export function buildAirportModel(idx: AirportIndex, period: LightPeriod = "day"
   }
   for (let i = 0; i < 4; i++) line({ x: 1075 + i * 2, y: 104 }, { x: 1100 + i * 2, y: 108 }, .75, yellow);
   // One draw call per lamp color, instead of hundreds of dynamic light sources.
-  const lamps: { x: number; z: number; color: string }[] = [];
+  const lamps: Lamp[] = [];
   for (let x = -1190; x <= 1190; x += 60) for (const z of [-24, 24]) lamps.push({ x, z, color: "white" });
   for (let x = 1230; x <= 1650; x += 45) for (const z of [-4, 0, 4]) lamps.push({ x, z, color: "white" });
   for (let x = -1150; x <= 1150; x += 70) for (const z of [138, 162, 318, 342]) lamps.push({ x, z, color: "blue" });
   for (let z = -18; z <= 18; z += 4.5) { lamps.push({ x: 1195, z, color: "green" }); lamps.push({ x: -1195, z, color: "red" }); }
-  const lampColors: Record<string, number> = { white: 0xffe6b3, blue: 0x419ce1, green: 0x63e6aa, red: 0xff7663 };
-  for (const color of Object.keys(lampColors)) {
-    const positions = lamps.filter((p) => p.color === color);
-    const instanced = new THREE.InstancedMesh(new THREE.SphereGeometry(.3, 5, 4), new THREE.MeshBasicMaterial({ color: lampColors[color] }), positions.length);
-    positions.forEach((p, i) => instanced.setMatrixAt(i, new THREE.Matrix4().makeTranslation(p.x, .55, -p.z))); root.add(instanced);
-  }
-  {
-    // Small screen-sized halos keep distant runway lights readable; one draw call for all colors.
-    // By day they stay dark until fog or rain calls for them.
-    const canvas = document.createElement("canvas"); canvas.width = canvas.height = 32; const g = canvas.getContext("2d")!;
-    const radial = g.createRadialGradient(16, 16, 0, 16, 16, 16); radial.addColorStop(0, "rgba(255,255,255,1)"); radial.addColorStop(.2, "rgba(255,255,255,.65)"); radial.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = radial; g.fillRect(0, 0, 32, 32);
-    const geometry = new THREE.BufferGeometry(), positions: number[] = [], colors: number[] = [];
-    for (const lamp of lamps) { positions.push(lamp.x, .8, -lamp.z); const color = new THREE.Color(lampColors[lamp.color]); colors.push(color.r, color.g, color.b); }
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3)); geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-    const halos = new THREE.Points(geometry, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(canvas), size: period === "night" ? 5 : 3, sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: period === "night" ? .9 : .35 }));
-    halos.name = "lamp-halos"; root.add(halos);
-  }
+  root.add(...lampLights(lamps, period));
   for (let i = 0; i < 18; i++) {
     const x = -3500 + i * 440 + Math.sin(i * 19) * 170; const h = 12 + (i % 5) * 9;
     box(110 + i % 3 * 60, h, 100 + i % 4 * 20, x, h / 2, 2600 + (i % 4) * 190, mat(0x81918e));
@@ -228,23 +189,6 @@ export function buildAirportModel(idx: AirportIndex, period: LightPeriod = "day"
     crowns.setColorAt(i, new THREE.Color().setHSL(.27 + (i % 9) * .006, .2 + (i % 3) * .03, .24 + (i % 5) * .015));
   }
   trunks.castShadow = crowns.castShadow = true; root.add(trunks, crowns);
-  // Merge static structures by material to keep the richer airport affordable on integrated GPUs.
-  const batches = new Map<string, THREE.Mesh[]>();
-  for (const child of [...root.children]) {
-    if (child instanceof THREE.Mesh) projectPavementUV(child);
-    if (!(child instanceof THREE.Mesh) || child.name || child instanceof THREE.InstancedMesh || Array.isArray(child.material) || child.material instanceof THREE.MeshBasicMaterial) continue;
-    const key = `${child.material.uuid}/${child.castShadow}`;
-    batches.set(key, [...batches.get(key) ?? [], child]);
-  }
-  for (const group of batches.values()) {
-    if (group.length < 2) continue;
-    const geometries = group.map((mesh) => { mesh.updateMatrix(); const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone(); return geometry.applyMatrix4(mesh.matrix); });
-    const merged = mergeGeometries(geometries);
-    if (merged) {
-      const mesh = new THREE.Mesh(merged, group[0]!.material); mesh.castShadow = group[0]!.castShadow; mesh.receiveShadow = true;
-      group.forEach((original) => { root.remove(original); original.geometry.dispose(); }); root.add(mesh);
-    }
-    geometries.forEach((geometry) => geometry.dispose());
-  }
+  mergeStatic(root);
   return root;
 }

@@ -2,7 +2,7 @@ import { getType } from "../data/aircraft-types";
 import { alongRunway, bearingToThreshold, glideAltM, lateralOffset, pickExit, routeFrom } from "./airport";
 import type { SimEnv } from "./env";
 import { makeRoute } from "./route";
-import { advanceGround, releaseGround, steeringRoute, taxiRoute } from "./ground";
+import { advanceGround, exitRoute, releaseGround, taxiRoute } from "./ground";
 import { runwayCollisionAhead, runwayErrorReason } from "./runway";
 import type { Aircraft, AircraftTypeDef, Phase } from "./types";
 import { DEG, RAD, angleDiff, clamp, ft, kt, norm360 } from "./units";
@@ -66,7 +66,7 @@ function integrate(ac: Aircraft, env: SimEnv, dt: number): void {
 
 function followRoute(ac: Aircraft, lookaheadM: number, dt: number) {
   if (!ac.route) return null;
-  const r = ac.route.follow(ac.pos, lookaheadM);
+  const r = ac.route.follow(ac.pos, getType(ac.typeId).light ? lookaheadM * .3 : lookaheadM);
   const desired = bearing(ac.pos, r.target);
   if (dist(ac.pos, r.target) > 2) turnTo(ac, desired, dt);
   return r;
@@ -93,11 +93,15 @@ export function goAround(ac: Aircraft, env: SimEnv): void {
   const { threshold } = env.idx.runway;
   const { dir, normal } = env.idx;
   const point = (along: number, side: number) => ({ x: threshold.x + dir.x * along + normal.x * side, y: threshold.y + dir.y * along + normal.y * side });
-  ac.route = makeRoute([ac.pos, point(6000, 0), point(6000, 9000), point(-18000, 9000), point(-18000, 2000), point(-14000, 0)]);
+  const { circuit } = env.idx.runway, light = getType(ac.typeId).light;
+  if (circuit && light) {
+    const side = circuit.side === "left" ? 1700 : -1700;
+    ac.route = makeRoute([ac.pos, point(Math.max(alongRunway(env.idx, ac.pos) + 600, 2600), 0), point(2900, side * .3), point(2900, side), point(-3600, side), point(-4300, side * .5), point(-4300, 0)]);
+  } else ac.route = makeRoute([ac.pos, point(6000, 0), point(6000, 9000), point(-18000, 9000), point(-18000, 2000), point(-14000, 0)]);
   ac.clearedHdg = null;
-  ac.clearedAltM = ft(3000);
+  ac.clearedAltM = ft(circuit && light ? circuit.altFt : 3000);
   ac.expedite = false;
-  ac.targetGs = kt(220);
+  ac.targetGs = kt(light?.cruiseKt ?? 220);
   ac.missedApproachNotified = true;
   ac.controller = "APP";
   ac.airHolding = false;
@@ -216,7 +220,8 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
         if (ac.clearedHdg === null) ac.clearedHdg = bearingToThreshold(idx, ac.pos);
       }
       if (ac.route === null && ac.clearedHdg !== null) turnTo(ac, ac.clearedHdg, dt);
-      if (alongRunway(idx, ac.pos) > 1500 && !ac.missedApproachNotified) {
+      // Visual traffic may pass the field on its way to the circuit.
+      if (alongRunway(idx, ac.pos) > 1500 && !ac.missedApproachNotified && !(ac.pilot && ac.route)) {
         ac.missedApproachNotified = true;
         env.notify(T.event.missedApproach(ac.callsign, idx.def.arrival.iafFix), "warn");
         if (!ac.route) goAround(ac, env);
@@ -248,9 +253,11 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
         y: idx.runway.threshold.y - idx.dir.y * aimDist,
       };
       turnTo(ac, bearing(ac.pos, aim), dt);
-      verticalTo(ac, Math.max(elev, glideAltM(idx, ac.pos)), dt);
+      const { light } = getType(ac.typeId), glide = Math.max(elev, glideAltM(idx, ac.pos));
+      // Under visual rules nobody climbs to reach a glide path.
+      verticalTo(ac, light ? Math.min(ac.altM, glide) : glide, dt);
 
-      const speedKt = before > 15000 ? 230 : before > 9000 ? 180 : before > 5000 ? 160 : getType(ac.typeId).vappKt;
+      const speedKt = light ? before > 2200 ? light.cruiseKt : getType(ac.typeId).vappKt : before > 15000 ? 230 : before > 9000 ? 180 : before > 5000 ? 160 : getType(ac.typeId).vappKt;
       speedTo(ac, Math.max(kt(getType(ac.typeId).vappKt), Math.min(ac.targetGs, kt(speedKt))), dt, env);
 
       if (ac.approach && !ac.approach.established && Math.abs(lateralOffset(idx, ac.pos)) < 200 && Math.abs(angleDiff(ac.hdg, idx.runway.hdg)) < 10) {
@@ -266,7 +273,10 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
       const emergency = obstacle && env.safetyMode !== "consequence";
       const sinceTouchdown = env.time - (ac.touchdownAt ?? env.time - 5);
       const deceleration = emergency ? 4.5 : .4 + 1.8 * clamp((sinceTouchdown - .8) / 3, 0, 1);
-      ac.gs = Math.max(emergency ? 0 : kt(10), ac.gs - deceleration * dt);
+      // Small aircraft are slow long before their exit and roll there at a brisk pace.
+      const ahead = getType(ac.typeId).light ? idx.exitsByDistance.find((e) => e.atM > alongRunway(idx, ac.pos) + 35) : undefined;
+      const rolling = ahead ? Math.min(kt(30), Math.sqrt(kt(10) ** 2 + 2 * 1.4 * Math.max(0, ahead.atM - 45 - alongRunway(idx, ac.pos)))) : kt(10);
+      ac.gs = Math.max(emergency ? 0 : rolling > ac.gs ? Math.min(ac.gs, kt(30)) : rolling, ac.gs - deceleration * dt);
       turnTo(ac, idx.runway.hdg, dt);
       ac.altM = elev;
       if (emergency && !ac.blockedBy) env.addViolation(ac, T.event.emergencyBrake(obstacle.callsign), 15);
@@ -283,12 +293,12 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
         : pickExit(idx, along, ac.gs);
       if (exit && along > exit.atM + 5) { ac.exitNodeId = null; exit = pickExit(idx, along, ac.gs); env.say("TWR", ac.callsign, T.radio.missedExit); }
       if (exit && along >= exit.atM - 35 && along <= exit.atM + 5 && ac.gs <= kt(12) && !emergency) {
-        const clear = idx.def.edges.find((edge) => edge.a === exit.node);
+        const clear = idx.def.edges.find((edge) => edge.a === exit.node && (!edge.runways || edge.runways.includes(idx.runway.id)));
         if (!clear) return;
         const target = idx.nodes.get(clear.b)!;
         ac.phase = "taxi_in";
         ac.exitNodeId = exit.node;
-        ac.route = steeringRoute(ac.pos, target.pos, idx.runway.hdg, bearing(idx.nodes.get(exit.node)!.pos, target.pos), 45);
+        ac.route = exitRoute(ac.pos, idx.nodes.get(exit.node)!.pos, target.pos, idx.runway.hdg);
         ac.groundGoal = "clear";
         ac.standId = ac.standId ?? env.assignStand(ac);
       }
@@ -344,8 +354,9 @@ function startDepartureRoute(ac: Aircraft, env: SimEnv): void {
     if (f) pts.push(f.pos);
   }
   ac.route = makeRoute(pts);
-  ac.clearedAltM = ac.clearedAltM ?? ft(5000);
-  ac.targetGs = kt(250);
+  const { light } = getType(ac.typeId);
+  ac.clearedAltM = ac.clearedAltM ?? ft(light ? 2100 : 5000);
+  ac.targetGs = kt(light?.cruiseKt ?? 250);
 }
 
 export interface SpawnSpec {
@@ -376,7 +387,7 @@ function baseAircraft(env: SimEnv, spec: SpawnSpec, type: AircraftTypeDef): Airc
     phase: "parked",
     controller: spec.kind === "dep" ? env.mode === "standard" && env.idx.radio.has("DEL") ? "DEL" : "GND" : "APP",
     routeCleared: false,
-    pilot: env.idx.radio.service === "info" ? { requestedAt: null, informed: false, missed: false, known: [], waitUntil: env.time + 6, finalCalled: false } : null,
+    pilot: env.idx.radio.service === "info" ? { requestedAt: null, informed: false, missed: false, known: [], waitUntil: env.time + 6, finalCalled: false, orbitUntil: 0 } : null,
     pendingClearance: null,
     pendingHandoff: null,
     touchdownAt: null,
@@ -418,9 +429,9 @@ export function spawnArrival(env: SimEnv, spec: SpawnSpec): Aircraft {
   const type = getType(spec.typeId);
   const ac = baseAircraft(env, spec, type);
   ac.pos = { ...entry.pos };
-  ac.altM = ft(spec.initialAltFt ?? 6000);
+  ac.altM = ft(spec.initialAltFt ?? (type.light ? 1500 : 6000));
   ac.hdg = bearing(points[0]!, points[1]!);
-  ac.targetGs = kt(spec.initialSpeedKt ?? 250);
+  ac.targetGs = kt(spec.initialSpeedKt ?? type.light?.cruiseKt ?? 250);
   ac.gs = Math.max(0, ac.targetGs + windComponent(ac, env));
   ac.clearedAltM = ac.altM;
   ac.phase = "arrival";

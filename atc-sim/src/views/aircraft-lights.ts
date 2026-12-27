@@ -19,6 +19,8 @@ export function lampsFor(ac: Pick<Aircraft, "phase" | "lengthM" | "takeoffPendin
   if ((airborne || runway) && time % 1.2 < .1) for (const side of [-1, 1]) lamps.push({ at: [-ac.lengthM * .15, side * span, 3], color: WHITE, sizePx: 15, strength: 1 });
   if (ac.phase === "approach" || ac.phase === "landing" || ac.phase === "takeoff" || ac.phase === "lineup" && ac.takeoffPending || airborne && aglM < 3000) lamps.push({ at: [ac.lengthM * .3, 0, 2.5], color: WARM, sizePx: 26, strength: 1, beam: true });
   else if (ac.phase === "taxi_out" || ac.phase === "taxi_in") lamps.push({ at: [ac.lengthM * .36, 0, 1.6], color: WARM, sizePx: 12, strength: .4 + .4 * dark, beam: true });
+  // The offsets above fit an airliner. A small aircraft is lower and closer to the ground.
+  if (ac.lengthM < 15) for (const lamp of lamps) { lamp.at[2] *= .4; lamp.at[1] *= 1.35; if (lamp.beam) lamp.sizePx *= .65; }
   return lamps;
 }
 

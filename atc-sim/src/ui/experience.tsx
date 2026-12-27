@@ -1,7 +1,7 @@
 import { fmtClock } from "../format";
 import { recommendedCommand, decisionFlights, flightProgress } from "../sim/flow";
 import { aggregateDelays, shiftObjectives, type DelayReason } from "../sim/debrief";
-import type { Aircraft, SimState } from "../sim/types";
+import type { AirportDef, Aircraft, SimState } from "../sim/types";
 import type { World } from "../sim/world";
 import type { JournalAction, ReplayRecord } from "../sim/journal";
 import { useEffect, useRef, useState } from "react";
@@ -37,7 +37,32 @@ export function ShiftGoals({ snap, world }: { snap: SimState; world: World }) {
   return <div className="shift-goals">{shiftObjectives(snap, world.level.flights.filter((f) => f.kind === "arr").length).map((goal) => <div key={goal.label} className={goal.good ? "good" : ""}><span>{goal.label}</span><b>{goal.value}</b><i><em style={{ width: `${Math.min(1, goal.progress) * 100}%` }} /></i></div>)}</div>;
 }
 
-export function AirportPreview({ evening = false }: { evening?: boolean }) {
+/** Credit for map data with its own license, as the license asks for it. */
+export function DataSource({ airport, full = false }: { airport: AirportDef; full?: boolean }) {
+  const { source } = airport; if (!source) return null;
+  return <>{full && T.source.data(airport.name)}<a className="data-source" href={source.url} target="_blank" rel="noreferrer">{T.source.osm}</a>{full && <>, <a className="data-source" href={source.licenseUrl} target="_blank" rel="noreferrer">{source.license}</a></>}</>;
+}
+
+/** Drawn from the airport data, north up. */
+function MapPreview({ airport, runwayId, evening }: { airport: AirportDef; runwayId: string; evening: boolean }) {
+  const { scenery, runways } = airport, runway = runways.find((item) => item.id === runwayId)!, zoom = .335, px = (x: number) => 280 + x * zoom, py = (y: number) => 82 - y * zoom;
+  const path = (points: { x: number; y: number }[], closed = true) => `M${points.map((p) => `${px(p.x).toFixed(1)} ${py(p.y).toFixed(1)}`).join("L")}${closed ? "Z" : ""}`;
+  const back = (runway.displacedM ?? 0) / Math.hypot(runway.end.x - runway.threshold.x, runway.end.y - runway.threshold.y), start = { x: runway.threshold.x + (runway.threshold.x - runway.end.x) * back, y: runway.threshold.y + (runway.threshold.y - runway.end.y) * back };
+  return <svg className={`airport-preview ${evening ? "evening" : ""}`} viewBox="0 0 560 210" preserveAspectRatio="xMidYMid slice" aria-label={T.debrief.preview}>
+    <rect width="560" height="210" fill={evening ? "#1d3040" : "#1d3f3d"} />
+    {scenery!.woods.map((wood, i) => <path key={i} d={path(wood)} fill={evening ? "#1b2d33" : "#17342f"} />)}
+    {scenery!.strips.map((strip, i) => <path key={i} d={path([strip.a, strip.b], false)} stroke="#2d5750" strokeWidth={strip.widthM * zoom} />)}
+    {scenery!.aprons.map((apron, i) => <path key={i} d={path(apron)} fill="#55757a" />)}{scenery!.taxiways.map((way, i) => <path key={i} d={path(way, false)} stroke="#55757a" strokeWidth="3.4" fill="none" />)}
+    <path d={path([start, runway.end], false)} stroke="#0f2029" strokeWidth="11" /><path d={path([start, runway.end], false)} stroke="#e0ece6" strokeWidth="1" strokeDasharray="9 7" />
+    {scenery!.buildings.map((building, i) => <path key={i} d={path(building.outline)} fill={building.kind === "hangar" ? "#a9bfc0" : "#7f979b"} />)}
+    {airport.tower && <circle cx={px(airport.tower.pos.x)} cy={py(airport.tower.pos.y)} r="3.4" fill="#efc78c" />}
+    {runways.map((item) => { const left = item.threshold.x < 0; return <text key={item.id} x={px(item.threshold.x) + (left ? -48 : 48)} y={py(item.threshold.y) + 5} textAnchor="middle" fill={item.id === runwayId ? "#94e1ce" : "#7d9d9d"} fontSize="13" fontFamily="monospace">{item.id}</text>; })}
+    <text x="24" y="46" fill="#9ecac5" fontSize="9" letterSpacing="2">{airport.icao} / {airport.name.toUpperCase()}</text>
+  </svg>;
+}
+
+export function AirportPreview({ airport, runwayId, evening = false }: { airport: AirportDef; runwayId: string; evening?: boolean }) {
+  if (airport.scenery) return <MapPreview airport={airport} runwayId={runwayId} evening={evening} />;
   return <svg className={`airport-preview ${evening ? "evening" : ""}`} viewBox="0 0 560 210" aria-label={T.debrief.preview}><defs><linearGradient id="preview-land" x2="1" y2="1"><stop stopColor={evening ? "#26374a" : "#244a4a"} /><stop offset="1" stopColor="#132a36" /></linearGradient></defs>
     <rect width="560" height="210" fill="url(#preview-land)" /><g opacity=".16" stroke="#97c7c2" strokeWidth="1">{Array.from({ length: 18 }, (_, i) => <path key={i} d={`M${i * 42 - 60} 0l-40 210`} />)}{[25, 65, 105, 145, 185].map((y) => <path key={y} d={`M0 ${y}H560`} />)}</g>
     <g transform="translate(280 105) rotate(-14) translate(-280 -105)"><path d="M50 155H510" stroke="#527774" strokeWidth="42" /><path d="M50 155H510" stroke="#182b36" strokeWidth="24" /><path d="M70 155H490" stroke="#e0ece6" strokeWidth="1.5" strokeDasharray="13 12" />

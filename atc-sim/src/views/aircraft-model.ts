@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { getType } from "../data/aircraft-types";
-import type { Aircraft } from "../sim/types";
+import type { Aircraft, AircraftTypeDef } from "../sim/types";
 import { angleDiff, clamp } from "../sim/units";
 import { batchStaticParts } from "./mesh-batch";
 
@@ -17,6 +17,7 @@ function wing(points: [number, number][], thickness: number, material: THREE.Mat
 /** Shared proportions, separate silhouettes. Root height is the tire contact plane. */
 export function makeAircraftMesh(typeId: string, airline: string): THREE.Group {
   const type = getType(typeId);
+  if (type.light) return makeLightMesh(type, airline);
   const length = type.lengthM;
   const wide = type.shape === "wide", prop = type.shape === "turboprop";
   const radius = wide ? 3.05 : prop ? 1.35 : typeId === "E190" ? 1.5 : 1.98;
@@ -156,8 +157,59 @@ export function makeAircraftMesh(typeId: string, airline: string): THREE.Group {
   return root;
 }
 
+/** Small propeller aircraft with fixed gear. Same axes and animated parts as the large ones. */
+function makeLightMesh(type: AircraftTypeDef, livery: string): THREE.Group {
+  const { wing: layout, engines, spanM: span } = type.light!, length = type.lengthM, root = new THREE.Group();
+  let hash = 0; for (const c of livery) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
+  const color = [0x2459a5, 0xb8322f, 0x1f7a58, 0xd99a1c, 0x3d4654][hash % 5]!, yellow = hash % 7 === 3;
+  const standard = (options: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(options);
+  const paint = standard({ color: yellow ? 0xf0c62c : 0xf3f4f2, roughness: .35, metalness: .05 }), accent = standard({ color: yellow ? 0x2b2f33 : color, roughness: .4 }), glass = standard({ color: 0x1b3444, roughness: .15, metalness: .3 });
+  const metal = standard({ color: 0x9aa3a6, roughness: .4, metalness: .6 }), rubber = standard({ color: 0x202327, roughness: .92 });
+  const put = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = root) => { const mesh = new THREE.Mesh(geometry, material); mesh.position.set(x, y, z); parent.add(mesh); return mesh; };
+  const radius = type.id === "UL" ? .56 : engines === 2 ? .68 : .63, high = layout === "high", bodyY = high ? 1.32 : engines === 2 ? 1.22 : 1.12, nose = length * .42;
+  // Fuselage: rounded cowling, cabin, tapered tail.
+  const profile: [number, number][] = [[0, 0], [.3, .008], [.55, .06], [.72, .13], [.92, .25], [1, .38], [.98, .5], [.72, .64], [.42, .8], [.2, .95], [.05, 1]];
+  const body = put(new THREE.LatheGeometry(profile.map(([r, x]) => new THREE.Vector2(r * radius, x * length)), 20), paint, nose, bodyY, 0); body.rotation.z = Math.PI / 2; body.scale.z = .92; body.scale.x = 1.12;
+  for (const side of [-1, 1]) { const stripe = put(new THREE.BoxGeometry(length * .52, .11, .03), accent, nose - length * .4, bodyY + .02, side * radius * .9); stripe.rotation.y = side * -.035; }
+  // Cabin: windscreen in front, side windows, roof carried by the high wing.
+  const cabin = put(new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), glass, nose - length * (high ? .38 : .4), bodyY + radius * .55, 0); cabin.scale.set(length * (high ? .17 : .2), high ? .62 : .72, radius * .86);
+  if (high) put(new THREE.BoxGeometry(length * .2, .1, radius * 1.5), paint, nose - length * .4, bodyY + radius * .55 + .58, 0);
+  const wingY = high ? bodyY + radius * .55 + .62 : bodyY - radius * .55, chord = span * .145, wingX = nose - length * (high ? .28 : .3);
+  for (const side of [-1, 1]) {
+    const shape = new THREE.Shape([[0, 0], [-chord * .06, side * span * .5], [-chord * (high ? .8 : .72), side * span * .5], [-chord, 0]].map(([x, z]) => new THREE.Vector2(x, z)));
+    const geometry = new THREE.ExtrudeGeometry(shape, { depth: .13, bevelEnabled: true, bevelSize: .03, bevelThickness: .03, bevelSegments: 1 }); geometry.rotateX(Math.PI / 2);
+    const main = put(geometry, paint, wingX, wingY, 0); main.rotation.x = -side * (high ? .025 : .1);
+    const tipY = wingY + span / 2 * Math.sin(high ? .025 : .1); put(new THREE.BoxGeometry(chord * .8, .15, .45), accent, wingX - chord * .42, tipY - .05, side * (span / 2 - .18));
+    put(new THREE.SphereGeometry(.09, 6, 4), new THREE.MeshBasicMaterial({ color: side < 0 ? 0xf54c4c : 0x63e9b8 }), wingX - chord * .15, tipY, side * span / 2);
+    if (high) { const from = new THREE.Vector3(wingX - chord * .4, bodyY - radius * .7, side * radius * .8), to = new THREE.Vector3(wingX - chord * .4, wingY - .1, side * span * .27), strut = put(new THREE.CylinderGeometry(.045, .045, from.distanceTo(to), 6), paint, 0, 0, 0); strut.position.copy(from).add(to).multiplyScalar(.5); strut.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.sub(from).normalize()); }
+  }
+  put(new THREE.BoxGeometry(length * .11, .07, span * .3), paint, nose - length * .94, bodyY + radius * .25, 0);
+  const finShape = new THREE.Shape([[0, 0], [-length * .1, 1.25], [-length * .17, 1.25], [-length * .17, 0]].map(([x, y]) => new THREE.Vector2(x, y)));
+  put(new THREE.ExtrudeGeometry(finShape, { depth: .08, bevelEnabled: false }), accent, nose - length * .82, bodyY + radius * .2, -.04);
+  // Engines and propellers
+  const spots = engines === 2 ? [-1, 1].map((side) => ({ x: wingX + .75, y: wingY + .12, z: side * span * .2 })) : [{ x: nose + .02, y: bodyY, z: 0 }];
+  for (const spot of spots) {
+    if (engines === 2) { const pod = put(new THREE.CapsuleGeometry(.3, 1.5, 4, 12), paint, spot.x - .75, spot.y, spot.z); pod.rotation.z = Math.PI / 2; }
+    const rotor = new THREE.Group(); rotor.position.set(spot.x + .06, spot.y, spot.z);
+    const spinner = put(new THREE.ConeGeometry(.15, .34, 12), metal, .12, 0, 0, rotor); spinner.rotation.z = -Math.PI / 2;
+    put(new THREE.BoxGeometry(.04, engines === 2 ? 1.85 : 1.75, .13), rubber, .02, 0, 0, rotor); root.add(rotor); (root.userData.rotors ??= []).push(rotor);
+  }
+  // Fixed gear
+  const gear = new THREE.Group();
+  for (const [x, z] of [[nose - length * .14, 0], [nose - length * .43, -span * .115], [nose - length * .43, span * .115]] as const) {
+    const top = new THREE.Vector3(x, bodyY - radius * .6, z * .45), foot = new THREE.Vector3(x, .2, z), leg = put(new THREE.CylinderGeometry(.045, .045, top.distanceTo(foot), 6), metal, 0, 0, 0, gear); leg.position.copy(top).add(foot).multiplyScalar(.5); leg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), top.clone().sub(foot).normalize());
+    const tire = put(new THREE.CylinderGeometry(.2, .2, .14, 14), rubber, x, .2, z, gear); tire.rotation.x = Math.PI / 2;
+    if (!high) { const fairing = put(new THREE.SphereGeometry(1, 10, 6), paint, x - .05, .27, z, gear); fairing.scale.set(.42, .2, .13); }
+  }
+  root.userData.gear = gear; root.userData.fixedGear = true; root.add(gear);
+  const beacon = put(new THREE.SphereGeometry(.07, 6, 4), new THREE.MeshBasicMaterial({ color: 0xff5449, transparent: true }), nose - length * .97, bodyY + 1.5, 0); root.userData.beacons = [beacon];
+  batchStaticParts(gear); for (const rotor of root.userData.rotors) batchStaticParts(rotor); batchStaticParts(root, new Set([beacon]));
+  root.traverse((object) => { if (object instanceof THREE.Mesh) { object.castShadow = true; object.receiveShadow = true; } });
+  return root;
+}
+
 export function updateAircraftModel(mesh: THREE.Group, ac: Aircraft, dt: number, elevation: number, time = 0) {
-  (mesh.userData.gear as THREE.Group).visible = ac.altM - elevation < 80 || ac.phase === "approach" && ac.altM - elevation < 500;
+  (mesh.userData.gear as THREE.Group).visible = mesh.userData.fixedGear || ac.altM - elevation < 80 || ac.phase === "approach" && ac.altM - elevation < 500;
   mesh.rotation.order = "YZX";
   const airborne = ["arrival", "approach", "departure"].includes(ac.phase);
   const previous = mesh.userData.pose as { time: number; hdg: number } | undefined;

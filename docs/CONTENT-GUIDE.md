@@ -17,7 +17,7 @@ Lokale ENU-Ebene, Ursprung frei wählbar (meist nahe der Pistenmitte):
 
 ### 1.2 Pflichtfelder
 
-Flughäfen sind JSON-Dateien. JSON erlaubt keine Kommentare, die Erklärungen hier also nicht mitkopieren. Vorlage ist `kestrel.json`.
+Flughäfen sind JSON-Dateien. JSON erlaubt keine Kommentare, die Erklärungen hier also nicht mitkopieren. Vorlage ist `kestrel.json`, für kleine Plätze mit echten Umrissen `edld.json` (siehe 1.8).
 
 ```ts
 {
@@ -38,6 +38,8 @@ Flughäfen sind JSON-Dateien. JSON erlaubt keine Kommentare, die Erklärungen hi
   fixes:   [{ name, pos }],
   arrival: { entryFix, iafFix },
   departure: ["BEKTO", "LUSAK"],
+  source: { attribution, url, license, licenseUrl, retrieved }, // freiwillig: Herkunft fremder Daten, erscheint im Startmenü und in der 3D-Ansicht
+  scenery: { ... },                  // freiwillig: Gebäude, Flächen und Umgebung, siehe 1.8
 }
 ```
 
@@ -45,7 +47,7 @@ Flughäfen sind JSON-Dateien. JSON erlaubt keine Kommentare, die Erklärungen hi
 
 | Regel | Warum |
 |---|---|
-| Genau ein Knoten `kind: "holding"` und einer `kind: "lineup"` | Rollhalt und Aufrollen sind zwei feste Phasen |
+| Je Betriebsrichtung ein Rollhalt und ein Aufrollpunkt. Gibt es mehrere, nennt die Piste ihre mit `holding` und `lineup` | Rollhalt und Aufrollen sind zwei feste Phasen |
 | Beide Endknoten jeder `edge` existieren | Ein Tippfehler lässt Flugzeuge sonst grundlos stehen |
 | Jede Parkposition erreicht über das Netz `holding` | Sonst kommen Abflüge nie zur Piste, sicherer Stillstand |
 | Jeder Abrollknoten ist mit einem Rollweg verbunden | Sonst kommt nach der Landung niemand von der Piste |
@@ -72,6 +74,16 @@ Piste (y=0)             E_A1 / E_A2 / E_A3 / E_A4
 ### 1.5 Mehrere Pisten
 
 `AirportDef.runways` kann mehrere Richtungen enthalten, aber **eine Schicht nutzt nur eine**: `LevelDef.runwayId`. Bei Kestrel ist nur Richtung 27 vollständig eingerichtet. 09 ist als Geometrie vorhanden, ihr fehlt aber der Aufrollpunkt für die Gegenrichtung, deshalb lehnt die Startprüfung sie ausdrücklich ab. Neue Richtungen brauchen Rollhalt, Aufrollpunkt sowie An- und Abflugverfahren.
+
+`edld.json` zeigt einen Platz mit zwei vollständigen Richtungen. Zusätzliche Felder je Piste:
+
+- `holding`, `lineup`: Knoten dieser Richtung
+- `displacedM`: versetzte Schwelle. Gelandet wird dahinter, der Startlauf beginnt am Anfang der Piste
+- `arrival`, `departure`: Verfahren dieser Richtung statt der allgemeinen
+- `circuit: { side, altFt }`: Seite und Höhe der Platzrunde nach dem Durchstarten
+
+An Kanten begrenzt `runways: ["26"]` eine Rollrichtung auf eine Betriebsrichtung. `use: "dep"` an einer Parkposition hält sie für Abflüge frei. Pistenkontrollen (`kind: "inspection"`) gibt es bisher nur auf Kestrel.
+
 Auch bei nur einer aktiven Richtung leitet `runwayTraffic` alle tatsächlichen Nutzer der Piste ab, `runwayOccupantId` behält den ersten für die Anzeige. Mehrere Pisten brauchen getrennte Belegung, Planung und Wirbelschleppen je Piste. Daten allein reichen dafür nicht.
 
 ### 1.6 Registrieren
@@ -103,6 +115,15 @@ export const AIRPORTS = { kestrel: kestrel as AirportDef, myport: myport as Airp
 - `mhz` liegt von 118 bis unter 137 mit höchstens drei Nachkommastellen, jede Frequenz nur einmal
 - `callName` ist der Name im Funk. Ohne Angabe gilt `name`
 - Fehlt `radio`, gelten die Standards zu `size` aus `src/data/radio.ts`, ohne `size` die von `regional`. Sie sind erfunden, liegen aber im üblichen Bereich
+
+### 1.8 Echter Platz aus OpenStreetMap
+
+1. Den Platz auf overpass-turbo.eu als GeoJSON exportieren (Piste, Rollwege, Vorfeld, Gebäude). Den Export nicht ins Repository legen, er enthält oft Namen und Telefonnummern.
+2. Ein Profil nach dem Muster `scripts/airports/edld.profile.json` anlegen. Darin steht, was die Karte nicht weiß: Funk, Rollrichtungen, Parkpositionen, An- und Abflugpunkte, Gebäudehöhen, Dächer, Wald und Felder. Positionen sind `[längs, südlich]` in Metern ab dem ersten Pistenende.
+3. `npm run airport:import -- <export.geojson> <profil.json> src/data/airports/<id>.json`
+4. Registrieren (1.6), Lizenz in `src/data/airports/LICENSE.md` und `LICENSE` ergänzen.
+
+Der Umwandler übernimmt nur Geometrie. Die erzeugte Datei nicht von Hand ändern, sondern das Profil. Sie steht unter der ODbL 1.0.
 
 ---
 
@@ -139,6 +160,7 @@ Regeln:
 - `entryFix` / `arrivalRoute` / `initialAltFt` / `initialSpeedKt` ersetzen den Standardanflug. Die Route beginnt mit dem Punkt nach dem Einflug. Ohne Angabe gelten Einflug und Verfahren des Flughafens
 - `seed?: string` kennzeichnet wiederholbare Flugpläne. Der Generator in `sim/challenge.ts` erzeugt 12 Flüge aus Version und vereinheitlichtem Seed. Wer seine Regeln ändert, muss `CHALLENGE_VERSION` erhöhen
 - `airline` ist ein interner Name und bestimmt die Lackierung. Er wird nicht angezeigt und nicht übersetzt
+- Kleinflugzeuge: `UL`, `SEP`, `SEPL` (Tiefdecker) und `MEP` (zweimotorig). Als Rufzeichen dient das Kennzeichen, zum Beispiel `D-EXWN`, im Funk wird es buchstabiert
 - Den Flugplan am besten nach `atMin` sortieren. Fällige Flüge werden einzeln geprüft, ein Abflug ohne freie Position blockiert also keine späteren Anflüge
 - Drei Stellschrauben für die Schwierigkeit: `maxAircraft` (gleichzeitiger Druck), Abstand der Flüge (`atMin`), `targetMovements` (Schwelle der Bewertung)
 - `handover?: { atMin, predecessorUntilMin }` lässt eine Schicht mitten im Betrieb beginnen. Bis `predecessorUntilMin` steuert der Bot, danach laufen Anfragen auf, bei `atMin` übernimmt der Spieler. Alle anderen Zeiten zählen weiter ab Minute 0, auch `startClockMin` und `durationMin`. Vor der Übernahme sollte niemand landen oder starten, damit die Wertung bei null beginnt

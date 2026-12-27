@@ -231,7 +231,7 @@ export class World implements SimEnv {
     for (const other of this.aircraft.values()) {
       if (other.id !== ac.id && other.standId && this.occupiesStand(other)) used.add(other.standId);
     }
-    const free = this.idx.def.stands.find((s) => !used.has(s.id) && (getType(ac.typeId).wake !== "H" || s.size === "L"));
+    const free = this.idx.def.stands.find((s) => !used.has(s.id) && s.use !== "dep" && (getType(ac.typeId).wake !== "H" || s.size === "L"));
     if (free) return free.id;
     return null;
   }
@@ -246,7 +246,7 @@ export class World implements SimEnv {
       // Inbound and outbound traffic share the ST→AP→B corridor. A stand is released once the departing tail has cleared all of it,
       // so an arrival cannot meet a departure still waiting at AP head-on.
       const apronId = this.idx.adjacency.get(stand.node)?.find((edge) => this.idx.nodes.get(edge.to)?.kind === "apron")?.to;
-      const joinId = this.idx.adjacency.get(apronId ?? "")?.find((edge) => this.idx.nodes.get(edge.to)?.kind === "taxi")?.to;
+      const joinId = this.idx.adjacency.get(apronId ?? "")?.find((edge) => this.idx.nodes.get(edge.to)?.kind === "taxi")?.to ?? this.idx.adjacency.get(apronId ?? "")?.find((edge) => edge.to !== stand.node)?.to;
       const join = this.idx.nodes.get(joinId ?? "")?.pos;
       if (!join) return true;
       const axis = sub(join, stand.pos), lengthSquared = dot(axis, axis);

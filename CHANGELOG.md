@@ -2,6 +2,17 @@
 
 Versionen folgen dem Muster Major.Minor.Patch. Bis auf Weiteres erhöht jede neue Version nur den Patch. Die Nummer steht in `atc-sim/package.json`.
 
+## 0.2.5 (2026-12-27)
+
+- Neuer Platz: Schwarze Heide (EDLD) als Info-Platz „Dinslaken Radio“ auf 122.705 MHz, mit Betrieb auf Piste 08 und 26.
+- Gebäude, Turm, Piste und Rollwege nach echten Umrissen aus OpenStreetMap, dazu Wald, Felder und Sandgrube.
+- Drei neue Schichten: „Info geben“ (Übung), „Wochenende“ auf 26 und „Ostwind“ auf 08.
+- Kleinflugzeuge: Ultraleicht, zwei Einmotorige und eine leichte Zweimotorige, mit deutschen Kennzeichen im Funk.
+- Wer zu dicht aufschließt, fliegt einen Vollkreis, nach dem Durchstarten geht es über die Platzrunde zurück.
+- Umwandler von OpenStreetMap-Exporten zu Flughafendaten: `npm run airport:import`.
+- Kartendaten stehen unter der ODbL 1.0, © OpenStreetMap-Mitwirkende. Der Hinweis steht im Startmenü, in der 3D-Ansicht und in `LICENSE`. Der Code bleibt unter MIT.
+- Firmen- und Vereinsnamen, Adressen und Telefonnummern sind nicht enthalten.
+
 ## 0.2.4 (2026-12-27)
 
 - Funkfrequenzen gehören jetzt zu den Flughafendaten. Aufgaben wie Turm und Boden lassen sich auf eine oder mehrere Frequenzen verteilen.

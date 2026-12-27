@@ -18,7 +18,8 @@ The 3D view, taxi route planner, airspace sequencing, handoffs and results all s
 - **Safety checks**: runway occupancy, reserved landings, wake separation and departure window margin. Invalid clearances are intercepted with a clear reason.
 - **Runway plan with comparison**: drag arrivals and departures into order and compare expected occupancy and delay. Swaps of flights without a clearance can be previewed without side effects.
 - **Operational events**: runway inspections and gusts are announced. Inspections can be moved into a traffic gap. Crosswind limits depend on runway direction and aircraft type.
-- **9 shifts and seeded challenges**: from a first landing and a dense 14-minute short shift to traffic waves and three arrival streams. The same seed gives the same schedule, best results are stored per seed and rules version.
+- **Two airports**: the fictional Kestrel and the real airfield Schwarze Heide (EDLD) with its buildings, operations on 08 and 26 and light aircraft.
+- **12 shifts and seeded challenges**: from a first landing and a dense 14-minute short shift to traffic waves and three arrival streams. The same seed gives the same schedule, best results are stored per seed and rules version.
 - **Saved games**: running shifts are saved automatically and continue at exactly the same point.
 - **Results and replay**: rated by volume, safety and delay, with delay causes per flight. Every action can be stepped through and exported as JSON.
 - **Two modes**: "Assisted" handles routine taxiing, "Standard" leaves everything to you.
@@ -87,5 +88,6 @@ Simulation, rendering and interface are strictly separated. Live play, fast-forw
 
 - Original project [atc-sim](https://github.com/starlake4G/atc-sim): © 2026 starlake4G
 - Further development as Final Vector: © 2026 CAMASS
+- Map data of the airfield Schwarze Heide: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), see [airport data license](atc-sim/src/data/airports/LICENSE.md) (German)
 
-Both notices and the license text must be kept in every copy. A build therefore includes them as `LICENSE.txt`, and the library licenses as `THIRD-PARTY-LICENSES.md`.
+All notices and the license text must be kept in every copy. A build therefore includes them as `LICENSE.txt`, and the library licenses as `THIRD-PARTY-LICENSES.md`.

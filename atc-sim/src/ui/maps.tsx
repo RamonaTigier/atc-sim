@@ -11,22 +11,27 @@ interface MapProps { world: World; snap: SimState; onPick: (id: string) => void 
 
 function GroundDrawing({ world, snap, onPick, draft, onNode }: MapProps & { draft?: string[]; onNode?: (id: string) => void }) {
   const selected = snap.aircraft.find((a) => a.id === snap.selectedId);
-  const px = (x: number) => 160 + x * .118;
-  const py = (y: number) => 122 - y * .16;
+  const { scenery, runways } = world.idx.def, { runway } = world.idx;
+  // The field is long and narrow, so its depth is stretched a little.
+  const px = scenery ? (x: number) => 160 + x * .197 : (x: number) => 160 + x * .118;
+  const py = scenery ? (y: number) => 40 - y * .36 : (y: number) => 122 - y * .16;
+  const shape = (points: { x: number; y: number }[]) => `M${points.map((p) => `${px(p.x)} ${py(p.y)}`).join("L")}`;
+  const back = (runway.displacedM ?? 0) / runway.lengthM, pavement = [{ x: runway.threshold.x + (runway.threshold.x - runway.end.x) * back, y: runway.threshold.y + (runway.threshold.y - runway.end.y) * back }, runway.end];
   const preview = draft && selected ? taxiRoute(world, selected, { kind: "taxi", route: "main", via: draft }) : null;
   const route = preview ?? selected?.route;
   const closed = snap.operations.some((event) => event.kind === "inspection" && event.stage === "active");
   return <svg className="ground-svg" viewBox="0 0 320 150" aria-label={T.map.ground}>
-    <path d="M18 122H302" className={`map-runway ${closed ? "closed" : ""}`} />
+    {scenery?.aprons.map((apron, i) => <path key={i} d={`${shape(apron)}Z`} className="map-apron" />)}{scenery?.buildings.map((building, i) => <path key={i} d={`${shape(building.outline)}Z`} className="map-building" />)}
+    <path d={scenery ? shape(pavement) : "M18 122H302"} className={`map-runway ${closed ? "closed" : ""}`} />
     {closed && <g className="map-closure"><path d="M23 117l10 10m0-10l-10 10M287 117l10 10m0-10l-10 10" /><text x="160" y="140" textAnchor="middle">{T.map.inspection}</text></g>}
-    <text x="300" y="137" textAnchor="end" className="map-caption">RWY 27</text>
-    {world.idx.def.edges.map((edge, i) => {
+    {scenery ? runways.map((item) => <text key={item.id} x={px(item.threshold.x) + (item.threshold.x < 0 ? -6 : 6)} y={py(item.threshold.y) - 7} textAnchor="middle" className={`map-caption ${item.id === runway.id ? "active" : ""}`}>{item.id}</text>) : <text x="300" y="137" textAnchor="end" className="map-caption">RWY 27</text>}
+    {scenery ? scenery.taxiways.map((way, i) => <path key={i} d={shape(way)} className="map-taxi" />) : world.idx.def.edges.map((edge, i) => {
       return <path key={i} d={groundEdgePoints(world, edge.a, edge.b).map((point, n) => `${n ? "L" : "M"}${px(point.x)} ${py(point.y)}`).join(" ")} className="map-taxi" />;
     })}
-    <text x="20" y="93" className="map-caption">{T.map.arrivals}</text><text x="20" y="64" className="map-caption">{T.map.departures}</text>
-    {world.idx.def.stands.map((stand) => <g key={stand.id}><rect x={px(stand.pos.x)-5} y={py(stand.pos.y)-6} width="10" height="12" rx="2" className="map-stand" /><text x={px(stand.pos.x)} y={py(stand.pos.y)-10} textAnchor="middle" className="map-caption">{stand.id}</text></g>)}
+    {!scenery && <><text x="20" y="93" className="map-caption">{T.map.arrivals}</text><text x="20" y="64" className="map-caption">{T.map.departures}</text></>}
+    {world.idx.def.stands.map((stand) => <g key={stand.id}>{!scenery && <rect x={px(stand.pos.x)-5} y={py(stand.pos.y)-6} width="10" height="12" rx="2" className="map-stand" />}<text x={px(stand.pos.x)} y={scenery ? py(stand.pos.y)+7 : py(stand.pos.y)-10} textAnchor="middle" className={`map-caption ${scenery ? "tiny" : ""}`}>{stand.id}</text></g>)}
     {route && !isAirborne(selected!) && <polyline points={route.points.map((p) => `${px(p.x)},${py(p.y)}`).join(" ")} className="map-route" />}
-    {world.idx.exitsByDistance.map((exit) => { const p = world.idx.nodes.get(exit.node)!.pos; return <text key={exit.node} x={px(p.x)+4} y={py(p.y)-8} className="map-caption">{exit.name}</text>; })}
+    {!scenery && world.idx.exitsByDistance.map((exit) => { const p = world.idx.nodes.get(exit.node)!.pos; return <text key={exit.node} x={px(p.x)+4} y={py(p.y)-8} className="map-caption">{exit.name}</text>; })}
     {onNode && world.idx.def.nodes.filter((n) => !["stand", "lineup", "exit"].includes(n.kind)).map((node) => <g key={node.id} className={`map-node ${draft?.includes(node.id) ? "picked" : ""}`} role="button" tabIndex={0} aria-label={T.map.via(node.label ?? node.id)} onClick={() => onNode(node.id)} onKeyDown={(e) => { if (e.key === "Enter") onNode(node.id); }} transform={`translate(${px(node.pos.x)},${py(node.pos.y)})`}><circle r="5" /><title>{node.label ?? node.id}</title></g>)}
     {snap.aircraft.filter((a) => !isAirborne(a)).map((ac) => <g key={ac.id} className={`map-aircraft ${ac.id === snap.selectedId ? "selected" : ""}`} transform={`translate(${px(ac.pos.x)},${py(ac.pos.y)})`} role="button" tabIndex={0} aria-label={T.common.select(ac.callsign)} onClick={() => onPick(ac.id)} onKeyDown={(e) => { if (e.key === "Enter") onPick(ac.id); }}><circle r="7" fill="transparent" /><path d="M0 -4L3 3L0 1L-3 3Z" transform={`rotate(${ac.hdg})`} /><title>{ac.callsign} · {ac.blockedBy ?? T.phase[ac.phase]}</title></g>)}
   </svg>;
@@ -56,7 +61,8 @@ export function Radar({ world, snap, onPick }: MapProps) {
   const [zoom, setZoom] = useState(1);
   const air = snap.aircraft.filter(isAirborne);
   const selected = snap.aircraft.find((a) => a.id === snap.selectedId);
-  const scale = 270 / zoom;
+  // Small aircraft join a few kilometres out, so the range is shorter there.
+  const base = world.idx.def.scenery ? 108 : 270, ringNm = world.idx.def.scenery ? 4 : 10, scale = base / zoom;
   const px = (x: number) => 160 + x / scale;
   const py = (y: number) => 105 - y / scale;
   const predictions = useMemo(() => predictConflicts(air, world.windDirDeg, world.windKt), [snap, world]);
@@ -71,9 +77,9 @@ export function Radar({ world, snap, onPick }: MapProps) {
     }
     placed.push({ x, y }); labels.set(ac.id, { x, y });
   }
-  return <div className="panel radar"><div className="panel-title"><span>{T.map.radar} <small>{T.map.radarCount(air.length, 10 / zoom)}</small></span><button className="map-expand" onClick={() => setZoom((z) => z === 1 ? 2 : 1)}>{zoom === 1 ? T.map.zoomIn : T.map.zoomOut}</button></div>
+  return <div className="panel radar"><div className="panel-title"><span>{T.map.radar} <small>{T.map.radarCount(air.length, ringNm / zoom)}</small></span><button className="map-expand" onClick={() => setZoom((z) => z === 1 ? 2 : 1)}>{zoom === 1 ? T.map.zoomIn : T.map.zoomOut}</button></div>
     <svg viewBox="0 0 320 210" aria-label={T.map.radarHelp}>
-      {[1, 2].map((ring) => <circle key={ring} cx="160" cy="105" r={18520 / 270 * ring} className="radar-ring" />)}
+      {[1, 2].map((ring) => <circle key={ring} cx="160" cy="105" r={ringNm * 1852 / base * ring} className="radar-ring" />)}
       <path d="M0 105H320 M160 0V210" className="radar-axis" /><path d="M156 105H164" className="radar-runway" />
       {[...world.idx.fixes.values()].map((fix) => <g key={fix.name} className="radar-fix"><path d={`M${px(fix.pos.x)} ${py(fix.pos.y)-3}l3 6h-6z`} /><text x={px(fix.pos.x) + (px(fix.pos.x) > 270 ? -5 : 5)} y={py(fix.pos.y)+3} textAnchor={px(fix.pos.x) > 270 ? "end" : "start"}>{fix.name}</text></g>)}
       {selected?.route && isAirborne(selected) && <polyline className="radar-route" points={selected.route.points.map((p) => `${px(p.x)},${py(p.y)}`).join(" ")} />}

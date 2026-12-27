@@ -10,14 +10,16 @@ export class EnvironmentModel {
   private vehicle = new THREE.Group();
   private beacon: THREE.Mesh;
 
-  constructor() {
+  constructor(windsock?: { x: number; y: number }) {
+    // The large sock of the main airport stands 13 m high, one at a small field about half of that.
+    const at = windsock ?? { x: 1050, y: -100 }, size = windsock ? .5 : 1;
     const steel = new THREE.MeshStandardMaterial({ color: 0xc4ced0, roughness: .55, metalness: .55 });
     const orange = new THREE.MeshStandardMaterial({ color: 0xf16c32, roughness: .85 });
     const white = new THREE.MeshStandardMaterial({ color: 0xf4eee0, roughness: .85 });
     const yellow = new THREE.MeshBasicMaterial({ color: 0xffcb4e });
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.24, .3, 13, 8), steel); pole.position.set(1050, 6.5, 100);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, 2, 8), steel); arm.rotation.z = Math.PI / 2; arm.position.set(1050, 13, 100);
-    this.sock.position.set(1050, 13, 100);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.24, .3, 13, 8), steel); pole.position.set(at.x, 6.5 * size, -at.y); pole.scale.setScalar(size);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, 2, 8), steel); arm.rotation.z = Math.PI / 2; arm.position.set(at.x, 13 * size, -at.y); arm.scale.setScalar(size);
+    this.sock.position.set(at.x, 13 * size, -at.y); this.sock.scale.setScalar(size);
     for (let i = 0; i < 5; i++) {
       const segment = new THREE.Mesh(new THREE.CylinderGeometry(.88 - i * .14, 1.02 - i * .14, 2, 10, 1, true), i % 2 ? white : orange);
       segment.rotation.z = -Math.PI / 2; segment.position.x = 1 + i * 2; this.sock.add(segment);

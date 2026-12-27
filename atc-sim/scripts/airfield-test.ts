@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { AIRPORTS, modeChoice, radioChoice } from "../src/data/airports";
+import { getLevel, LEVELS } from "../src/data/levels";
+import { setLanguage } from "../src/i18n";
+import { buildAirport } from "../src/sim/airport";
+import { botTick } from "../src/sim/bot";
+import { Rng } from "../src/sim/rng";
+import { restoreShift, saveShift } from "../src/sim/save";
+import { rateShift } from "../src/sim/scoring";
+import type { FlightPlanDef, LevelDef } from "../src/sim/types";
+import { World } from "../src/sim/world";
+import { spokenText } from "../src/ui/speech";
+
+let passed = 0;
+function test(name: string, run: () => void) { setLanguage("de"); run(); passed++; console.log(`✓ ${name}`); }
+const field = AIRPORTS.edld, shifts = LEVELS.filter((level) => level.airportId === "edld"), read = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");
+const open = (level: LevelDef) => new World(level, { mode: "standard", safetyMode: "guarded" });
+function finish(world: World, act: (world: World) => void = botTick) { for (let i = 0; world.status === "running" && i < 40_000; i++) { world.step(); if (i % 20 === 0) act(world); } return world; }
+const grade = (world: World) => rateShift(world.score, world.level, "standard", world.idx.radio.service).grade;
+
+test("Schwarze Heide: beide Betriebsrichtungen haben Rollhalt, Aufrollpunkt und Verfahren", () => {
+  const east = buildAirport(field, "08"), west = buildAirport(field, "26");
+  assert.notEqual(east.runway.holding, west.runway.holding); assert.notEqual(east.runway.lineup, west.runway.lineup);
+  assert.deepEqual([east.runway.circuit?.side, west.runway.circuit?.side], ["right", "left"], "Platzrunde liegt immer südlich");
+  for (const runway of field.runways) { assert.equal(runway.lengthM, 1400); assert.equal(runway.displacedM, 100); assert(Math.abs(Math.hypot(runway.end.x - runway.threshold.x, runway.end.y - runway.threshold.y) - 1400) < 3); }
+  assert.equal(west.radio.service, "info"); assert.equal(west.radio.mhz("INFO").trim(), "122.705");
+});
+
+test("Kartendaten nennen Quelle und Lizenz, die Hinweise liegen bei", () => {
+  assert.equal(field.source?.license, "ODbL-1.0"); assert.match(field.source!.attribution, /OpenStreetMap/); assert.match(field.source!.url, /openstreetmap\.org\/copyright/);
+  for (const file of ["../../LICENSE", "../src/data/airports/LICENSE.md", "../../README.md", "../../README.en.md"]) { const text = read(file); assert.match(text, /OpenStreetMap/, file); assert.match(text, /ODbL|Open Database License/, file); }
+  assert.match(read("../../LICENSE"), /^MIT License\n\nCopyright \(c\) 2026 starlake4G\n/m);
+});
+
+test("Keine Firmen, Vereine, Telefonnummern oder Adressen in den Flughafendaten", () => {
+  for (const file of ["../src/data/airports/edld.json", "./airports/edld.profile.json"]) {
+    const text = read(file); assert.doesNotMatch(text, /GmbH|mbH|e\. ?V\.|verein|gemeinschaft|gesellschaft|aircraft\.com|"(name|operator|phone|email|website|addr[^"]*)":\s*"[^"]*(www|@|\+49)|\+49|@/i, file);
+  }
+});
+
+test("Gebäude stehen nirgends auf Rollwegen, Parkpositionen oder Rollspuren", () => {
+  const scenery = field.scenery!;
+  assert(scenery.buildings.length > 30 && scenery.woods.length > 0 && scenery.fields.length > 0);
+  for (const { outline } of [...scenery.buildings, ...scenery.fields]) for (const p of outline) assert(Number.isFinite(p.x) && Number.isFinite(p.y));
+  // Nothing may stand where aircraft taxi, land or park.
+  const inside = (x: number, y: number, ring: { x: number; y: number }[]) => ring.reduce((hit, a, i) => { const b = ring[(i + 1) % ring.length]!; return (a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x ? !hit : hit; }, false);
+  const spots = [...field.nodes.map((node) => ({ id: node.id, ...node.pos })), ...field.stands.map((stand) => ({ id: stand.id, ...stand.pos }))];
+  for (const edge of field.edges) { const a = field.nodes.find((node) => node.id === edge.a)!.pos, b = field.nodes.find((node) => node.id === edge.b)!.pos; for (const t of [.25, .5, .75]) spots.push({ id: `${edge.a}-${edge.b}`, x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }); }
+  for (const spot of spots) for (const { outline } of scenery.buildings) assert(!inside(spot.x, spot.y, outline), `${spot.id} liegt in einem Gebäude`);
+});
+
+for (const level of shifts) test(`${level.id}: mit Auskünften Note S ohne Verstoß, ohne Antworten schlechter`, () => {
+  const good = finish(open(level)), idle = finish(open(level), () => {});
+  assert.equal(good.status, "finished"); assert.equal(good.score.violations, 0); assert.equal(good.score.goArounds, 0); assert.equal(good.score.landings + good.score.takeoffs, level.flights.length); assert.equal(grade(good), "S");
+  assert.equal(idle.status, "finished"); assert(!"SA".includes(grade(idle)), grade(idle));
+});
+
+test("40 zufällige Schichten auf 08 und 26 laufen ohne Stillstand und Kollision durch", () => {
+  const plans: Record<string, [string, string[]][]> = { "26": [["GLADBECK", ["F26"]], ["DORSTEN", ["F26"]], ["BOTTROP", ["B26", "F26"]]], "08": [["DINSLAKEN", ["F08"]], ["BOTTROP", ["B08", "F08"]]] };
+  for (let n = 0; n < 40; n++) {
+    const rng = new Rng(7000 + n), pick = <V,>(list: V[]) => list[Math.floor(rng.next() * list.length)]!, runwayId = n % 2 ? "08" : "26", flights: FlightPlanDef[] = [], free = ["P1", "P2", "P3", "P4", "W1", "W2"];
+    for (let i = 0, at = 0; i < 12; i++, at += 1.2 + rng.next() * 1.6) {
+      const typeId = pick(["UL", "SEP", "SEPL", "MEP"]), callsign = `D-${typeId === "UL" ? "M" : typeId === "MEP" ? "G" : "E"}X${String.fromCharCode(65 + n % 26, 65 + i)}`, departs = free.length > 2 && rng.next() < .45;
+      if (departs) flights.push({ callsign, airline: callsign, typeId, kind: "dep", atMin: at, standId: free.shift()! });
+      else { const [entryFix, arrivalRoute] = pick(plans[runwayId]!); flights.push({ callsign, airline: callsign, typeId, kind: "arr", atMin: at, entryFix, arrivalRoute }); }
+    }
+    const world = finish(open({ ...getLevel("heide-weekend"), id: `zufall-${n}`, runwayId, wind: { dirDeg: runwayId === "26" ? 250 : 90, speedKt: 8 }, durationMin: 60, flights, targetMovements: 12 }));
+    assert.equal(world.status, "finished", `Schicht ${n}`); assert.equal(world.score.violations, 0, `Schicht ${n}`); assert.equal(world.score.landings + world.score.takeoffs, 12, `Schicht ${n}: nicht alle Flüge fertig`);
+  }
+});
+
+test("Laden setzt eine Schicht auf Schwarze Heide exakt fort", () => {
+  const level = getLevel("heide-east"), world = open(level); for (let i = 0; i < 6000; i++) { world.step(); if (i % 20 === 0) botTick(world); }
+  const loaded = restoreShift(JSON.parse(JSON.stringify(saveShift(world, level.id, 1))), level); assert(loaded.ok);
+  finish(world); finish(loaded.world); assert.deepEqual(loaded.world.score, world.score);
+});
+
+test("Der Platz behält seinen Funkbetrieb, Kennzeichen werden buchstabiert", () => {
+  const level = getLevel("heide-weekend"); assert.equal(radioChoice(level, "international"), undefined); assert.equal(modeChoice(level, "assisted"), "standard");
+  assert.equal(radioChoice(getLevel("morning-rush"), "tower"), "tower"); assert.equal(modeChoice(getLevel("morning-rush"), "assisted"), "assisted");
+  assert.match(spokenText("D-EXWN, Wind 240 Grad"), /Delta.*Echo.*X-?ray.*Whiskey.*November/i);
+});
+console.log(`\nTests zu Schwarze Heide bestanden: ${passed}`);

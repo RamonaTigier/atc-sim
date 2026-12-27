@@ -35,6 +35,7 @@ export function buildAirport(def: AirportDef, runwayId: string, radioPreset?: Ai
   for (const n of def.nodes) adjacency.set(n.id, []);
 
   for (const e of def.edges) {
+    if (e.runways && !e.runways.includes(runwayId)) continue;
     if (!nodes.has(e.a)) throw new Error(T.error.edgeNode(def.icao, e.a, e.b, e.a));
     if (!nodes.has(e.b)) throw new Error(T.error.edgeNode(def.icao, e.a, e.b, e.b));
     const kt = e.maxKt ?? DEFAULT_TAXI_KT;
@@ -42,21 +43,22 @@ export function buildAirport(def: AirportDef, runwayId: string, radioPreset?: Ai
     if (!e.oneWay) adjacency.get(e.b)!.push({ to: e.a, kt, traffic: e.traffic });
   }
 
-  const holdingNode = def.nodes.find((n) => n.kind === "holding")?.id;
-  const lineupNode = def.nodes.find((n) => n.kind === "lineup")?.id;
+  const holdingNode = (runway.holding ? nodes.get(runway.holding) : def.nodes.find((n) => n.kind === "holding"))?.id;
+  const lineupNode = (runway.lineup ? nodes.get(runway.lineup) : def.nodes.find((n) => n.kind === "lineup"))?.id;
   if (!holdingNode) throw new Error(T.error.noHolding(def.icao));
   if (!lineupNode) throw new Error(T.error.noLineup(def.icao));
   const direction = fromBearing(runway.hdg);
-  const expectedLineup = { x: runway.threshold.x + direction.x * 80, y: runway.threshold.y + direction.y * 80 };
-  if (dist(nodes.get(lineupNode)!.pos, expectedLineup) > 10) throw new Error(T.error.lineupDirection(def.icao, runwayId));
+  const lineup = sub(nodes.get(lineupNode)!.pos, runway.threshold), lineupAt = dot(lineup, direction);
+  if (lineupAt < -(runway.displacedM ?? 0) || lineupAt > 200 || Math.abs(lineup.x * direction.y - lineup.y * direction.x) > 10) throw new Error(T.error.lineupDirection(def.icao, runwayId));
   if (!runway.exits.length) throw new Error(T.error.noExits(def.icao, runwayId));
 
   for (const s of def.stands) {
     if (!nodes.has(s.node)) throw new Error(T.error.standNode(def.icao, s.id, s.node));
   }
-  if (!fixes.has(def.arrival.entryFix)) throw new Error(T.error.noEntry(def.icao, def.arrival.entryFix));
-  if (!fixes.has(def.arrival.iafFix)) throw new Error(T.error.noIaf(def.icao, def.arrival.iafFix));
-  for (const f of def.departure) {
+  const arrival = runway.arrival ?? def.arrival, departure = runway.departure ?? def.departure;
+  if (!fixes.has(arrival.entryFix)) throw new Error(T.error.noEntry(def.icao, arrival.entryFix));
+  if (!fixes.has(arrival.iafFix)) throw new Error(T.error.noIaf(def.icao, arrival.iafFix));
+  for (const f of departure) {
     if (!fixes.has(f)) throw new Error(T.error.noDepartureFix(def.icao, f));
   }
 
@@ -78,7 +80,8 @@ export function buildAirport(def: AirportDef, runwayId: string, radioPreset?: Ai
   const normal = { x: -dir.y, y: dir.x };
 
   return {
-    def,
+    // From here on the procedures of the active direction are the airport's procedures.
+    def: runway.arrival || runway.departure ? { ...def, arrival, departure } : def,
     radio: radioFor(def, runwayId, radioPreset),
     runway,
     nodes,
