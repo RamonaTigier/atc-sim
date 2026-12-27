@@ -57,13 +57,6 @@ export function speechRate(call: Call, speed: number): number {
   return call.seconds === null ? limit - .1 : Math.max(1.05, Math.min(limit, speechSeconds(call.text) * speed / call.seconds));
 }
 
-/** Same crew, same voice. */
-export function callsignHash(callsign: string): number {
-  let hash = 2166136261;
-  for (const char of callsign) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
-  return (hash ^ hash >>> 15) >>> 0;
-}
-
 export const MAX_WAIT_MS = 8_000;
 export const MAX_WAIT_URGENT_MS = 15_000;
 export const MAX_WAITING = 4;

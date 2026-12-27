@@ -363,9 +363,19 @@ export const en: Messages = {
     voice: "Radio voices",
     static: "Radio noise",
     cues: "Signals",
-    voices: (n) => n === 1 ? "1 English voice found" : `${n} English voices found`,
+    aircraft: "Aircraft",
+    ambience: "Surroundings",
     noVoice: "This browser has no English voice, so you only hear signals. You can add voices in the Windows settings under “Speech”. Edge comes with its own.",
-    test: "Test voice",
+  },
+
+  voice: {
+    own: "Your radio voice",
+    sample: "Play sample",
+    online: "online",
+    crews: (n) => n === 0 ? "No other voice found. Crews use the same voice at a different pitch." : n === 1 ? "1 more voice for the crews." : `${n} more voices for the crews, each aircraft keeps its own.`,
+    soundOff: "Sound is still off in the game.",
+    useOnline: "Use online voices",
+    onlineNote: "This sends the text of radio calls to the provider, which is Microsoft in Edge.",
   },
 
   speech: {

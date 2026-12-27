@@ -3,11 +3,13 @@ import { CHALLENGE_ID, createChallenge, normalizeChallengeSeed } from "../sim/ch
 import { isSavedShift, restoreShift, saveShift, type RestoreResult, type SavedShift } from "../sim/save";
 import type { World } from "../sim/world";
 
-const STORAGE_KEY = "kestrel.saves.v1";
+const STORAGE_KEY = "final-vector.saves.v1";
 /** One slot per shift and seed. The limit only matters for people who try many seeds. */
 const MAX_SAVES = 12;
 
-export type Saves = Record<string, SavedShift>;
+/** The simulation part plus what only the interface needs. */
+export interface StoredShift extends SavedShift { voices?: unknown }
+export type Saves = Record<string, StoredShift>;
 export const saveKey = (levelId: string, seed?: string) => levelId === CHALLENGE_ID ? `${levelId}:${normalizeChallengeSeed(seed)}` : levelId;
 const levelFor = (save: SavedShift) => save.levelId === CHALLENGE_ID ? createChallenge(save.record.level.seed) : LEVELS.find((level) => level.id === save.levelId);
 
@@ -15,7 +17,7 @@ export function readSaves(): Saves {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-    return Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, SavedShift] => isSavedShift(entry[1]) && !!levelFor(entry[1])));
+    return Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, StoredShift] => isSavedShift(entry[1]) && !!levelFor(entry[1])));
   } catch { return {}; }
 }
 
@@ -25,12 +27,12 @@ function write(saves: Saves): boolean {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(kept))); return true; } catch { return false; }
 }
 
-export function storeShift(world: World, levelId: string): boolean {
+export function storeShift(world: World, levelId: string, voices?: unknown): boolean {
   if (world.status !== "running") return true;
   const save = saveShift(world, levelId, Date.now());
   // Opening a shift just to look at it should not leave a saved game behind.
   if (!save.record.actions.length && world.time - world.startedAt < 30) return true;
-  return write({ ...readSaves(), [saveKey(levelId, world.level.seed)]: save });
+  return write({ ...readSaves(), [saveKey(levelId, world.level.seed)]: { ...save, voices } });
 }
 
 export function removeSave(key: string): void {
@@ -38,7 +40,7 @@ export function removeSave(key: string): void {
   write(rest);
 }
 
-export const latestSave = (saves: Saves): SavedShift | undefined => Object.values(saves).sort((a, b) => b.savedAt - a.savedAt)[0];
+export const latestSave = (saves: Saves): StoredShift | undefined => Object.values(saves).sort((a, b) => b.savedAt - a.savedAt)[0];
 
 export function loadShift(save: SavedShift): RestoreResult {
   const level = levelFor(save);

@@ -370,9 +370,19 @@ export const de = {
     voice: "Funkstimmen",
     static: "Funkgeräusche",
     cues: "Signale",
-    voices: (n: number) => n === 1 ? "1 deutsche Stimme gefunden" : `${n} deutsche Stimmen gefunden`,
+    aircraft: "Flugzeuge",
+    ambience: "Umgebung",
     noVoice: "Dieser Browser hat keine deutsche Stimme. Du hörst nur Signale. Stimmen lassen sich in den Windows-Einstellungen unter „Sprachausgabe“ hinzufügen, Edge bringt eigene mit.",
-    test: "Stimme testen",
+  },
+
+  voice: {
+    own: "Deine Stimme im Funk",
+    sample: "Probe hören",
+    online: "online",
+    crews: (n: number) => n === 0 ? "Keine weitere Stimme gefunden. Die Crews sprechen mit derselben Stimme in anderer Tonlage." : n === 1 ? "1 weitere Stimme für die Crews." : `${n} weitere Stimmen für die Crews, jedes Flugzeug behält seine.`,
+    soundOff: "Im Spiel ist der Ton noch aus.",
+    useOnline: "Online-Stimmen verwenden",
+    onlineNote: "Der Text der Funksprüche geht dabei an den Anbieter, bei Edge an Microsoft.",
   },
 
   /** Words the radio voices use for digits. */

@@ -10,7 +10,7 @@ export const LANGUAGES: readonly { id: Language; label: string }[] = [
 ];
 export const DEFAULT_LANGUAGE: Language = "de";
 
-const STORAGE_KEY = "kestrel.language";
+const STORAGE_KEY = "final-vector.language";
 const messages: Record<Language, Messages> = { de, en };
 const isLanguage = (value: unknown): value is Language => value === "de" || value === "en";
 

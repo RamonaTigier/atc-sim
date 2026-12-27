@@ -22,7 +22,8 @@
 - **Spielstände**: Laufende Schichten werden automatisch gespeichert und gehen an exakt derselben Stelle weiter.
 - **Auswertung und Wiederholung**: Bewertung nach Umfang, Sicherheit und Verspätung, Verspätungsgründe je Flug, jede Aktion einzeln abspielbar und als JSON exportierbar.
 - **Zwei Modi**: „Mit Hilfe“ erledigt normales Rollen automatisch, „Standard“ überlässt dir alles.
-- **Funk zum Hören**: Lotse und Crews sprechen auf Deutsch oder Englisch, mit Knacken und Rauschen. Lautstärken sind getrennt einstellbar.
+- **Funk zum Hören**: Lotse und Crews sprechen auf Deutsch oder Englisch, mit Knacken und Rauschen. Deine eigene Stimme wählst du im Startmenü, jedes Flugzeug behält seine.
+- **Klang des Flughafens**: Triebwerke je nach Typ, Schub und Entfernung, dazu Vögel, Vorfeld, Grillen und Wind passend zur Kamerahöhe. Alles entsteht im Browser, ohne Tondateien.
 - **Zwei Sprachen**: Deutsch ist voreingestellt, Englisch lässt sich im Startmenü wählen.
 - **Inhalte als Daten**: Flughäfen und Schichten sind reine Datendateien, siehe [Anleitung für Inhalte](docs/CONTENT-GUIDE.md).
 

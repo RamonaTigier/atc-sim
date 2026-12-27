@@ -118,8 +118,8 @@ try {
 
   await page.goto(`${base}/?level=seed-challenge&mode=standard&seed=%20ui%20%20alpha%20&fast=999999&bot=1&lite=1`);
   await wait(".result"); assert.match(await page.$eval(".challenge-code", (item) => item.textContent), /UI-ALPHA/);
-  await page.waitForFunction((key) => JSON.parse(localStorage.getItem("kestrel.records.v2") ?? "{}")[key], {}, helperAudit.first);
-  const firstRecord = await page.evaluate((key) => JSON.parse(localStorage.getItem("kestrel.records.v2"))[key], helperAudit.first);
+  await page.waitForFunction((key) => JSON.parse(localStorage.getItem("final-vector.records.v2") ?? "{}")[key], {}, helperAudit.first);
+  const firstRecord = await page.evaluate((key) => JSON.parse(localStorage.getItem("final-vector.records.v2"))[key], helperAudit.first);
   await clickText(".result button", "Noch einmal"); await wait(".seed-label");
   assert.match(await page.$eval(".seed-label", (item) => item.textContent), /UI-ALPHA/);
   assert.equal(await page.$(".result"), null);
@@ -127,8 +127,8 @@ try {
   assert.equal(await page.$eval("#challenge-seed", (input) => input.value), "UI-ALPHA");
   await page.goto(`${base}/?level=seed-challenge&mode=standard&seed=ui-beta&fast=999999&bot=1&lite=1`);
   await wait(".result"); assert.match(await page.$eval(".challenge-code", (item) => item.textContent), /UI-BETA/);
-  await page.waitForFunction((key) => JSON.parse(localStorage.getItem("kestrel.records.v2") ?? "{}")[key], {}, helperAudit.second);
-  const retained = await page.evaluate((key) => JSON.parse(localStorage.getItem("kestrel.records.v2"))[key], helperAudit.first);
+  await page.waitForFunction((key) => JSON.parse(localStorage.getItem("final-vector.records.v2") ?? "{}")[key], {}, helperAudit.second);
+  const retained = await page.evaluate((key) => JSON.parse(localStorage.getItem("final-vector.records.v2"))[key], helperAudit.first);
   assert.deepEqual(retained, firstRecord);
   assert.deepEqual(errors, [], "Browserfehler");
   console.log("✓ Seed per URL, Neustart mit gleichem Seed, getrennte Bestwerte je Seed und Version; keine Browserfehler");

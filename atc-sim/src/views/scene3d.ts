@@ -9,6 +9,9 @@ import { LIGHT_LOOKS, lightPeriod, skyTexture, type LightPeriod } from "./lighti
 
 export type ViewMode = "tower" | "follow" | "top";
 
+/** Where the camera hears from: scene coordinates, height above the field, direction to its right. */
+export interface Listener { x: number; z: number; height: number; rightX: number; rightZ: number; followId: string | null }
+
 const wx = (x: number) => x;
 const wz = (y: number) => -y;
 
@@ -168,6 +171,11 @@ export class Scene3D {
       }
     }
     this.controls.update();
+  }
+
+  listener(): Listener {
+    const { position, matrixWorld } = this.camera, right = this.tmp.setFromMatrixColumn(matrixWorld, 0);
+    return { x: position.x, z: position.z, height: position.y, rightX: right.x, rightZ: right.z, followId: this.view === "follow" ? this.followId : null };
   }
 
   setFollow(id: string | null): void {

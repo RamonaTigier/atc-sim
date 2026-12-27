@@ -12,11 +12,11 @@
 - Das Spiel heißt „Final Vector: Air Traffic Control Strategy“ und wird von CAMASS weiterentwickelt. Name, Version und Urheber liest das Spiel aus `src/about.ts`.
 - Version als Major.Minor.Patch in `atc-sim/package.json`. Mit jeder neuen Version steigt nur der Patch, bis CAMASS etwas anderes festlegt: `npm version patch --no-git-tag-version` in `atc-sim/` ausführen und `CHANGELOG.md` ergänzen. `npm run radio:test` prüft beides.
 - In `LICENSE` bleibt die Zeile `Copyright (c) 2026 starlake4G` samt Lizenztext immer unverändert stehen, das verlangt die MIT-Lizenz. Auch die Nennung im Startmenü bleibt.
-- Interne Bezeichner mit `kestrel` (Speicherschlüssel im Browser, Flughafen Kestrel, Standard-Seed) nicht umbenennen. Sonst gehen Spielstände und Bestwerte verloren.
+- Speicherschlüssel im Browser beginnen mit `final-vector.`. `src/ui/storage.ts` übernimmt Einträge mit dem alten Präfix `kestrel.` beim Start. Flughafen Kestrel und Standard-Seed behalten ihre Bezeichner, sonst passen Spielstände und Bestwerte nicht mehr.
 
 ## Ton
 
-- `src/ui/speech.ts` macht aus Funkzeilen gesprochenen Text und verwaltet die Warteschlange, ohne Browser testbar. `src/ui/audio.ts` spielt Stimmen, Rauschen und Signale ab. Ton liest die Simulation nur und beeinflusst sie nie.
+- `src/ui/speech.ts` macht aus Funkzeilen gesprochenen Text und verwaltet die Warteschlange, ohne Browser testbar. `src/ui/voices.ts` verteilt die Stimmen. `src/ui/soundscape-model.ts` berechnet, wie Flugzeuge und Umgebung von der Kamera aus klingen, `src/ui/soundscape.ts` erzeugt daraus den Klang. `src/ui/audio.ts` steuert Stimmen, Rauschen, Signale und Mischung. Ton liest die Simulation nur und beeinflusst sie nie.
 
 ## Sprachen
 

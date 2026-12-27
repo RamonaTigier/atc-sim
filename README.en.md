@@ -22,7 +22,8 @@ The 3D view, taxi route planner, airspace sequencing, handoffs and results all s
 - **Saved games**: running shifts are saved automatically and continue at exactly the same point.
 - **Results and replay**: rated by volume, safety and delay, with delay causes per flight. Every action can be stepped through and exported as JSON.
 - **Two modes**: "Assisted" handles routine taxiing, "Standard" leaves everything to you.
-- **Radio you can hear**: controller and crews speak German or English, with clicks and noise. Volumes can be set separately.
+- **Radio you can hear**: controller and crews speak German or English, with clicks and noise. Pick your own voice in the start menu; every aircraft keeps its own.
+- **Airport soundscape**: engines depend on type, thrust and distance, plus birds, apron, crickets and wind to match the camera height. Everything is synthesized in the browser, without audio files.
 - **Two languages**: German is the default, English can be selected in the start menu.
 - **Data-driven content**: airports and shifts are plain data files, see the [content guide](docs/CONTENT-GUIDE.md) (German).
 

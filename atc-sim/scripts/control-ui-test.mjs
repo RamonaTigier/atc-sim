@@ -26,9 +26,9 @@ mkdirSync(".tmp", { recursive: true });
 try {
   await page.goto(`${base}/?level=morning-rush&mode=standard&paused=1&lite=1`); await wait(".topbar"); await capture();
   assert.equal(await page.$eval(".safety-toggle", (el) => el.getAttribute("aria-checked")), "false");
-  await page.click(".safety-toggle"); assert.equal(await page.evaluate(() => localStorage.getItem("kestrel.safety")), "guarded");
+  await page.click(".safety-toggle"); assert.equal(await page.evaluate(() => localStorage.getItem("final-vector.safety")), "guarded");
   await page.reload(); await wait(".topbar"); await capture(); assert.equal(await page.$eval(".safety-toggle", (el) => el.getAttribute("aria-checked")), "true");
-  await page.evaluate(() => localStorage.setItem("kestrel.safety", "consequence"));
+  await page.evaluate(() => localStorage.setItem("final-vector.safety", "consequence"));
   await page.goto(`${base}/?level=ground-school&mode=standard&paused=1&lite=1`); await wait(".topbar"); await capture();
   assert.equal(await page.$eval(".safety-toggle", (el) => el.getAttribute("aria-checked")), "true", "Übungen beginnen immer mit Schutz");
   await click(".flights .row", "KST101"); await click(".strip button", "Nase nach Süd"); await wait(".clearance-progress");

@@ -5,8 +5,7 @@ import { fmtClock, realMinutes } from "../format";
 import { rateShift } from "../sim/scoring";
 import { CHALLENGE_ID, CHALLENGE_VERSION, createChallenge, normalizeChallengeSeed } from "../sim/challenge";
 import type { ControlMode, LevelDef, SimState } from "../sim/types";
-import { saveKey, type Saves } from "./saves";
-import type { SavedShift } from "../sim/save";
+import { saveKey, type Saves, type StoredShift } from "./saves";
 import type { World } from "../sim/world";
 import { Metric } from "./panels";
 import { AirportPreview, Debrief, ShiftGoals } from "./experience";
@@ -18,14 +17,14 @@ export type Records = Record<string, BestRecord>;
 export const recordKey = (id: string, mode: ControlMode, seed?: string) => `${id}:${mode}${seed ? `:v${CHALLENGE_VERSION}:${encodeURIComponent(normalizeChallengeSeed(seed))}` : ""}`;
 export function readRecords(): Records {
   try {
-    const raw: unknown = JSON.parse(localStorage.getItem("kestrel.records.v2") ?? "{}");
+    const raw: unknown = JSON.parse(localStorage.getItem("final-vector.records.v2") ?? "{}");
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
     return Object.fromEntries(Object.entries(raw).filter(([, item]) => item && typeof item.grade === "string" && Number.isFinite(item.points) && Number.isFinite(item.movements) && Number.isFinite(item.violations)));
   } catch { return {}; }
 }
-export function writeRecords(records: Records) { try { localStorage.setItem("kestrel.records.v2", JSON.stringify(records)); } catch { /* Play still works when browser storage is unavailable. */ } }
+export function writeRecords(records: Records) { try { localStorage.setItem("final-vector.records.v2", JSON.stringify(records)); } catch { /* Play still works when browser storage is unavailable. */ } }
 
-export function StartScreen({ levelId, mode, records, saves, onResume, seed, onSeed, onNewSeed, onNormalizeSeed, onPick, onMode, onStart, sound, onLanguage }: { levelId: string; mode: ControlMode; records: Records; saves: Saves; onResume: (save: SavedShift) => void; seed: string; onSeed: (seed: string) => void; onNewSeed: () => void; onNormalizeSeed: () => void; onPick: (id: string) => void; onMode: (mode: ControlMode) => void; onStart: () => void; sound: ReactNode; onLanguage: (language: Language) => void }) {
+export function StartScreen({ levelId, mode, records, saves, onResume, seed, onSeed, onNewSeed, onNormalizeSeed, onPick, onMode, onStart, sound, voice, onLanguage }: { levelId: string; mode: ControlMode; records: Records; saves: Saves; onResume: (save: StoredShift) => void; seed: string; onSeed: (seed: string) => void; onNewSeed: () => void; onNormalizeSeed: () => void; onPick: (id: string) => void; onMode: (mode: ControlMode) => void; onStart: () => void; sound: ReactNode; voice: ReactNode; onLanguage: (language: Language) => void }) {
   const selected = levelId === CHALLENGE_ID ? createChallenge(seed) : LEVELS.find((level) => level.id === levelId)!;
   const save = saves[saveKey(levelId, seed)];
   const minutes = (level: LevelDef) => realMinutes(level.typicalMin ?? level.durationMin);
@@ -40,7 +39,7 @@ export function StartScreen({ levelId, mode, records, saves, onResume, seed, onS
       {selected.operations && <div className="scenario-operations">{selected.operations.map((event) => <div key={event.id}><b>{fmtClock(selected.startClockMin + event.atMin)}</b><span>{event.name}</span><em>{Math.round(event.durationSec / 60 * 10) / 10}′</em></div>)}<p>{T.menu.operationsNote}</p></div>}
       {selected.seed && <div className="seed-picker"><label htmlFor="challenge-seed">{T.menu.seed} <small>{T.menu.seedNote}</small></label><div><input id="challenge-seed" value={seed} maxLength={40} onChange={(event) => onSeed(event.target.value)} onBlur={onNormalizeSeed} spellCheck={false} /><button onClick={onNewSeed}>{T.menu.newSeed}</button></div><p>{T.menu.seedInfo(fmtClock(selected.startClockMin))}</p></div>}
     </div></div>
-    {save ? <><p className="save-info">{T.menu.saveInfo(fmtClock(save.record.level.startClockMin + save.record.endedAt / 60), `${save.movements}/${selected.targetMovements}`, save.record.mode === "standard" ? T.menu.standard : T.menu.assisted, new Date(save.savedAt).toLocaleString(language(), { dateStyle: "short", timeStyle: "short" }))}</p>
+    {voice}{save ? <><p className="save-info">{T.menu.saveInfo(fmtClock(save.record.level.startClockMin + save.record.endedAt / 60), `${save.movements}/${selected.targetMovements}`, save.record.mode === "standard" ? T.menu.standard : T.menu.assisted, new Date(save.savedAt).toLocaleString(language(), { dateStyle: "short", timeStyle: "short" }))}</p>
       <div className="save-actions"><button className="primary" onClick={() => onResume(save)}>{T.menu.resume} <span>→</span></button><button className="ghost restart-shift" onClick={onStart}>{T.menu.restart}</button></div></> :
     <button className="primary" onClick={onStart}>{T.menu.start} <span>→</span></button>}<div className="help menu-keys">{T.menu.keys}</div><div className="credits"><b>v{GAME.version}</b> · {T.menu.credits(GAME.developer, GAME.original, GAME.originalAuthor)}</div>
   </div></div>;

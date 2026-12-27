@@ -1,17 +1,30 @@
 import type { RadioLine } from "../sim/types";
-import { language } from "../i18n";
-import { RadioQueue, callFrom, callsignHash, speechRate, speechSeconds, type Call } from "./speech";
+import { language, type Language } from "../i18n";
+import type { World } from "../sim/world";
+import type { Listener } from "../views/scene3d";
+import { Soundscape } from "./soundscape";
+import { RadioQueue, callFrom, speechRate, speechSeconds, type Call } from "./speech";
+import { VoiceCast, languageVoices } from "./voices";
 
-export interface SoundSettings { enabled: boolean; master: number; voice: number; static: number; cues: number }
-export const DEFAULT_SOUND: SoundSettings = { enabled: false, master: .8, voice: 1, static: .5, cues: .6 };
-const STORAGE_KEY = "kestrel.sound.v1";
+export const VOLUMES = ["master", "voice", "static", "cues", "aircraft", "ambience"] as const;
+export type Volume = typeof VOLUMES[number];
+export interface SoundSettings extends Record<Volume, number> {
+  enabled: boolean;
+  /** Online voices send the text of each call to their provider. */
+  online: boolean;
+  /** The player's own voice as controller, per language. */
+  own: Partial<Record<Language, string>>;
+}
+export const DEFAULT_SOUND: SoundSettings = { enabled: false, master: .8, voice: 1, static: .5, cues: .6, aircraft: .7, ambience: .6, online: true, own: {} };
+const STORAGE_KEY = "final-vector.sound.v1";
 
 export function readSound(): SoundSettings {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
     if (!raw || typeof raw !== "object") return DEFAULT_SOUND;
-    const volume = (key: "master" | "voice" | "static" | "cues") => typeof raw[key] === "number" && raw[key] >= 0 && raw[key] <= 1 ? raw[key] : DEFAULT_SOUND[key];
-    return { enabled: raw.enabled === true, master: volume("master"), voice: volume("voice"), static: volume("static"), cues: volume("cues") };
+    const volumes = Object.fromEntries(VOLUMES.map((key) => [key, typeof raw[key] === "number" && raw[key] >= 0 && raw[key] <= 1 ? raw[key] : DEFAULT_SOUND[key]])) as Record<Volume, number>;
+    const own = Object.fromEntries(["de", "en"].filter((id) => typeof raw.own?.[id] === "string").map((id) => [id, raw.own[id]]));
+    return { ...volumes, enabled: raw.enabled === true, online: raw.online !== false, own };
   } catch { return DEFAULT_SOUND; }
 }
 export function writeSound(settings: SoundSettings) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch { /* Applies to this session only. */ } }
@@ -24,13 +37,17 @@ const GAP_MS = 260;
 const AFTER_CANCEL_MS = 80;
 
 /**
- * Cues and radio noise are synthesized locally. Voices come from the browser and the operating system,
+ * Cues, radio noise, engines and surroundings are synthesized locally. Voices come from the browser and the operating system,
  * which offers no way to filter them, so click and noise are mixed in beside the voice.
  */
 export class RadioAudio {
   private context: AudioContext | null = null;
   private noise: { gain: GainNode; source: AudioBufferSourceNode } | null = null;
   private lastCue = 0;
+  private scape: Soundscape | null = null;
+  private cast = new VoiceCast();
+  private world: World | null = null;
+  private sampleTimer = 0;
   private settings: SoundSettings;
   private queue = new RadioQueue();
   /** The utterance is kept here because Chrome may collect it while it is speaking, and then never reports the end. */
@@ -49,25 +66,42 @@ export class RadioAudio {
   async unlock(): Promise<void> {
     if (!this.settings.enabled || this.disposed) return;
     this.context ??= new AudioContext();
-    if (this.context.state !== "running") await this.context.resume();
+    if (this.context.state !== "running" && document.visibilityState !== "hidden") await this.context.resume();
+    if (!this.scape) { this.scape = new Soundscape(this.context); this.mix(); }
     this.pump();
   }
 
   update(settings: SoundSettings): void {
-    this.settings = settings;
+    this.settings = settings; this.mix();
+    if (!settings.enabled) this.scape?.silence();
     if (!settings.enabled || this.voiceVolume <= 0) this.clear();
     if (this.noise && this.context) this.noise.gain.gain.setTargetAtTime(this.staticVolume * .05, this.context.currentTime, .02);
   }
 
-  /** Voices for the active language, best first. Natural online voices need a connection and are skipped after a failure. */
+  /** Voices for the active language. Online ones need a connection and are skipped after a failure. */
   voices(): SpeechSynthesisVoice[] {
-    const id = language(), home = id === "de" ? "de-de" : "en-gb";
-    const all = (this.synth?.getVoices() ?? []).filter((voice) => voice.lang.toLowerCase().replace("_", "-").split("-")[0] === id);
-    const local = all.filter((voice) => voice.localService);
-    const natural = this.onlineFailed ? [] : all.filter((voice) => !voice.localService && /natural/i.test(voice.name));
-    const pool = natural.length ? natural : local.length ? local : this.onlineFailed ? [] : all;
-    const rank = (voice: SpeechSynthesisVoice) => voice.lang.toLowerCase().replace("_", "-") === home ? 0 : 1;
-    return [...pool].sort((a, b) => rank(a) - rank(b));
+    return languageVoices(this.synth?.getVoices() ?? [], language(), this.settings.online && !this.onlineFailed);
+  }
+
+  /** The chosen controller voice, or the best available one if it is missing. */
+  ownVoice(voices = this.voices()): SpeechSynthesisVoice | undefined {
+    return voices.find((voice) => voice.voiceURI === this.settings.own[language()]) ?? voices[0];
+  }
+
+  /** Voices of a shift belong to its saved game. */
+  exportCast() { return this.cast.export(); }
+  restoreCast(roles?: unknown): void { this.cast.restore(roles); }
+
+  /** Called every frame while a shift is open. */
+  scene(world: World, listener: Listener, running: boolean): void {
+    this.world = world;
+    if (this.settings.enabled && this.context?.state === "running") this.scape?.update(world, listener, running);
+  }
+  silence(): void { this.scape?.silence(); }
+
+  setHidden(hidden: boolean): void {
+    // Frames stop in a hidden tab, so nothing would fade the engines out.
+    if (hidden) void this.context?.suspend(); else if (this.settings.enabled) void this.context?.resume();
   }
 
   onVoicesChanged(listener: () => void): () => void {
@@ -84,8 +118,11 @@ export class RadioAudio {
     this.pump();
   }
 
-  /** Plays a sample call, independent of the running shift. */
-  test(call: Call): void { if (this.stopVoice()) this.later(() => this.speak(call), AFTER_CANCEL_MS); else this.speak(call); }
+  /** Plays a sample call with the controller voice, also while the sound is off. */
+  sample(call: Call): void {
+    clearTimeout(this.sampleTimer);
+    if (this.stopVoice()) this.sampleTimer = this.later(() => this.speak(call, true), AFTER_CANCEL_MS); else this.speak(call, true);
+  }
 
   setPaused(paused: boolean): void {
     if (paused === (this.pausedAt !== null)) return;
@@ -115,8 +152,9 @@ export class RadioAudio {
     });
   }
 
-  dispose(): void { this.disposed = true; this.clear(); for (const timer of this.timers) clearTimeout(timer); void this.context?.close(); this.context = null; }
+  dispose(): void { this.disposed = true; this.clear(); for (const timer of this.timers) clearTimeout(timer); void this.context?.close(); this.context = null; this.scape = null; }
 
+  private mix(): void { const { master, aircraft, ambience } = this.settings; this.scape?.setVolumes(master * aircraft, master * ambience); }
   private get voiceVolume() { return this.settings.master * this.settings.voice; }
   private get staticVolume() { return this.settings.master * this.settings.static; }
   private get canSpeak() { return this.voiceVolume > 0 && this.failures < 3 && this.voices().length > 0; }
@@ -132,40 +170,40 @@ export class RadioAudio {
     if (call) this.speak(call);
   }
 
-  private speak(call: Call): void {
+  private speak(call: Call, sample = false): void {
     const voices = this.voices();
     if (!this.synth || !voices.length) return;
-    const hash = callsignHash(call.callsign), crew = call.speaker === "crew";
-    // The controller keeps one voice, crews share the others.
-    const voice = crew && voices.length > 1 ? voices[1 + hash % (voices.length - 1)]! : voices[0]!;
+    const own = this.ownVoice(voices)!, active = (this.world?.aircraftList() ?? []).filter((ac) => ac.phase !== "done").map((ac) => ac.callsign);
+    const role = call.speaker === "crew" ? this.cast.roleFor(call.callsign, active, voices.map((voice) => voice.voiceURI), own.voiceURI) : { uri: own.voiceURI, pitch: 1 };
+    const voice = voices.find((item) => item.voiceURI === role.uri) ?? own;
     const utterance = new SpeechSynthesisUtterance(call.text);
     utterance.voice = voice; utterance.lang = voice.lang; utterance.volume = this.voiceVolume;
     utterance.rate = speechRate(call, this.speed);
-    utterance.pitch = crew ? .82 + (hash >>> 8) % 9 * .045 : 1;
-    const active = this.current = { call, utterance };
+    utterance.pitch = role.pitch;
+    const speaking = this.current = { call, utterance };
     const finish = (failed: boolean) => {
-      if (this.current !== active) return;
+      if (this.current !== speaking) return;
       clearTimeout(watchdog); this.timers.delete(watchdog);
       this.current = null; this.release();
       if (failed) {
         this.synth!.cancel();
         // The first failed online voice switches to installed ones and repeats the call.
-        if (!voice.localService && !this.onlineFailed) { this.onlineFailed = true; this.queue.putBack(call, performance.now()); }
+        if (!voice.localService && !this.onlineFailed) { this.onlineFailed = true; if (sample) { this.sample(call); return; } this.queue.putBack(call, performance.now()); }
         else this.failures++;
       } else this.failures = 0;
       this.later(() => this.pump(), GAP_MS);
     };
     let watchdog = this.later(() => finish(true), 6_000);
     utterance.onstart = () => {
-      if (this.current !== active) return;
+      if (this.current !== speaking) return;
       clearTimeout(watchdog); this.timers.delete(watchdog);
       // Some voices never report the end. A long call that did start is not a failure.
       watchdog = this.later(() => { this.synth!.cancel(); finish(false); }, (speechSeconds(call.text) * 2 + 4) * 1000);
-      this.key();
+      this.key(); this.scape?.duck(true);
     };
     utterance.onend = () => finish(false);
     utterance.onerror = (event) => {
-      if (event.error === "not-allowed" && this.current === active) {
+      if (event.error === "not-allowed" && this.current === speaking) {
         // No click yet: wait for unlock() instead of giving up on voices.
         clearTimeout(watchdog); this.timers.delete(watchdog); this.current = null; return;
       }
@@ -199,6 +237,7 @@ export class RadioAudio {
 
   /** Transmit key released: the short burst before the receiver closes. */
   private release(tail = true): void {
+    if (tail) this.scape?.duck(false);
     const noise = this.noise, context = this.context;
     this.noise = null;
     if (!noise || !context) return;

@@ -61,12 +61,12 @@ try {
   }));
   await page.click(".quality-button"); await settle();
   console.log("✓ Sparsam schaltet Spiegelung und Relief ab, alte Daten werden frei, zurück auf Mittel klappt");
-  await page.evaluate(() => localStorage.setItem("kestrel.window.v1.flights", JSON.stringify({ x: 330, y: 160, width: 315, height: 270 })));
+  await page.evaluate(() => localStorage.setItem("final-vector.window.v1.flights", JSON.stringify({ x: 330, y: 160, width: 315, height: 270 })));
   await page.reload(); await page.waitForSelector(".focus-mode .topbar");
   assert(await page.$eval(".flights", (el) => { const r = el.getBoundingClientRect(); return r.right > innerWidth - 20 && r.width === 224; }));
   await page.click(".focus-button"); await settle();
   assert(await page.$eval(".flights", (el) => { const r = el.getBoundingClientRect(); return r.x === 330 && r.width === 315; }));
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("kestrel.window.v1.flights")).x), 330);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("final-vector.window.v1.flights")).x), 330);
   await page.click(".focus-button"); await settle();
   console.log("✓ Bewegliche Flugliste steht im Fokus an ihrem Platz und kehrt danach zurück");
   await page.setViewport({ width: 390, height: 844 }); await settle();

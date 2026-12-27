@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type R
 import { T } from "../i18n";
 
 interface Rect { x: number; y: number; width: number; height: number }
-const storageKey = (id: string) => `kestrel.window.v1.${id}`;
+const storageKey = (id: string) => `final-vector.window.v1.${id}`;
 function fit(rect: Rect): Rect {
   const width = Math.max(180, Math.min(rect.width, innerWidth - 24));
   const height = Math.max(56, Math.min(rect.height, innerHeight - 68));

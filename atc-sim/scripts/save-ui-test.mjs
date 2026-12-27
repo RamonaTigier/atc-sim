@@ -14,7 +14,7 @@ page.on("console", (message) => { if (message.type() === "error") errors.push(me
 const wait = (selector) => page.waitForSelector(selector, { timeout: 25000 });
 const click = async (selector, text) => { for (const el of await page.$$(selector)) if ((await el.evaluate((e) => e.textContent)).includes(text)) { await el.click(); return; } throw new Error(`Nicht gefunden: ${selector}: ${text}`); };
 const text = (selector) => page.$eval(selector, (el) => el.textContent);
-const saves = () => page.evaluate(() => JSON.parse(localStorage.getItem("kestrel.saves.v1") ?? "{}"));
+const saves = () => page.evaluate(() => JSON.parse(localStorage.getItem("final-vector.saves.v1") ?? "{}"));
 /** Gives access to the running world, like the other browser tests do. */
 async function capture() {
   await page.evaluate(async () => {
@@ -63,16 +63,16 @@ try {
   await page.evaluate(() => { const w = window.testWorld; w.issue(w.aircraftList()[0].id, { kind: "goAround" }); }); await click(".topbar button", "Beenden"); await wait(".save-actions");
   await page.click(".save-actions .primary"); await wait(".topbar"); await capture();
   await page.evaluate(() => { const w = window.testWorld; while (w.status === "running") w.step(); });
-  await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem("kestrel.saves.v1") ?? "{}")).length === 0);
+  await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem("final-vector.saves.v1") ?? "{}")).length === 0);
   await wait(".result"); await click(".result button", "Zur Auswahl"); await wait(".start-modal > .primary");
   console.log("✓ Neu beginnen ersetzt den Stand, eine beendete Schicht löscht ihn");
 
   await page.click(".start-modal > .primary"); await wait(".topbar"); await capture();
   await page.evaluate(() => { const w = window.testWorld; w.issue(w.aircraftList()[0].id, { kind: "goAround" }); }); await click(".topbar button", "Beenden"); await wait(".save-actions");
-  await page.evaluate(() => { const all = JSON.parse(localStorage.getItem("kestrel.saves.v1")); all.handover.checkpoint[0].x += 500; localStorage.setItem("kestrel.saves.v1", JSON.stringify(all)); });
+  await page.evaluate(() => { const all = JSON.parse(localStorage.getItem("final-vector.saves.v1")); all.handover.checkpoint[0].x += 500; localStorage.setItem("final-vector.saves.v1", JSON.stringify(all)); });
   await page.reload(); await wait(".save-actions"); await page.click(".save-actions .primary"); await wait(".toast.danger");
   assert.match(await text(".toast"), /passt nicht mehr/); assert.equal(await page.$(".save-actions"), null);
-  await page.evaluate(() => localStorage.setItem("kestrel.saves.v1", "{kaputt")); await page.reload(); await wait(".start-modal > .primary"); await page.evaluate(() => localStorage.removeItem("kestrel.saves.v1"));
+  await page.evaluate(() => localStorage.setItem("final-vector.saves.v1", "{kaputt")); await page.reload(); await wait(".start-modal > .primary"); await page.evaluate(() => localStorage.removeItem("final-vector.saves.v1"));
   console.log("✓ Unpassende und beschädigte Stände werden gemeldet oder übergangen, das Menü bleibt benutzbar");
 
   await page.goto(`${base}/?level=handover&mode=standard&paused=1`); await wait(".topbar"); await capture();

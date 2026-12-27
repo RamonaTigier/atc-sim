@@ -22,7 +22,7 @@ npm run i18n:test  # Sprachdateien vollständig, Ablauf in beiden Sprachen ident
 npm run save:test  # Speichern/Laden in jeder Schicht exakt, Kurzschicht mit Übernahme
 npm run save:ui:test # Weiterspielen, Neu beginnen, Neuladen, beschädigte Stände
 npm run control:ui:test # Schutzschalter, Funk, frühe Übergabe, Scheitern, Handy-Layout
-npm run radio:test # Aussprache, Funkwarteschlange, Version und Lizenz
+npm run radio:test # Aussprache, Funkwarteschlange, Stimmenverteilung, Klangmodell, Version und Lizenz
 npm run sound:ui:test # Stimmen, Lautstärken, Pause und Ausfall im Browser
 npm run accept     # Typprüfung + alle zwölf Logikgruppen
 npm run ui:test    # erst den Entwicklungsserver starten; Bedienung im Browser (Chrome/Edge nötig)
@@ -62,7 +62,8 @@ Deutsch ist voreingestellt, im Startmenü lässt sich Englisch wählen. Die Wahl
 - **Modus „Mit Hilfe“**: Normales Rollen läuft automatisch, Reihenfolge und Sicherheitsregeln bleiben. Gut zum Einstieg.
 - **Verkehr am Boden**: Zwei Parallelrollwege A / B. Gleiche Richtung folgt automatisch mit weichem Abbremsen, an Kreuzungen gilt Vorrang, bei genug Abstand geht es von selbst weiter. A4 ergänzt den westlichen Abrollweg, alle vier Abrollwege sind mit allen Positionen verbunden. Sind alle Positionen belegt, verlässt ein gelandetes Flugzeug zuerst die Piste und wartet dann auf einen passenden Platz.
 - **Funk mit Rückmeldung**: Anweisung → vollständige Rückmeldung → Wirkung. Auf derselben Frequenz geht es der Reihe nach, verschiedene Frequenzen laufen parallel, unten siehst du den Fortschritt. Boden lässt sich direkt nach dem Aufsetzen rufen, der Turm schon während des Rollens.
-- **Funkstimmen**: Bei eingeschaltetem Ton sprechen Lotse und Crews die Sprüche, jede Crew behält ihre Stimme. Es spricht immer nur einer. Durchstarten, zurückgenommene Landefreigaben und „Position halten“ kommen zuerst dran, veraltete Sprüche fallen weg, bei 4× auch normale Rückmeldungen. Pause bricht ab und wiederholt den Spruch danach. Die Stimmen kommen aus Browser und Windows. Edge nutzt bevorzugt seine natürlichen Online-Stimmen und schickt dafür den Text des Funkspruchs an Microsoft, ohne Internet übernimmt eine installierte Stimme. Gibt es keine passende Stimme, bleiben die Signaltöne. Die Simulation wartet nie auf den Ton.
+- **Funkstimmen**: Bei eingeschaltetem Ton sprechen Lotse und Crews die Sprüche, deine Stimme wählst du im Startmenü unter „Deine Stimme im Funk“ (mit Probe, je Sprache gespeichert). Jedes Flugzeug bekommt eine andere und behält sie, auch nach dem Laden. Sind zu wenige Stimmen da, teilen sich Flugzeuge eine in anderer Tonlage. Es spricht immer nur einer. Durchstarten, zurückgenommene Landefreigaben und „Position halten“ kommen zuerst dran, veraltete Sprüche fallen weg, bei 4× auch normale Rückmeldungen. Pause bricht ab und wiederholt den Spruch danach. Die Stimmen kommen aus Browser und Windows. Edge bietet neben den installierten auch Online-Stimmen an und schickt dafür den Text des Funkspruchs an Microsoft. Unter ▾ lassen sie sich abschalten, ohne Internet übernimmt eine installierte Stimme. Gibt es keine passende Stimme, bleiben die Signaltöne. Die Simulation wartet nie auf den Ton.
+- **Klang**: Zu hören sind die fünf lautesten Flugzeuge, mit Leerlauf, Rollen, Startschub, Anflug, Aufsetzen und Schubumkehr. Jets und Propeller klingen verschieden, Entfernung macht leiser und dumpfer. Nahe am Boden hörst du Vögel, Gras und Vorfeld, nachts Grillen. Mit der Höhe bleibt nur Wind, beim Mitfliegen kommt Fahrtwind dazu. Wind und Böen folgen der Simulation. Während eines Funkspruchs wird alles leiser, in der Pause still.
 - **Risiko**: Mit Schutz begrenzen Belegung, reservierte Landungen, Wirbelschleppen, Wind, Kontrollen und Plan die Freigaben. Ohne Schutz gibt es Warnungen, freigeben darfst du trotzdem, eine echte Kollision führt zum Scheitern. Das automatische Folgen am Boden gilt immer.
 - **Startfenster**: Schätzt vorsichtig, ob Aufrollen, Startlauf, Steigflug und Puffer in die verbleibende Zeit bis zum nächsten Anflug passen. Ohne Schutz bleibt die Anzeige als Warnung. Mit Schutz zählen auch Anflüge ohne Landefreigabe.
 - **Pistenplan**: Oben „Pistenplan“ öffnen, Flüge hinzufügen, durch Ziehen oder mit Pfeilen sortieren, Belegung und Verspätung vergleichen. Mit Plan ist der erste Flug dran. Freigegebene Flüge sind gesperrt, Durchstarten löscht den Platz. Der Plan gibt nie selbst Anweisungen.
@@ -110,7 +111,7 @@ Schicht mit festem Seed: `?level=seed-challenge&seed=KESTREL-2026&mode=standard`
 
 Browsertests nehmen eine Adresse als Argument: `npm run ui:test -- http://localhost:5174`. Sie umfassen kompletten Anflug und Abflug von Hand, Routenplanung auf der Karte, gespeicherte Ergebnisse und Screenshots und dauern einige Minuten. Bilder liegen in `.tmp/`. Liegt der Browser woanders, hilft die Umgebungsvariable `CHROME_PATH`.
 
-Ton: `npm run sound:ui:test -- http://localhost:5174`. Eine Attrappe ersetzt die Sprachausgabe und zeichnet auf, was gesprochen würde. Wie die Stimmen klingen, prüft nur das eigene Ohr.
+Ton: `npm run sound:ui:test -- http://localhost:5174`. Eine Attrappe ersetzt die Sprachausgabe und zeichnet auf, was gesprochen würde. Triebwerke und Umgebung werden vorausberechnet und auf Pegel, Klangfarbe und Übersteuern gemessen. Wie es klingt, prüft nur das eigene Ohr.
 
 Pistenplan und Seeds: `node scripts/planning-ui-test.mjs http://localhost:5174`.
 

@@ -6,7 +6,10 @@ import { setLanguage, type Language } from "../src/i18n";
 import { botTick } from "../src/sim/bot";
 import type { RadioLine } from "../src/sim/types";
 import { World } from "../src/sim/world";
-import { MAX_WAITING, MAX_WAIT_MS, RadioQueue, callFrom, callsignHash, speechRate, spokenText, type Call } from "../src/ui/speech";
+import { MAX_WAITING, MAX_WAIT_MS, RadioQueue, callFrom, speechRate, spokenText, type Call } from "../src/ui/speech";
+import { ambienceFor, doppler, engineFor, engineSound, pickLoudest } from "../src/ui/soundscape-model";
+import { importOldStorage } from "../src/ui/storage";
+import { VoiceCast, languageVoices, shortName, type VoiceInfo } from "../src/ui/voices";
 
 let passed = 0;
 function test(name: string, run: () => void) { setLanguage("de"); run(); passed++; console.log(`✓ ${name}`); }
@@ -63,10 +66,100 @@ test("Warteschlange: kein Stau, und keine Rückmeldung ohne die Anweisung davor"
   queue.add(call({ speaker: "crew", urgent: true }), 0, 4); assert.equal(queue.size, 1);
 });
 
-test("Tempo bleibt verständlich, Stimmen bleiben je Crew gleich und verteilen sich", () => {
+test("Tempo bleibt verständlich", () => {
   for (const speed of [1, 2, 4]) for (const seconds of [2, 7, null]) { const rate = speechRate(call({ text: "x".repeat(70), seconds }), speed); assert(rate >= 1 && rate <= 1.5); }
-  assert.equal(callsignHash("AUR102"), callsignHash("AUR102"));
-  assert(new Set(["AUR101", "AUR102", "VLT210", "NRD305", "SKY118", "KST220"].map((cs) => callsignHash(cs) % 3)).size > 1);
+});
+
+const voice = (name: string, lang = "de-DE", localService = true): VoiceInfo => ({ name, lang, localService, voiceURI: `${name}|${lang}` });
+test("Stimmenliste: Sprache, Heimatregion zuerst, Doppelgänger zuletzt, online abschaltbar", () => {
+  const all = [voice("Microsoft Ingrid Online (Natural) - German (Austria)", "de-AT", false), voice("Microsoft Katja - German (Germany)"), voice("Microsoft Katja Online (Natural) - German (Germany)", "de-DE", false), voice("Microsoft Stefan - German (Germany)"), voice("Microsoft Zira - English (United States)", "en-US")];
+  assert.deepEqual(all.map(shortName), ["Ingrid", "Katja", "Katja", "Stefan", "Zira"]);
+  assert.deepEqual(languageVoices(all, "de", true).map((item) => `${shortName(item)}${item.localService ? "" : "*"}`), ["Katja*", "Stefan", "Ingrid*", "Katja"]);
+  assert.deepEqual(languageVoices(all, "de", false).map(shortName), ["Katja", "Stefan"]);
+  assert.deepEqual(languageVoices(all, "en", true).map(shortName), ["Zira"]);
+});
+
+test("Besetzung: jedes Flugzeug eigene Stimme, nie die des Lotsen, gleich nach dem Laden", () => {
+  const voices = ["A", "B", "C", "D", "E"], cast = new VoiceCast(), active = ["F1", "F2", "F3", "F4"];
+  const roles = active.map((callsign) => cast.roleFor(callsign, active, voices, "C"));
+  assert.equal(new Set(roles.map((role) => role.uri)).size, 4); assert(roles.every((role) => role.uri !== "C" && role.pitch === 1));
+  assert.deepEqual(active.map((callsign) => cast.roleFor(callsign, active, voices, "C")), roles);
+  const loaded = new VoiceCast(); loaded.restore(JSON.parse(JSON.stringify(cast.export())));
+  assert.deepEqual(["F4", "F2", "F1", "F3"].map((callsign) => loaded.roleFor(callsign, active, voices, "C")), [roles[3], roles[1], roles[0], roles[2]]);
+  // F2 has left: only its voice is free for the next aircraft.
+  assert.deepEqual(cast.roleFor("F5", ["F1", "F3", "F4", "F5"], voices, "C"), { uri: roles[1]!.uri, pitch: 1 });
+  // The player now takes the voice of F1, so F1 needs another one and nobody else changes.
+  const moved = cast.roleFor("F1", ["F1", "F3", "F4"], voices, roles[0]!.uri); assert.equal(moved.uri, "C");
+  assert.deepEqual(cast.roleFor("F3", ["F1", "F3", "F4"], voices, roles[0]!.uri), roles[2]);
+});
+
+test("Besetzung bei zu wenigen Stimmen: geteilte Stimmen unterscheiden sich in der Tonlage", () => {
+  const cast = new VoiceCast(), active = ["F1", "F2", "F3", "F4"];
+  const roles = active.map((callsign) => cast.roleFor(callsign, active, ["A", "B", "C"], "A"));
+  assert.equal(new Set(roles.map((role) => `${role.uri}${role.pitch}`)).size, 4); assert(roles.every((role) => role.uri !== "A"));
+  const single = new VoiceCast(); assert.notEqual(single.roleFor("F1", active, ["A"], "A").pitch, 1);
+  single.restore({ F9: { uri: 3 }, F8: null }); assert.deepEqual(single.export(), {});
+});
+
+for (const count of [6, 14]) test(`Ganze Schichten mit ${count} Stimmen: gleichzeitige Flugzeuge teilen keine Stimme, solange genug da sind`, () => {
+  const voices = Array.from({ length: count }, (_, i) => `V${i}`);
+  for (const level of LEVELS) {
+    const world = new World(level, { mode: "standard", safetyMode: "guarded" }), cast = new VoiceCast(), first = new Map<string, string>(); let seen = 0, crowded = false;
+    for (let i = 0; world.status === "running" && i < 40_000; i++) {
+      world.step(); if (i % 20 === 0) botTick(world);
+      for (const item of world.radio) if (item.id > seen) {
+        seen = item.id; if (callFrom(item)?.speaker !== "crew") continue;
+        const active = world.aircraftList().map((ac) => ac.callsign), role = cast.roleFor(item.callsign, active, voices, "V0");
+        assert.notEqual(role.uri, "V0"); assert.equal(first.get(item.callsign) ?? role.uri, role.uri); first.set(item.callsign, role.uri);
+        const heard = active.filter((callsign) => first.has(callsign)), used = new Set(heard.map((callsign) => first.get(callsign)));
+        // Once voices had to be shared, those crews keep them.
+        crowded ||= heard.length > count - 1;
+        if (!crowded) assert.equal(used.size, heard.length, `${level.id}: ${heard}`);
+      }
+    }
+    if (count > 10) assert(!crowded, level.id);
+  }
+});
+
+test("Alte Speichernamen werden einmal übernommen, neuere Einträge gewinnen", () => {
+  const data = new Map([["kestrel.saves.v1", "alt"], ["kestrel.quality", "low"], ["final-vector.quality", "high"], ["fremd", "bleibt"]]);
+  const storage = { get length() { return data.size; }, key: (i: number) => [...data.keys()][i] ?? null, getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => void data.set(key, value), removeItem: (key: string) => void data.delete(key), clear() {} } as Storage;
+  assert.equal(importOldStorage(storage), 1);
+  assert.deepEqual([...data].sort(), [["final-vector.quality", "high"], ["final-vector.saves.v1", "alt"], ["fremd", "bleibt"]]);
+  assert.equal(importOldStorage(storage), 0);
+});
+
+test("Triebwerke: Schub folgt der Phase, Entfernung macht leiser und dumpfer", () => {
+  const engine = (phase: Parameters<typeof engineFor>[0]["phase"], over = {}) => engineFor({ phase, altAglM: 0, gs: 0, vs: 0, sinceTouchdown: null, ...over }).thrust;
+  assert.equal(engine("parked"), 0);
+  assert(engine("pushback") < engine("taxi_out", { gs: 8 }) && engine("taxi_out", { gs: 8 }) < engine("approach", { altAglM: 400 }) && engine("approach", { altAglM: 400 }) < engine("departure", { altAglM: 900, vs: 9 }) && engine("departure", { altAglM: 900, vs: 9 }) < engine("takeoff"));
+  assert(engine("approach", { altAglM: 5 }) < engine("approach", { altAglM: 400 }));
+  assert.equal(engineFor({ phase: "landing", altAglM: 0, gs: 60, vs: 0, sinceTouchdown: 3 }).reverse, true);
+  assert.equal(engineFor({ phase: "landing", altAglM: 0, gs: 15, vs: 0, sinceTouchdown: 20 }).reverse, false);
+  for (const shape of ["narrow", "wide", "turboprop"] as const) {
+    const near = engineSound(shape, 1, 0, 100, 0, 0), far = engineSound(shape, 1, 0, 3000, 0, 0);
+    assert(near.level > far.level * 4 && near.cutoffHz > far.cutoffHz * 5);
+    const off = engineSound(shape, 0, 0, 100, 0, 0); assert.equal(off.rumble + off.roar + off.whine + off.prop, 0);
+  }
+  assert(engineSound("turboprop", .5, 0, 100, 0, 0).prop > 0 && engineSound("narrow", .5, 0, 100, 0, 0).prop === 0);
+  assert(engineSound("wide", .5, 0, 100, 0, 0).whineHz < engineSound("narrow", .5, 0, 100, 0, 0).whineHz);
+  assert(doppler(80) > 1.2 && doppler(-80) < .85); assert.equal(doppler(5000), 1);
+});
+
+test("Umgebung: unten lebendig, oben Wind, nachts Grillen statt Vögel, Fahrtwind beim Mitfliegen", () => {
+  const at = (cameraHeightM: number, over = {}) => ambienceFor({ cameraHeightM, apronDistanceM: 300, windKt: 10, period: "day", airflowMs: 0, ...over });
+  const low = at(30), tower = at(560), high = at(3000);
+  for (const key of ["birds", "grass", "apron"] as const) assert(low[key] > tower[key] && tower[key] > high[key], key);
+  assert(high.birds < .02 && high.apron < .05); assert(low.wind < tower.wind && tower.wind < high.wind); assert(low.windHz < high.windHz);
+  assert.equal(at(30, { period: "night" }).birds, 0); assert(at(30, { period: "night" }).crickets > 0); assert.equal(low.crickets, 0);
+  assert(at(30, { windKt: 25 }).wind > low.wind * 1.5); assert.equal(low.airflow, 0); assert(at(1500, { airflowMs: 120 }).airflow > .3);
+  assert(at(30, { apronDistanceM: 3000 }).apron < low.apron / 3);
+});
+
+test("Nur die lautesten Flugzeuge klingen, ohne ständigen Wechsel", () => {
+  const loudness = new Map([["a", .5], ["b", .1], ["c", .11], ["d", .0001]]);
+  assert.deepEqual(pickLoudest(loudness, new Set(), 2), ["a", "c"]); assert.deepEqual(pickLoudest(loudness, new Set(["b"]), 2), ["a", "b"]);
+  assert(!pickLoudest(loudness, new Set(), 9).includes("d"));
 });
 
 for (const language of ["de", "en"] as Language[]) test(`Ganze Schichten (${language}): Jeder Funkspruch ist sprechbar, Abbrüche sind dringend`, () => {

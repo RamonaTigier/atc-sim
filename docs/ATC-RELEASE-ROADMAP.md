@@ -22,7 +22,7 @@ Als Ausgangspunkt dauert eine Schicht etwa 6–10 reale Minuten, mit Pause, Zeit
 | Auswertung | Bewertung, Verspätungsgründe, Daten je Flug, Wiederholung und Export | Persönlicher Fortschritt, nächstes Lernziel, Qualifikationen |
 | Speichern | Bestwerte, Grafik, Fensterlayout | Laufende Schicht, alle Einstellungen, Wiederherstellung mit Versionen |
 | Darstellung | Flugzeuge mit Größenunterschieden, Fahrwerk, Licht und Lage, Beläge, Tag- und Abendstimmung | Eigener Charakter des Flughafens, Material und Detailtiefe; Bodendienste hängen kaum am echten Zustand |
-| Ton | Signale, Funkstimmen mit Rauschen, Lautstärken (seit 0.2.1) | Umgebung und Triebwerke |
+| Ton | Signale, Funkstimmen mit Auswahl, Triebwerke, Umgebung nach Kamerahöhe, Lautstärken (seit 0.2.2) | Feinabstimmung nach Gehör |
 | Prüfung | 108 Logiktests aus der letzten Runde, Browserabläufe und Build bestanden | Zu wenig Belege zu Erstverständnis, Tempo und Lust auf mehr |
 
 ## 3. Phase 1: eine vollständige, leicht lernbare Schicht

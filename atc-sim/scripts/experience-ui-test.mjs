@@ -75,7 +75,7 @@ try {
   }
   await clickText(".topbar button", "Grafik"); await settle(); await clickText(".topbar button", "Grafik"); await settle();
   assert.equal(await page.$$eval(".stage canvas", (canvases) => canvases.length), 1);
-  assert.equal(await page.evaluate(() => localStorage.getItem("kestrel.quality")), "low");
+  assert.equal(await page.evaluate(() => localStorage.getItem("final-vector.quality")), "low");
   await clickText(".topbar button", "Ton"); await page.waitForFunction(() => document.querySelector(".sound-button").getAttribute("aria-pressed") === "true");
   await clickText(".topbar button", "Ton");
   console.log("✓ Nichts verdeckt in zwei Größen, nur ein Renderer nach Grafikwechsel, Ton schaltbar");
@@ -93,7 +93,7 @@ try {
   await wait(".result"); assert.equal(await page.$eval(".grade", (el) => el.textContent), "S");
   assert.equal(await page.$$eval(".delay-legend span", (items) => items.length), 5);
   assert.match(await page.$eval(".debrief-coach", (el) => el.textContent), /pünktlich/);
-  const records = await page.evaluate(() => localStorage.getItem("kestrel.records.v2"));
+  const records = await page.evaluate(() => localStorage.getItem("final-vector.records.v2"));
   await page.screenshot({ path: ".tmp/experience-debrief.png" });
   console.log("✓ Anflug von Hand mit empfohlenen Schritten ergibt S samt Auswertung");
 
@@ -114,7 +114,7 @@ try {
   await page.waitForFunction(() => Number(document.querySelector('input[aria-label="Zeitpunkt der Wiederholung"]').value) > 2);
   await clickText(".replay-controls button", "anhalten"); await page.screenshot({ path: ".tmp/experience-replay.png" });
   await clickText(".replay-heading button", "Zur Auswertung"); await wait(".result");
-  assert.equal(await page.$eval(".grade", (el) => el.textContent), "S"); assert.equal(await page.evaluate(() => localStorage.getItem("kestrel.records.v2")), records);
+  assert.equal(await page.$eval(".grade", (el) => el.textContent), "S"); assert.equal(await page.evaluate(() => localStorage.getItem("final-vector.records.v2")), records);
   console.log("✓ Export und Wiederholung (Ziehen, Schritte, Abspielen, Pause, Ende) funktionieren, Ergebnis bleibt");
 
   }

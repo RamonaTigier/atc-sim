@@ -85,7 +85,7 @@ try {
   const handle = await page.$('.workspace-window[data-window="ground"] .window-resize'); const handleBox = await handle.boundingBox();
   await page.mouse.move(handleBox.x + 8, handleBox.y + 8); await page.mouse.down();
   await page.mouse.move(handleBox.x + 48, handleBox.y + 28, { steps: 6 }); await page.mouse.up();
-  const savedLayout = await page.evaluate(() => JSON.parse(localStorage.getItem("kestrel.window.v1.ground")));
+  const savedLayout = await page.evaluate(() => JSON.parse(localStorage.getItem("final-vector.window.v1.ground")));
   assert(savedLayout.width > before.width + 25);
   await page.reload(); await wait(".topbar");
   const restoredLayout = await page.$eval('.workspace-window[data-window="ground"]', (element) => ({ x: element.getBoundingClientRect().x, width: element.getBoundingClientRect().width }));
@@ -165,7 +165,7 @@ try {
   await wait(".result");
   assert.equal(await page.$eval(".grade", (el) => el.textContent), "S");
   assert.match(await page.$eval(".review-events", (el) => el.textContent), /Übergabe an DEP/);
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("kestrel.records.v2"))["ground-school:standard"].grade), "S");
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("final-vector.records.v2"))["ground-school:standard"].grade), "S");
   console.log("✓ Abflug von Hand: Pushback, Route über B, Rollen, Turm, Start, Übergabe, Ergebnis gespeichert");
 
   await page.goto(`${base}/?level=tutorial&mode=standard&fast=80&lite=1`);
