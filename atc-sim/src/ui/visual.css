@@ -41,3 +41,8 @@
 @media(max-width:1380px) { .top-brand { display:none; } }
 @media(max-width:1100px) { :root { --side-width:224px; } }
 @media(max-width:760px) { .focus-button,.scene-tools { display:none !important; }.strip { padding:10px 12px; }.ac-label { font-size:9px; } }
+/* Arrow and stripe tell arrivals and departures apart, colour alone would not be enough. */
+.ac-label { font-size:11.5px; background:rgba(10,24,32,.9); border-color:#8aa7ad88; border-left:3px solid #7cc4f0; }.ac-label .cs { font-weight:650; color:#eef6f5; }.ac-label.dep { border-left-color:#f2b866; }
+.ac-label.arr .cs::before { content:"↙ "; color:#9fd6f7; }.ac-label.dep .cs::before { content:"↗ "; color:#f7cd8f; }
+.ac-label::after { border-left-color:#dff2eca6; }.ac-label.sel { border-color:#b7e4d3; }.ac-label.conflict { border-color:#e9b47b; }
+@media(max-width:760px) { .ac-label { font-size:10px; } }

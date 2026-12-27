@@ -2,6 +2,7 @@ import type { World } from "../sim/world";
 import type { Aircraft } from "../sim/types";
 import { getType } from "../data/aircraft-types";
 import { lightPeriod } from "../views/lighting";
+import { skyAt } from "../views/sky";
 import type { Listener } from "../views/scene3d";
 import { ambienceFor, doppler, engineFor, engineSound, pickLoudest, type Shape } from "./soundscape-model";
 
@@ -97,7 +98,7 @@ export class Soundscape {
   private out: GainNode; private aircraftBus: GainNode; private ambienceBus: GainNode;
   private emitters = new Map<string, Emitter>();
   private tracks = new Map<string, Track>();
-  private wind: Layer; private grass: Layer; private airflow: Layer; private apron: Layer; private apronHum: ReturnType<typeof tone>[];
+  private wind: Layer; private grass: Layer; private airflow: Layer; private rain: Layer; private apron: Layer; private apronHum: ReturnType<typeof tone>[];
   private sources: AudioScheduledSourceNode[] = [];
   private animals: GainNode;
   private world: World | null = null;
@@ -116,6 +117,7 @@ export class Soundscape {
     this.wind = noiseLayer(context, this.noises.brown, "bandpass", 400, .6, this.ambienceBus, this.sources);
     this.grass = noiseLayer(context, this.noises.white, "bandpass", 2400, .5, this.ambienceBus, this.sources);
     this.airflow = noiseLayer(context, this.noises.white, "bandpass", 700, .35, this.ambienceBus, this.sources);
+    this.rain = noiseLayer(context, this.noises.white, "bandpass", 3400, .35, this.ambienceBus, this.sources);
     this.apron = noiseLayer(context, this.noises.brown, "bandpass", 300, .8, this.ambienceBus, this.sources);
     // Ground power units hum at 400 Hz, vehicles and air conditioning below.
     this.apronHum = [tone(context, "triangle", this.ambienceBus, this.sources), tone(context, "sine", this.ambienceBus, this.sources)];
@@ -185,11 +187,11 @@ export class Soundscape {
     const along = listener.followId ? world.aircraft.get(listener.followId) : undefined;
     // Slow swell between mean wind and gusts.
     const swell = .5 + .3 * Math.sin(now * .37) + .2 * Math.sin(now * .93 + 1), windKt = world.windKt + Math.max(0, world.windGustKt - world.windKt) * swell;
-    const mix = ambienceFor({ cameraHeightM: listener.height, apronDistanceM: Math.hypot(center.x - listener.x, -center.y - listener.z), windKt, period, airflowMs: along && flying(along) ? along.gs : 0 });
+    const mix = ambienceFor({ cameraHeightM: listener.height, apronDistanceM: Math.hypot(center.x - listener.x, -center.y - listener.z), windKt, period, airflowMs: along && flying(along) ? along.gs : 0, rain: skyAt(world.level, world.time).rain });
     const to = (param: AudioParam, value: number, time = .4) => param.setTargetAtTime(value, now, time);
     to(this.wind.gain, mix.wind * (.7 + .5 * swell) * 1.5); to(this.wind.filter.frequency, mix.windHz * (.85 + .3 * swell));
     to(this.grass.gain, mix.grass * (.5 + .7 * swell) * .035); to(this.airflow.gain, mix.airflow * .28); to(this.airflow.filter.frequency, 450 + mix.airflow * 900);
-    to(this.apron.gain, mix.apron * .5); to(this.apronHum[0]!.gain, mix.apron * .035); to(this.apronHum[1]!.gain, mix.apron * .008);
+    to(this.rain.gain, mix.rain * .1); to(this.apron.gain, mix.apron * .5); to(this.apronHum[0]!.gain, mix.apron * .035); to(this.apronHum[1]!.gain, mix.apron * .008);
     if (now >= this.nextBird) { this.nextBird = now + 1.5 + Math.random() * 6; if (mix.birds > .03) this.bird(now + .05, mix.birds); }
     if (now >= this.nextCricket) { this.nextCricket = now + .75 + Math.random() * .5; if (mix.crickets > .03) this.cricket(now + .05, mix.crickets); }
   }

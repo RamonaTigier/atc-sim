@@ -87,8 +87,8 @@ export interface AirportDef {
   name: string;
   /** Field elevation (m) */
   elevationM: number;
-  /** Tower position and height */
-  tower: { pos: Vec2; heightM: number };
+  /** Tower position and height up to the cab. Optional: without it there is no tower building and the tower view shows the whole field. */
+  tower?: { pos: Vec2; heightM: number };
   runways: RunwayDef[];
   nodes: TaxiNodeDef[];
   edges: TaxiEdgeDef[];
@@ -136,6 +136,8 @@ export interface LevelDef {
   targetMovements: number;
   flights: FlightPlanDef[];
   description?: string;
+  /** Weather over time, interpolated. For picture and sound only, it never affects rules or saved games. */
+  sky?: SkyFrame[];
   lesson?: boolean;
   /** The same seed yields the same traffic; records are kept per seed. */
   seed?: string;
@@ -148,6 +150,8 @@ export interface LevelDef {
   handover?: { atMin: number; predecessorUntilMin: number };
 }
 
+/** Visibility from 1500 m (dense fog) to 20000 m (clear), rain from 0 to 1. */
+export interface SkyFrame { atMin: number; visibilityM: number; rain: number }
 export interface WeatherDef { dirDeg: number; speedKt: number; gustKt?: number }
 export type OperationDef = { id: string; name: string; announceMin: number; atMin: number; durationSec: number } & (
   { kind: "inspection" } | { kind: "weather"; wind: WeatherDef }

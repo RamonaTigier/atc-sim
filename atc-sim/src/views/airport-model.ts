@@ -160,10 +160,13 @@ export function buildAirportModel(idx: AirportIndex, period: LightPeriod = "day"
   const lightFace = new THREE.MeshStandardMaterial({ color: 0xfff1db, emissive: 0xffe3b5, emissiveIntensity: period === "day" ? .03 : 2, roughness: .5 });
   for (const stand of idx.def.stands) { const x = stand.pos.x - 55; box(.7, 46, .7, x, 23, 550, metal); box(5, .5, 3, x, 46, 550, metal); box(4.5, .1, 2.7, x, 45.7, 550, lightFace); }
   const tw = idx.def.tower;
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(5, 9, tw.heightM, 12), wall); shaft.position.set(tw.pos.x, tw.heightM / 2, -tw.pos.y); root.add(shaft);
-  const cab = new THREE.Mesh(new THREE.CylinderGeometry(12, 8, 7, 8), glass); cab.position.set(tw.pos.x, tw.heightM, -tw.pos.y); root.add(cab);
-  box(25, 2, 25, tw.pos.x, tw.heightM + 4, tw.pos.y, metal);
-  box(.6, 11, .6, tw.pos.x, tw.heightM + 10, tw.pos.y, white);
+  if (tw) {
+    // Named and grouped, so the tower view can hide the building it looks out of.
+    const building = new THREE.Group(); building.name = "tower"; root.add(building);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(5, 9, tw.heightM, 12), wall); shaft.position.set(tw.pos.x, tw.heightM / 2, -tw.pos.y);
+    const cab = new THREE.Mesh(new THREE.CylinderGeometry(12, 8, 7, 8), glass); cab.position.set(tw.pos.x, tw.heightM, -tw.pos.y);
+    building.add(shaft, cab, box(25, 2, 25, tw.pos.x, tw.heightM + 4, tw.pos.y, metal), box(.6, 11, .6, tw.pos.x, tw.heightM + 10, tw.pos.y, white));
+  }
   for (const [text, x, z] of [["A ←", -850, 150], ["B →", -850, 330], ["H27", 1080, 145]] as const) label(text, x, z, 32, 10, "#f2ce67");
   for (const [i, x, z] of [[6, -730, 174], [7, -550, 354], [8, 1074, 178]]) {
     board(i!, x!, 2.2, z!, i === 8 ? 8 : 10, 2.2);
@@ -182,14 +185,16 @@ export function buildAirportModel(idx: AirportIndex, period: LightPeriod = "day"
     const instanced = new THREE.InstancedMesh(new THREE.SphereGeometry(.3, 5, 4), new THREE.MeshBasicMaterial({ color: lampColors[color] }), positions.length);
     positions.forEach((p, i) => instanced.setMatrixAt(i, new THREE.Matrix4().makeTranslation(p.x, .55, -p.z))); root.add(instanced);
   }
-  if (period !== "day") {
+  {
     // Small screen-sized halos keep distant runway lights readable; one draw call for all colors.
+    // By day they stay dark until fog or rain calls for them.
     const canvas = document.createElement("canvas"); canvas.width = canvas.height = 32; const g = canvas.getContext("2d")!;
     const radial = g.createRadialGradient(16, 16, 0, 16, 16, 16); radial.addColorStop(0, "rgba(255,255,255,1)"); radial.addColorStop(.2, "rgba(255,255,255,.65)"); radial.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = radial; g.fillRect(0, 0, 32, 32);
     const geometry = new THREE.BufferGeometry(), positions: number[] = [], colors: number[] = [];
     for (const lamp of lamps) { positions.push(lamp.x, .8, -lamp.z); const color = new THREE.Color(lampColors[lamp.color]); colors.push(color.r, color.g, color.b); }
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3)); geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-    root.add(new THREE.Points(geometry, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(canvas), size: period === "night" ? 5 : 3, sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: period === "night" ? .9 : .35 })));
+    const halos = new THREE.Points(geometry, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(canvas), size: period === "night" ? 5 : 3, sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: period === "night" ? .9 : .35 }));
+    halos.name = "lamp-halos"; root.add(halos);
   }
   for (let i = 0; i < 18; i++) {
     const x = -3500 + i * 440 + Math.sin(i * 19) * 170; const h = 12 + (i % 5) * 9;

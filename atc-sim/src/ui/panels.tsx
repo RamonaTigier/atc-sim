@@ -18,7 +18,7 @@ export function Metric({ label, value }: { label: string; value: string }) {
   return <div className="metric"><span>{label}</span><b>{value}</b></div>;
 }
 
-export function TopBar(props: { snap: SimState; paused: boolean; speed: number; view: ViewMode; onPause: () => void; onSpeed: (speed: number) => void; onView: (view: ViewMode) => void; onBack: () => void; onHelp: () => void; editing: boolean; onLayout: () => void; onReset: () => void; onAdvance: () => void; canAdvance: boolean; sound: ReactNode; quality: "low" | "balanced" | "high"; onQuality: () => void; focused: boolean; onFocus: () => void; onSafety: () => void; readOnly?: boolean }) {
+export function TopBar(props: { snap: SimState; paused: boolean; speed: number; view: ViewMode; onPause: () => void; onSpeed: (speed: number) => void; onView: (view: ViewMode) => void; onBack: () => void; onHelp: () => void; editing: boolean; onLayout: () => void; onReset: () => void; onAdvance: () => void; canAdvance: boolean; sound: ReactNode; quality: "low" | "balanced" | "high"; onQuality: () => void; focused: boolean; onFocus: () => void; onSafety: () => void; readOnly?: boolean; hasTower: boolean }) {
   return <div className="topbar">
     <button className="ghost exit-button" onClick={props.onBack}>{T.top.exit}</button><span className="top-brand">{GAME.name.toUpperCase()}<small>{GAME.subtitle.toUpperCase()}</small></span>
     <div className="clock">{fmtClock(props.snap.clockMin)}</div>
@@ -28,7 +28,7 @@ export function TopBar(props: { snap: SimState; paused: boolean; speed: number; 
     <div className="spacer" /><div className="toolbar-group time-controls"><button className="ghost" onClick={props.onPause}>{props.paused ? T.top.resume : T.top.pause}</button>
     {[1, 2, 4].map((speed) => <button key={speed} title={T.top.speed(speed)} className={`ghost ${props.speed === speed ? "on" : ""}`} onClick={() => props.onSpeed(speed)}>{speed}×</button>)}
     </div><button className="advance-button ghost" disabled={!props.canAdvance} title={props.canAdvance ? T.top.advanceTitle : T.top.advanceBlocked} onClick={props.onAdvance}>{T.top.advance}</button>
-    <div className="toolbar-group camera-controls">{(["tower", "follow", "top"] as ViewMode[]).map((view) => <button key={view} className={`ghost ${props.view === view ? "on" : ""}`} onClick={() => props.onView(view)}>{T.top.view[view]}</button>)}</div>
+    <div className="toolbar-group camera-controls">{(props.hasTower ? ["tower", "overview", "follow", "top"] as const : ["tower", "follow", "top"] as const).map((view) => <button key={view} title={T.top.viewTitle[view]} className={`ghost ${props.view === view ? "on" : ""}`} onClick={() => props.onView(view)}>{T.top.view[view]}</button>)}</div>
     <button className={`ghost focus-button ${props.focused ? "on" : ""}`} aria-pressed={props.focused} title={T.top.focusTitle} onClick={props.onFocus}>{T.top.focus}</button>
     <button className={`ghost safety-toggle ${props.snap.safetyMode === "guarded" ? "on" : ""}`} role="switch" aria-checked={props.snap.safetyMode === "guarded"} disabled={props.readOnly || props.snap.status !== "running"} title={props.snap.safetyMode === "guarded" ? T.top.safetyOn : T.top.safetyOff} onClick={props.onSafety}>{T.top.safety(props.snap.safetyMode === "guarded")}</button>
     <button className="ghost" onClick={props.onHelp}>{T.top.help}</button>

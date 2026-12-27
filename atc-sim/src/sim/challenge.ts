@@ -1,4 +1,4 @@
-import type { FixDef, FlightPlanDef, LevelDef } from "./types";
+import type { FixDef, FlightPlanDef, LevelDef, SkyFrame } from "./types";
 import { Rng } from "./rng";
 import { T } from "../i18n";
 
@@ -72,6 +72,15 @@ const AIRLINES = [
   { prefix: "KST", name: "Breeze Air" },
 ] as const;
 
+/** Weather for the picture. Uses its own random numbers, so the traffic of a seed stays the same. */
+function challengeSky(value: string | number | null | undefined): SkyFrame[] {
+  const rng = new Rng(challengeSeedHash(value) ^ 0x5b1e57), kind = rng.next();
+  if (kind < .4) return [];
+  if (kind < .6) return [{ atMin: 0, visibilityM: rng.int(7, 12) * 1000, rain: 0 }];
+  if (kind < .8) return [{ atMin: 0, visibilityM: rng.int(18, 30) * 100, rain: 0 }, { atMin: rng.int(16, 30), visibilityM: 12_000, rain: 0 }];
+  return [{ atMin: 0, visibilityM: 12_000, rain: 0 }, { atMin: rng.int(3, 8), visibilityM: 5500, rain: rng.int(5, 9) / 10 }, { atMin: rng.int(18, 26), visibilityM: 8000, rain: .3 }, { atMin: 34, visibilityM: 16_000, rain: 0 }];
+}
+
 /**
  * A complete, bounded schedule rather than unconstrained random spawns.
  * Six arrivals enter in separated waves; six departures compete for the gaps.
@@ -123,7 +132,7 @@ export function createChallenge(value: string | number | null | undefined = DEFA
     id: CHALLENGE_ID, get name() { return T.level.challenge.name; }, airportId: "kestrel", seed,
     startClockMin: rng.pick([8 * 60, 15 * 60 + 10, 18 * 60 + 25]),
     durationMin: 45, runwayId: "27", wind: { dirDeg: 260, speedKt: rng.int(6, 10) },
-    maxAircraft: 12, targetMovements: 12,
+    maxAircraft: 12, targetMovements: 12, sky: challengeSky(value),
     get description() { return T.level.challenge.description; },
     flights,
   };

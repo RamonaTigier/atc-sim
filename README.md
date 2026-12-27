@@ -24,6 +24,7 @@
 - **Zwei Modi**: „Mit Hilfe“ erledigt normales Rollen automatisch, „Standard“ überlässt dir alles.
 - **Funk zum Hören**: Lotse und Crews sprechen auf Deutsch oder Englisch, mit Knacken und Rauschen. Deine eigene Stimme wählst du im Startmenü, jedes Flugzeug behält seine.
 - **Klang des Flughafens**: Triebwerke je nach Typ, Schub und Entfernung, dazu Vögel, Vorfeld, Grillen und Wind passend zur Kamerahöhe. Alles entsteht im Browser, ohne Tondateien.
+- **Blick aus dem Turm und Wetter**: Umschauen und Zoomen wie mit einem Fernglas, Dunst, Nebel und Regen. Das Wetter ändert nur Bild und Ton.
 - **Zwei Sprachen**: Deutsch ist voreingestellt, Englisch lässt sich im Startmenü wählen.
 - **Inhalte als Daten**: Flughäfen und Schichten sind reine Datendateien, siehe [Anleitung für Inhalte](docs/CONTENT-GUIDE.md).
 
@@ -52,7 +53,7 @@ npm run accept     # Typprüfung + alle Logiktests, ohne Browser
 npm run ui:test    # Tests im Browser, benötigt Chrome/Edge; vorher in einem zweiten Terminal npm run dev starten
 ```
 
-Die einzelnen Testgruppen (`sim` / `gameplay` / `planning` / `challenge` / `edge` / `experience` / `operations` / `decisions` / `control` / `i18n` / `save` / `radio`) und die zugehörigen Browsertests beschreibt [atc-sim/README.md](atc-sim/README.md).
+Die einzelnen Testgruppen (`sim` / `gameplay` / `planning` / `challenge` / `edge` / `experience` / `operations` / `decisions` / `control` / `i18n` / `save` / `radio` / `view`) und die zugehörigen Browsertests beschreibt [atc-sim/README.md](atc-sim/README.md).
 
 ## Bedienung in Kürze
 
@@ -61,9 +62,9 @@ Die einzelnen Testgruppen (`sim` / `gameplay` / `planning` / `challenge` / `edge
 | Flugzeug / Schild / Liste rechts anklicken | Flug auswählen |
 | E / N | Hervorgehobene Freigabe erteilen / nächste offene Anfrage auswählen |
 | Leertaste · 1 / 2 / 4 | Pause / Zeitraffer |
-| F1 / F2 / F3 | Turm (ganzer Flughafen) / Verfolgen / Von oben |
+| F1 / F2 / F3 / F4 | Turm / Verfolgen / Von oben / Überblick |
 | V | Fokus-Ansicht (größeres 3D-Bild, Anfragen und Freigaben bleiben sichtbar) |
-| Mausrad / Ziehen | Zoomen / Ansicht drehen |
+| Mausrad / Ziehen | Zoomen (im Turm wie ein Fernglas) / Ansicht drehen |
 
 Das komplette Spiel, die Regeln der Befehlsleiste und die Testparameter stehen in [atc-sim/README.md](atc-sim/README.md).
 

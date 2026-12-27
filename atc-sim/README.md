@@ -24,7 +24,9 @@ npm run save:ui:test # Weiterspielen, Neu beginnen, Neuladen, beschädigte Stän
 npm run control:ui:test # Schutzschalter, Funk, frühe Übergabe, Scheitern, Handy-Layout
 npm run radio:test # Aussprache, Funkwarteschlange, Stimmenverteilung, Klangmodell, Version und Lizenz
 npm run sound:ui:test # Stimmen, Lautstärken, Pause und Ausfall im Browser
-npm run accept     # Typprüfung + alle zwölf Logikgruppen
+npm run view:test  # Turmblick, Wetterverlauf, Flugzeuglichter
+npm run view:ui:test # Turmkamera, Umschauen, Zoom, Wetter, Flughafen ohne Turm
+npm run accept     # Typprüfung + alle dreizehn Logikgruppen
 npm run ui:test    # erst den Entwicklungsserver starten; Bedienung im Browser (Chrome/Edge nötig)
 npm run build
 ```
@@ -47,7 +49,7 @@ Deutsch ist voreingestellt, im Startmenü lässt sich Englisch wählen. Die Wahl
 | Leertaste | Pause / weiter (auch der Funk hält an) |
 | Schutz | An: riskante Freigaben werden abgelehnt. Aus: Warnung, Freigabe möglich, echte Kollision oder Überschießen der Piste beendet die Schicht. Voreingestellt aus, die Wahl wird gespeichert |
 | 1 / 2 / 4 | Zeitraffer (1× = Echtzeit, 1 reale Sekunde = 1 Spielsekunde) |
-| F1 / F2 / F3 | Turm (ganzer Flughafen) / Verfolgen / Von oben |
+| F1 / F2 / F3 / F4 | Turm / Verfolgen / Von oben / Überblick (ganzer Flughafen). Im Turm dreht Ziehen den Kopf, das Mausrad zoomt wie ein Fernglas |
 | V / Fokus | Vergrößert am Desktop das Flughafenbild. Anfragen rechts und Freigaben unten bleiben, Boden/Radar/Funk öffnest du bei Bedarf; die Wahl wird gespeichert |
 | Tab | Flüge durchschalten |
 | Esc | Fenster schließen / Auswahl aufheben |
@@ -64,6 +66,8 @@ Deutsch ist voreingestellt, im Startmenü lässt sich Englisch wählen. Die Wahl
 - **Funk mit Rückmeldung**: Anweisung → vollständige Rückmeldung → Wirkung. Auf derselben Frequenz geht es der Reihe nach, verschiedene Frequenzen laufen parallel, unten siehst du den Fortschritt. Boden lässt sich direkt nach dem Aufsetzen rufen, der Turm schon während des Rollens.
 - **Funkstimmen**: Bei eingeschaltetem Ton sprechen Lotse und Crews die Sprüche, deine Stimme wählst du im Startmenü unter „Deine Stimme im Funk“ (mit Probe, je Sprache gespeichert). Jedes Flugzeug bekommt eine andere und behält sie, auch nach dem Laden. Sind zu wenige Stimmen da, teilen sich Flugzeuge eine in anderer Tonlage. Es spricht immer nur einer. Durchstarten, zurückgenommene Landefreigaben und „Position halten“ kommen zuerst dran, veraltete Sprüche fallen weg, bei 4× auch normale Rückmeldungen. Pause bricht ab und wiederholt den Spruch danach. Die Stimmen kommen aus Browser und Windows. Edge bietet neben den installierten auch Online-Stimmen an und schickt dafür den Text des Funkspruchs an Microsoft. Unter ▾ lassen sie sich abschalten, ohne Internet übernimmt eine installierte Stimme. Gibt es keine passende Stimme, bleiben die Signaltöne. Die Simulation wartet nie auf den Ton.
 - **Klang**: Zu hören sind die fünf lautesten Flugzeuge, mit Leerlauf, Rollen, Startschub, Anflug, Aufsetzen und Schubumkehr. Jets und Propeller klingen verschieden, Entfernung macht leiser und dumpfer. Nahe am Boden hörst du Vögel, Gras und Vorfeld, nachts Grillen. Mit der Höhe bleibt nur Wind, beim Mitfliegen kommt Fahrtwind dazu. Wind und Böen folgen der Simulation. Während eines Funkspruchs wird alles leiser, in der Pause still.
+- **Wetter**: Morgenverkehr beginnt im Nebel, der sich auflöst. In der Verkehrswelle regnet es, bei der Betriebslage kommt ein Schauer mit den Böen, Seeds haben ihr eigenes Wetter. Alles davon ist nur zu sehen und zu hören. Von oben ist der Dunst dünner, damit der Überblick bleibt.
+- **Erkennbarkeit**: Schilder zeigen ↙ blau für Anflüge und ↗ orange für Abflüge. Landescheinwerfer leuchten nach vorn, Blitzer auf der Piste und in der Luft. In „Überblick“ und „Von oben“ sind entfernte Flugzeuge bis zu 1,7-fach vergrößert, Abstände stimmen trotzdem.
 - **Risiko**: Mit Schutz begrenzen Belegung, reservierte Landungen, Wirbelschleppen, Wind, Kontrollen und Plan die Freigaben. Ohne Schutz gibt es Warnungen, freigeben darfst du trotzdem, eine echte Kollision führt zum Scheitern. Das automatische Folgen am Boden gilt immer.
 - **Startfenster**: Schätzt vorsichtig, ob Aufrollen, Startlauf, Steigflug und Puffer in die verbleibende Zeit bis zum nächsten Anflug passen. Ohne Schutz bleibt die Anzeige als Warnung. Mit Schutz zählen auch Anflüge ohne Landefreigabe.
 - **Pistenplan**: Oben „Pistenplan“ öffnen, Flüge hinzufügen, durch Ziehen oder mit Pfeilen sortieren, Belegung und Verspätung vergleichen. Mit Plan ist der erste Flug dran. Freigegebene Flüge sind gesperrt, Durchstarten löscht den Platz. Der Plan gibt nie selbst Anweisungen.

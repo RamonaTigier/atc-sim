@@ -42,6 +42,8 @@ const MORNING_RUSH: LevelDef = {
   get name() { return T.level.morningRush.name; },
   airportId: "kestrel",
   startClockMin: 8 * 60,
+  // Morning fog that lifts during the first quarter of an hour.
+  sky: [{ atMin: 0, visibilityM: 1800, rain: 0 }, { atMin: 7, visibilityM: 2800, rain: 0 }, { atMin: 16, visibilityM: 14000, rain: 0 }, { atMin: 24, visibilityM: 20000, rain: 0 }],
   durationMin: 45,
   runwayId: "27",
   wind: { dirDeg: 260, speedKt: 8 },
@@ -91,18 +93,21 @@ const HANDOVER: LevelDef = {
   ],
 };
 const PEAK: LevelDef = {
-  ...MORNING_RUSH, id: "peak-flow", get name() { return T.level.peakFlow.name; }, durationMin: 38, maxAircraft: 12, targetMovements: 11,
+  ...MORNING_RUSH, id: "peak-flow", sky: [{ atMin: 0, visibilityM: 7000, rain: .45 }, { atMin: 12, visibilityM: 5000, rain: .8 }, { atMin: 26, visibilityM: 9000, rain: .3 }], get name() { return T.level.peakFlow.name; }, durationMin: 38, maxAircraft: 12, targetMovements: 11,
   get description() { return T.level.peakFlow.description; },
   flights: MORNING_RUSH.flights.map((flight) => ({ ...flight, atMin: flight.atMin * .55 })),
 };
 const HEAVY: LevelDef = {
-  ...MORNING_RUSH, id: "heavy-wave", get name() { return T.level.heavyWave.name; }, startClockMin: 18 * 60 + 25, durationMin: 42, maxAircraft: 12, targetMovements: 10,
+  ...MORNING_RUSH, id: "heavy-wave", sky: [{ atMin: 0, visibilityM: 11000, rain: 0 }], get name() { return T.level.heavyWave.name; }, startClockMin: 18 * 60 + 25, durationMin: 42, maxAircraft: 12, targetMovements: 10,
   get description() { return T.level.heavyWave.description; },
   flights: MORNING_RUSH.flights.map((flight, i) => ({ ...flight, callsign: `NIT${210 + i}`, atMin: flight.atMin * .7, typeId: flight.kind === "arr" ? i % 2 ? "B77W" : "AT72" : flight.typeId })),
 };
 
 const OPERATIONS: LevelDef = {
-  ...MORNING_RUSH, id: "operating-windows", get name() { return T.level.operations.name; }, durationMin: 32, maxAircraft: 10, targetMovements: 8,
+  ...MORNING_RUSH, id: "operating-windows",
+  // A shower comes with the gusts.
+  sky: [{ atMin: 6, visibilityM: 20000, rain: 0 }, { atMin: 9, visibilityM: 5500, rain: .85 }, { atMin: 13, visibilityM: 6000, rain: .7 }, { atMin: 15, visibilityM: 18000, rain: 0 }],
+  get name() { return T.level.operations.name; }, durationMin: 32, maxAircraft: 10, targetMovements: 8,
   get description() { return T.level.operations.description; },
   operations: [
     { id: "rwy-inspection", kind: "inspection", get name() { return T.level.inspection; }, announceMin: 1, atMin: 5, durationSec: 150 },

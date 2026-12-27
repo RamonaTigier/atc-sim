@@ -23,7 +23,8 @@ Lokale ENU-Ebene, Ursprung frei wählbar (meist nahe der Pistenmitte):
   icao: "KEKS",
   name: "Kestrel International",
   elevationM: 8,            // Platzhöhe, sie bestimmt die Aufsetzhöhe
-  tower: { pos: {x, y}, heightM },   // Position des Turms in 3D (bisher nur für das Modell, nicht fürs Spiel)
+  tower: { pos: {x, y}, heightM },   // freiwillig: Fuß des Turms und Höhe der Kanzel. Setzt das Modell und die Kamera der Ansicht „Turm“, Blick zur aktiven Piste.
+                                     // Ohne Angabe kein Turmgebäude, „Turm“ zeigt dann den ganzen Flughafen
 
   runways: [{ id, hdg, lengthM, widthM, threshold, end, exits }],
   nodes:   [{ id, pos, kind, label }],   // kind: taxi | stand | apron | exit | holding | lineup
@@ -113,6 +114,7 @@ Regeln:
 - Den Flugplan am besten nach `atMin` sortieren. Fällige Flüge werden einzeln geprüft, ein Abflug ohne freie Position blockiert also keine späteren Anflüge
 - Drei Stellschrauben für die Schwierigkeit: `maxAircraft` (gleichzeitiger Druck), Abstand der Flüge (`atMin`), `targetMovements` (Schwelle der Bewertung)
 - `handover?: { atMin, predecessorUntilMin }` lässt eine Schicht mitten im Betrieb beginnen. Bis `predecessorUntilMin` steuert der Bot, danach laufen Anfragen auf, bei `atMin` übernimmt der Spieler. Alle anderen Zeiten zählen weiter ab Minute 0, auch `startClockMin` und `durationMin`. Vor der Übernahme sollte niemand landen oder starten, damit die Wertung bei null beginnt
+- `sky?: [{ atMin, visibilityM, rain }, ...]` beschreibt das sichtbare Wetter: Sicht von 1500 (Nebel) bis 20000 (klar), Regen von 0 bis 1. Zwischen den Zeitpunkten wird übergeblendet. Es wirkt nur auf Bild und Ton. Wer Wind ändern will, nutzt `operations`
 - `typicalMin?` ist die im Menü angezeigte Spieldauer, falls sie von `durationMin` abweicht
 - `operations?: OperationDef[]` fügt feste Betriebsereignisse hinzu. Jedes braucht eine eindeutige `id`, `name` (ebenfalls als Getter), `announceMin` (Ankündigung), `atMin` (geplanter Beginn) und `durationSec` (Dauer in Spielsekunden). `kind: "inspection"` lässt sich nach der Ankündigung vorziehen. Zum Termin gibt es keine neuen Freigaben, die Kontrolle beginnt nach dem letzten freigegebenen Flug, die Dauer zählt ab dem echten Beginn. `kind: "weather"` hat zusätzlich `wind: { dirDeg, speedKt, gustKt? }`, gilt zu festen Zeiten und stellt danach den Grundwind wieder her. Wetterfenster dürfen sich nicht überschneiden, jedes Ereignis muss innerhalb der Schicht enden.
 - Windanteile auf der Piste und die Seitenwindgrenzen leicht / mittel / schwer 15 / 24 / 28 kt stehen in `sim/operations.ts`. Das sind Spielregeln. Flüge auf der Piste oder mit Landefreigabe werden nicht durch Wetter oder Kontrollen verdrängt. Bei neuen Ereignissen Ankündigung, gemeinsame Freigabeprüfung, Ende, Planprognose und deterministische Wiederholung testen, damit niemand ohne Vorwarnung scheitert.
@@ -129,7 +131,7 @@ Zum Schluss die Schicht im Array `LEVELS` in `src/data/levels.ts` eintragen, dan
 | `&fast=540` | Welt vor dem ersten Bild 540 Spielsekunden vorspulen (für spätere Szenen) |
 | `&bot=1` | Test-Bot steuert während des Vorspulens (zeigt sofort Landungen und Starts) |
 | `&lite=1` | Schatten aus, Pixelverhältnis 1 (für Screenshots ohne Bildschirm, nicht zum Spielen) |
-| `&view=tower\|follow\|top` | Startansicht festlegen |
+| `&view=tower\|overview\|follow\|top` | Startansicht festlegen |
 | `&mode=standard` | Standardmodus mit Rollfreigaben und Übergaben; ohne Angabe gilt „Mit Hilfe“ |
 | `&safety=guarded` | Schutz einschalten |
 | `&seed=KESTREL-2026` | Seed für `level=seed-challenge` |

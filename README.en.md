@@ -24,6 +24,7 @@ The 3D view, taxi route planner, airspace sequencing, handoffs and results all s
 - **Two modes**: "Assisted" handles routine taxiing, "Standard" leaves everything to you.
 - **Radio you can hear**: controller and crews speak German or English, with clicks and noise. Pick your own voice in the start menu; every aircraft keeps its own.
 - **Airport soundscape**: engines depend on type, thrust and distance, plus birds, apron, crickets and wind to match the camera height. Everything is synthesized in the browser, without audio files.
+- **Tower view and weather**: look around and zoom as with binoculars, with haze, fog and rain. Weather only changes picture and sound.
 - **Two languages**: German is the default, English can be selected in the start menu.
 - **Data-driven content**: airports and shifts are plain data files, see the [content guide](docs/CONTENT-GUIDE.md) (German).
 
@@ -61,7 +62,7 @@ The individual suites and browser tests are described in [atc-sim/README.md](atc
 | Click an aircraft / label / the list on the right | Select a flight |
 | E / N | Issue the highlighted clearance / select the next open request |
 | Space · 1 / 2 / 4 | Pause / time acceleration |
-| F1 / F2 / F3 | Tower (whole airport) / follow / top view |
+| F1 / F2 / F3 / F4 | Tower / follow / top view / overview |
 | V | Focus view (larger 3D picture, requests and clearances stay visible) |
 | Wheel / drag | Zoom / orbit |
 

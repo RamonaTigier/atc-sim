@@ -147,12 +147,13 @@ test("Triebwerke: Schub folgt der Phase, Entfernung macht leiser und dumpfer", (
 });
 
 test("Umgebung: unten lebendig, oben Wind, nachts Grillen statt Vögel, Fahrtwind beim Mitfliegen", () => {
-  const at = (cameraHeightM: number, over = {}) => ambienceFor({ cameraHeightM, apronDistanceM: 300, windKt: 10, period: "day", airflowMs: 0, ...over });
+  const at = (cameraHeightM: number, over = {}) => ambienceFor({ cameraHeightM, apronDistanceM: 300, windKt: 10, period: "day", airflowMs: 0, rain: 0, ...over });
   const low = at(30), tower = at(560), high = at(3000);
   for (const key of ["birds", "grass", "apron"] as const) assert(low[key] > tower[key] && tower[key] > high[key], key);
   assert(high.birds < .02 && high.apron < .05); assert(low.wind < tower.wind && tower.wind < high.wind); assert(low.windHz < high.windHz);
   assert.equal(at(30, { period: "night" }).birds, 0); assert(at(30, { period: "night" }).crickets > 0); assert.equal(low.crickets, 0);
   assert(at(30, { windKt: 25 }).wind > low.wind * 1.5); assert.equal(low.airflow, 0); assert(at(1500, { airflowMs: 120 }).airflow > .3);
+  assert.equal(low.rain, 0); assert(at(30, { rain: .8 }).rain > .5 && at(30, { rain: .8 }).birds < .05 && at(3000, { rain: .8 }).rain === 0);
   assert(at(30, { apronDistanceM: 3000 }).apron < low.apron / 3);
 });
 

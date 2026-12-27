@@ -4,13 +4,29 @@ import { makeAircraftMesh, updateAircraftModel } from "./aircraft-model";
 import { buildAirportModel } from "./airport-model";
 import type { World } from "../sim/world";
 import { toFt, toKt } from "../sim/units";
+import { AircraftLights } from "./aircraft-lights";
+import { WeatherModel } from "./weather-model";
 import { EnvironmentModel } from "./environment-model";
 import { LIGHT_LOOKS, lightPeriod, skyTexture, type LightPeriod } from "./lighting";
 
-export type ViewMode = "tower" | "follow" | "top";
+export type ViewMode = "tower" | "overview" | "follow" | "top";
+
+/** Eye level above the middle of the cab, which is what the airport data gives as tower height. */
+const EYE_M = 1.5;
+const FOV = 48, TOWER_FOV = 58, MIN_FOV = 7, MAX_FOV = 70;
 
 /** Where the camera hears from: scene coordinates, height above the field, direction to its right. */
 export interface Listener { x: number; z: number; height: number; rightX: number; rightZ: number; followId: string | null }
+
+/**
+ * Camera yaw from the tower onto the runway. If it does not fit into the picture, the threshold with
+ * touchdown zone and holding point stays in view, because that is where clearances are needed.
+ */
+export function runwayYaw(tower: { x: number; y: number }, threshold: { x: number; y: number }, end: { x: number; y: number }, viewAngle: number): number {
+  const yawTo = (point: { x: number; y: number }) => Math.atan2(tower.x - point.x, point.y - tower.y);
+  const from = yawTo(threshold), turn = Math.atan2(Math.sin(yawTo(end) - from), Math.cos(yawTo(end) - from));
+  return from + Math.sign(turn) * Math.min(Math.abs(turn) / 2, Math.max(0, viewAngle / 2 - .2));
+}
 
 const wx = (x: number) => x;
 const wz = (y: number) => -y;
@@ -51,6 +67,17 @@ export class Scene3D {
   private sun: THREE.DirectionalLight | null = null;
   private sunOffset = new THREE.Vector3();
   private shadowRadius = 1800;
+  private lights = new AircraftLights();
+  private weather: WeatherModel;
+  private hemisphere: THREE.HemisphereLight | null = null;
+  private halos: THREE.PointsMaterial | null = null;
+  private towerModel: THREE.Object3D | null = null;
+  /** Looking out of the tower: the camera stays put and only turns and zooms. */
+  private seated = false;
+  private yaw = 0;
+  private pitch = 0;
+  private pointers = new Map<number, { x: number; y: number }>();
+  private lookEvents = new AbortController();
 
   constructor(
     el: HTMLElement,
@@ -76,7 +103,7 @@ export class Scene3D {
     this.renderer.toneMappingExposure = LIGHT_LOOKS[this.period].exposure;
     el.appendChild(this.renderer.domElement);
 
-    this.camera = new THREE.PerspectiveCamera(48, el.clientWidth / Math.max(1, el.clientHeight), 1, 60000);
+    this.camera = new THREE.PerspectiveCamera(FOV, el.clientWidth / Math.max(1, el.clientHeight), 1, 60000);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
@@ -88,10 +115,13 @@ export class Scene3D {
     this.buildLights();
     this.buildAirport();
     this.scene.add(this.environment.root);
+    this.weather = new WeatherModel(LIGHT_LOOKS[this.period].fog, this.period === "night");
+    this.scene.add(this.weather.root, this.lights.points);
     this.scene.add(this.aircraftLayer);
     this.routeLine.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(256 * 3), 3)); this.routeLine.geometry.setDrawRange(0, 0); this.routeLine.frustumCulled = false;
     this.halo.rotation.x = -Math.PI / 2; this.halo.visible = false; this.scene.add(this.routeLine, this.halo);
     this.setView("tower");
+    this.listenForLook();
 
     this.boundClick = (e: MouseEvent) => this.handleClick(e);
     this.boundPointerDown = (e) => { this.pointerStart = { x: e.clientX, y: e.clientY }; };
@@ -114,7 +144,7 @@ export class Scene3D {
   private buildLights(): void {
     const look = LIGHT_LOOKS[this.period], evening = this.period !== "day";
     const hemi = new THREE.HemisphereLight(evening ? 0xa9c4e7 : 0xd8eafa, 0x596249, look.skyLight);
-    this.scene.add(hemi);
+    this.scene.add(hemi); this.hemisphere = hemi;
 
     const sun = new THREE.DirectionalLight(look.sun, look.sunlight);
     sun.position.set(900, evening ? 600 : 1700, 1300); this.sunOffset.copy(sun.position); this.sun = sun;
@@ -141,7 +171,10 @@ export class Scene3D {
   }
 
   private buildAirport(): void {
-    this.scene.add(buildAirportModel(this.world.idx, this.period, this.shadows && this.quality !== "low"));
+    const airport = buildAirportModel(this.world.idx, this.period, this.shadows && this.quality !== "low");
+    this.towerModel = airport.getObjectByName("tower") ?? null;
+    this.halos = (airport.getObjectByName("lamp-halos") as THREE.Points | undefined)?.material as THREE.PointsMaterial ?? null;
+    this.scene.add(airport);
   }
 
   setView(view: ViewMode): void {
@@ -150,7 +183,17 @@ export class Scene3D {
     this.controls.enableRotate = view !== "top";
     this.controls.mouseButtons.LEFT = view === "top" ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
     this.controls.touches.ONE = view === "top" ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
-    if (view === "tower") {
+    const tower = this.world.idx.def.tower;
+    this.seated = view === "tower" && !!tower;
+    this.setFov(this.seated ? TOWER_FOV : FOV);
+    if (this.towerModel) this.towerModel.visible = !this.seated;
+    if (this.seated) {
+      this.controls.enabled = false;
+      this.camera.position.set(wx(tower!.pos.x), tower!.heightM + EYE_M, wz(tower!.pos.y));
+      this.faceRunway();
+      return;
+    }
+    if (view === "tower" || view === "overview") {
       this.controls.enabled = true;
       this.camera.position.set(1080, 560, 840);
       this.controls.target.set(140, 0, wz(120));
@@ -176,6 +219,38 @@ export class Scene3D {
   listener(): Listener {
     const { position, matrixWorld } = this.camera, right = this.tmp.setFromMatrixColumn(matrixWorld, 0);
     return { x: position.x, z: position.z, height: position.y, rightX: right.x, rightZ: right.z, followId: this.view === "follow" ? this.followId : null };
+  }
+
+  private faceRunway(): void {
+    const { threshold, end } = this.world.idx.runway, vertical = this.camera.fov * Math.PI / 360;
+    this.yaw = runwayYaw(this.world.idx.def.tower!.pos, threshold, end, 2 * Math.atan(Math.tan(vertical) * this.camera.aspect)); this.pitch = .03;
+    this.look();
+  }
+  private look(): void {
+    this.pitch = THREE.MathUtils.clamp(this.pitch, -1.2, 1.2);
+    this.camera.rotation.set(this.pitch, this.yaw, 0, "YXZ");
+    this.camera.updateMatrixWorld();
+  }
+  private setFov(fov: number): void {
+    this.camera.fov = THREE.MathUtils.clamp(fov, MIN_FOV, MAX_FOV); this.camera.updateProjectionMatrix();
+  }
+
+  /** Dragging turns the head, the wheel or two fingers work like binoculars. Active only in the tower. */
+  private listenForLook(): void {
+    const canvas = this.renderer.domElement, options = { signal: this.lookEvents.signal };
+    canvas.addEventListener("pointerdown", (event) => { if (this.seated) { this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY }); canvas.setPointerCapture(event.pointerId); } }, options);
+    canvas.addEventListener("pointermove", (event) => {
+      const last = this.pointers.get(event.pointerId); if (!this.seated || !last) return;
+      const other = [...this.pointers].find(([id]) => id !== event.pointerId)?.[1], now = { x: event.clientX, y: event.clientY };
+      if (other) this.setFov(this.camera.fov * Math.hypot(last.x - other.x, last.y - other.y) / Math.max(1, Math.hypot(now.x - other.x, now.y - other.y)));
+      else {
+        const perPixel = this.camera.fov * Math.PI / 180 / Math.max(1, this.renderHeight);
+        this.yaw += (now.x - last.x) * perPixel; this.pitch += (now.y - last.y) * perPixel; this.look();
+      }
+      this.pointers.set(event.pointerId, now);
+    }, options);
+    for (const type of ["pointerup", "pointercancel"] as const) canvas.addEventListener(type, (event) => { this.pointers.delete(event.pointerId); }, options);
+    canvas.addEventListener("wheel", (event) => { if (!this.seated) return; event.preventDefault(); this.setFov(this.camera.fov * Math.exp(THREE.MathUtils.clamp(event.deltaY, -120, 120) * .0016)); }, { ...options, passive: false });
   }
 
   setFollow(id: string | null): void {
@@ -213,7 +288,14 @@ export class Scene3D {
     ray.setFromCamera(ndc, this.camera);
     const hits = ray.intersectObjects(this.aircraftLayer.children, true);
     if (hits.length === 0) {
-      this.onSelect(null);
+      // Distant aircraft are only a few pixels wide, so a near miss counts too.
+      let nearest: string | null = null, best = 22;
+      for (const [id, mesh] of this.meshes) {
+        this.tmp.copy(mesh.position).project(this.camera); if (Math.abs(this.tmp.z) > 1) continue;
+        const distance = Math.hypot((this.tmp.x - ndc.x) * rect.width / 2, (this.tmp.y - ndc.y) * rect.height / 2);
+        if (distance < best) { best = distance; nearest = id; }
+      }
+      this.onSelect(nearest);
       return;
     }
     let obj: THREE.Object3D | null = hits[0]!.object;
@@ -246,7 +328,9 @@ export class Scene3D {
       mesh.position.set(wx(ac.pos.x), groundY, wz(ac.pos.y));
       mesh.rotation.y = ((90 - ac.hdg) * Math.PI) / 180;
       const isSel = ac.id === selected;
-      mesh.scale.setScalar(1);
+      // Seen from far above, aircraft grow a little. Tower and chase view keep the true size.
+      const pixels = ac.lengthM * this.renderHeight / (2 * Math.max(1, this.camera.position.distanceTo(mesh.position)) * Math.tan(this.camera.fov * Math.PI / 360));
+      mesh.scale.setScalar(this.seated || this.view === "follow" ? 1 : THREE.MathUtils.clamp(26 / pixels, 1, 1.7));
       updateAircraftModel(mesh, ac, dtReal, world.idx.def.elevationM, world.time);
       void isSel;
     }
@@ -316,7 +400,13 @@ export class Scene3D {
       this.routeLine.geometry.setDrawRange(0, count); attribute.needsUpdate = true;
     }
 
-    this.controls.update();
+    if (!this.seated) this.controls.update();
+    const sky = this.weather.update(world, this.camera, this.scene.fog as THREE.Fog), look = LIGHT_LOOKS[this.period];
+    if (this.sun) this.sun.intensity = look.sunlight * (1 - .72 * Math.min(1, sky.murk + sky.rain * .5));
+    if (this.hemisphere) this.hemisphere.intensity = look.skyLight * (1 + .25 * sky.murk - .15 * sky.rain);
+    if (this.halos) { this.halos.opacity = Math.max(this.period === "night" ? .9 : this.period === "dusk" ? .35 : 0, Math.min(.6, sky.murk * .9)); this.halos.visible = this.halos.opacity > .02; }
+    this.camera.updateMatrixWorld();
+    this.lights.update(world, this.meshes, this.camera, this.period, sky, this.renderer.getPixelRatio());
     this.renderer.render(this.scene, this.camera);
     this.updateLabels(world, selected);
     void dtReal;
@@ -363,7 +453,7 @@ export class Scene3D {
       occupied.push({ x, y, width });
       el.style.display = "flex"; el.style.setProperty("--leader-height", `${8 + Math.max(0, anchorY - y)}px`);
       el.style.transform = `translate(-50%, -100%) translate(${x}px, ${y}px)`;
-      el.className = `ac-label${ac.id === selected ? " sel" : ""}${conflict ? " conflict" : ""}`;
+      el.className = `ac-label ${ac.kind}${ac.id === selected ? " sel" : ""}${conflict ? " conflict" : ""}`;
       const cs = el.firstElementChild as HTMLElement;
       const meta = el.lastElementChild as HTMLElement;
       if (cs.textContent !== ac.callsign) cs.textContent = ac.callsign;
@@ -387,7 +477,7 @@ export class Scene3D {
     if (this.resizeFrame !== null) cancelAnimationFrame(this.resizeFrame);
     this.renderer.domElement.removeEventListener("click", this.boundClick);
     this.renderer.domElement.removeEventListener("pointerdown", this.boundPointerDown);
-    this.controls.dispose();
+    this.controls.dispose(); this.lookEvents.abort();
     const geometries = new Set<THREE.BufferGeometry>();
     const materials = new Set<THREE.Material>();
     const textures = new Set<THREE.Texture>();

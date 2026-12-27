@@ -2,6 +2,14 @@
 
 Versionen folgen dem Muster Major.Minor.Patch. Bis auf Weiteres erhöht jede neue Version nur den Patch. Die Nummer steht in `atc-sim/package.json`.
 
+## 0.2.3 (2026-12-27)
+
+- „Turm“ zeigt den Blick aus dem Turm auf die Piste. Ziehen dreht den Kopf, das Mausrad zoomt wie ein Fernglas.
+- Die Turmposition in den Flughafendaten ist jetzt freiwillig. Ohne sie zeigt „Turm“ wie bisher den ganzen Flughafen.
+- Die bisherige Ansicht heißt „Überblick“ (F4).
+- Flugzeuge sind leichter zu erkennen: Landescheinwerfer, Blitzer und Positionslichter, kräftigere Schilder mit Pfeil und Farbe für An- und Abflug, von oben etwas größere Modelle. Ein Klick knapp daneben wählt sie auch aus.
+- Wetter mit Dunst, Nebel und Regen in mehreren Schichten und im Seed-Modus, samt Regengeräusch. Es verändert nur Bild und Ton, keine Regeln.
+
 ## 0.2.2 (2026-12-27)
 
 - Triebwerke je nach Typ, Phase und Entfernung: Leerlauf, Rollen, Startschub, Anflug, Aufsetzen und Schubumkehr, mit Richtung und Dopplereffekt.

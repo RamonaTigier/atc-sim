@@ -65,14 +65,15 @@ export function doppler(approachMs: number): number {
   return Math.abs(approachMs) > 180 ? 1 : 343 / (343 - Math.max(-130, Math.min(130, approachMs)));
 }
 
-export interface AmbienceInput { cameraHeightM: number; apronDistanceM: number; windKt: number; period: LightPeriod; /** Airspeed when flying along, otherwise 0. */ airflowMs: number }
-export interface Ambience { birds: number; crickets: number; grass: number; apron: number; wind: number; windHz: number; airflow: number }
+export interface AmbienceInput { cameraHeightM: number; apronDistanceM: number; windKt: number; period: LightPeriod; /** Airspeed when flying along, otherwise 0. */ airflowMs: number; /** 0 to 1 */ rain: number }
+export interface Ambience { rain: number; birds: number; crickets: number; grass: number; apron: number; wind: number; windHz: number; airflow: number }
 
 /** Near the ground the airport is alive. Higher up it fades and only wind remains. */
-export function ambienceFor({ cameraHeightM, apronDistanceM, windKt, period, airflowMs }: AmbienceInput): Ambience {
+export function ambienceFor({ cameraHeightM, apronDistanceM, windKt, period, airflowMs, rain }: AmbienceInput): Ambience {
   const height = Math.max(0, cameraHeightM), near = 1 / (1 + Math.pow(height / 300, 1.5)), high = height / (height + 700), wind = Math.min(1, windKt / 30);
   return {
-    birds: period === "day" ? Math.pow(near, 1.3) * (1 - wind * .5) : period === "dusk" ? near * .3 : 0,
+    rain: rain * (.35 + .65 * near) * Math.min(1, Math.max(0, (1500 - height) / 600)),
+    birds: (1 - Math.min(1, rain * 1.6)) * (period === "day" ? Math.pow(near, 1.3) * (1 - wind * .5) : period === "dusk" ? near * .3 : 0),
     crickets: period === "night" ? near * .7 : period === "dusk" ? near * .35 : 0,
     grass: near * (.15 + wind * .6),
     apron: near / (1 + apronDistanceM / 500) * (period === "night" ? .55 : 1),
