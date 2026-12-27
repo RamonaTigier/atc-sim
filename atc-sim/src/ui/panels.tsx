@@ -133,7 +133,7 @@ export function Operations({ world, snap, onPick, onPlan, onInspect, readOnly = 
   const occupant = snap.aircraft.find((ac) => ac.id === snap.runwayOccupant || ac.phase === "approach" && ac.landCleared);
   const wake = Math.max(0, ...snap.aircraft.filter((ac) => ac.phase === "hold_short" || ac.phase === "approach" && !ac.landCleared).map((ac) => wakeRemaining(world, ac)));
   const inbound = snap.aircraft.map((ac) => ({ ac, eta: arrivalETA(ac, world.idx) })).filter((item) => item.eta !== null).sort((a, b) => a.eta! - b.eta!).slice(0, 3);
-  const predictions = predictConflicts(snap.aircraft, world.windDirDeg, world.windKt);
+  const predictions = world.idx.radio.service === "info" ? [] : predictConflicts(snap.aircraft, world.windDirDeg, world.windKt);
   const closure = snap.operations.find((event) => event.kind === "inspection" && (event.stage === "active" || event.stage === "pending"));
   const wind = runwayWind(snap.weather, world.idx.runway.hdg);
   return <div className="operations"><div className={`runway-state ${closure ? "closed" : occupant || wake > 0 ? "occupied" : ""}`}><span className="status-dot" /> RWY {world.idx.runway.id} · {closure ? closure.stage === "active" ? T.status.closed(fmtDuration(closure.endsAt! - snap.time)) : T.status.closing : occupant ? `${occupant.callsign} ${occupant.phase === "approach" ? T.status.reserved : T.status.occupied}` : wake > 0 ? T.status.wake(Math.ceil(wake)) : T.status.free}</div>

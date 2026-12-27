@@ -125,7 +125,7 @@ const OPERATIONS: LevelDef = {
   ],
 };
 
-/** Small aircraft at an airfield without control. Routes join base or final south of the field, away from the glider area. */
+/** Small aircraft at an airfield without control. They fly the circuit south of the field unless a route is given for a straight-in approach. */
 const light = (callsign: string, typeId: string, kind: "arr" | "dep", atMin: number, where: string, arrivalRoute?: string[]): FlightPlanDef => ({
   callsign, airline: callsign, typeId, kind, atMin, ...(kind === "dep" ? { standId: where } : { entryFix: where, arrivalRoute }),
 });
@@ -133,18 +133,18 @@ const FIELD_LESSON: LevelDef = {
   id: "heide-first", get name() { return T.level.heideFirst.name; }, get description() { return T.level.heideFirst.description; },
   airportId: "edld", startClockMin: 10 * 60, durationMin: 20, typicalMin: 9, runwayId: "26", wind: { dirDeg: 250, speedKt: 7 },
   maxAircraft: 4, targetMovements: 3, lesson: true,
-  flights: [light("D-EHXA", "SEP", "dep", 0, "P3"), light("D-EKWT", "SEPL", "arr", .5, "GLADBECK", ["F26"]), light("D-MXHD", "UL", "dep", 3, "P5")],
+  flights: [light("D-EHXA", "SEP", "dep", 0, "P3"), light("D-EKWT", "SEPL", "arr", .5, "DINSLAKEN"), light("D-MXHD", "UL", "dep", 3, "P5")],
 };
 const FIELD_WEEKEND: LevelDef = {
   id: "heide-weekend", get name() { return T.level.heideWeekend.name; }, get description() { return T.level.heideWeekend.description; },
   airportId: "edld", startClockMin: 13 * 60 + 30, durationMin: 34, typicalMin: 26, runwayId: "26", wind: { dirDeg: 240, speedKt: 9 },
   maxAircraft: 10, targetMovements: 12, sky: [{ atMin: 0, visibilityM: 16000, rain: 0 }],
   flights: [
-    light("D-EQHA", "SEP", "dep", 0, "P3"), light("D-EXWN", "SEPL", "arr", .5, "GLADBECK", ["F26"]), light("D-MQXB", "UL", "arr", 1.5, "BOTTROP", ["B26", "F26"]),
-    light("D-MHXK", "UL", "dep", 2.5, "W1"), light("D-GXQT", "MEP", "arr", 5, "DORSTEN", ["F26"]), light("D-EWQX", "SEP", "dep", 6, "P1"),
-    light("D-EXKQ", "SEP", "arr", 7.5, "GLADBECK", ["F26"]), light("D-EQXV", "SEPL", "dep", 9.5, "W2"), light("D-EYXH", "SEPL", "arr", 10, "DORSTEN", ["F26"]),
-    light("D-MXWQ", "UL", "arr", 12, "BOTTROP", ["B26", "F26"]), light("D-GQXA", "MEP", "dep", 14, "P4"), light("D-EXHY", "SEP", "arr", 15.5, "GLADBECK", ["F26"]),
-    light("D-MYXD", "UL", "dep", 17, "W1"), light("D-EQWX", "SEP", "arr", 18.5, "DORSTEN", ["F26"]),
+    light("D-EQHA", "SEP", "dep", 0, "P3"), light("D-EXWN", "SEPL", "arr", .5, "DINSLAKEN"), light("D-MQXB", "UL", "arr", 1.5, "BOTTROP"),
+    light("D-MHXK", "UL", "dep", 2.5, "W1"), light("D-GXQT", "MEP", "arr", 4.5, "DORSTEN", ["F26"]), light("D-EWQX", "SEP", "dep", 6, "P1"),
+    light("D-EXKQ", "SEP", "arr", 7, "DINSLAKEN"), light("D-EYXH", "SEPL", "arr", 8, "DINSLAKEN"), light("D-EQXV", "SEPL", "dep", 9.5, "W2"),
+    light("D-MXWQ", "UL", "arr", 11, "BOTTROP"), light("D-EXHY", "SEP", "arr", 13, "DINSLAKEN"), light("D-GQXA", "MEP", "dep", 14, "P4"),
+    light("D-EQWX", "SEP", "arr", 15.5, "DINSLAKEN"), light("D-MYXD", "UL", "dep", 17, "W1"), light("D-GXWA", "MEP", "arr", 17.5, "GLADBECK", ["F26"]),
   ],
 };
 const FIELD_EAST: LevelDef = {
@@ -152,10 +152,10 @@ const FIELD_EAST: LevelDef = {
   airportId: "edld", startClockMin: 18 * 60 + 20, durationMin: 30, typicalMin: 22, runwayId: "08", wind: { dirDeg: 100, speedKt: 10 },
   maxAircraft: 10, targetMovements: 9, sky: [{ atMin: 0, visibilityM: 12000, rain: 0 }, { atMin: 14, visibilityM: 6500, rain: .15 }],
   flights: [
-    light("D-EXQB", "SEPL", "arr", 0, "DINSLAKEN", ["F08"]), light("D-EHQX", "SEP", "dep", .5, "P2"), light("D-GXWK", "MEP", "arr", 2.5, "BOTTROP", ["B08", "F08"]),
-    light("D-MXQY", "UL", "dep", 3.5, "W2"), light("D-EQKX", "SEP", "arr", 5, "DINSLAKEN", ["F08"]), light("D-EXYW", "SEPL", "dep", 7.5, "P4"),
-    light("D-MQHX", "UL", "arr", 8, "BOTTROP", ["B08", "F08"]), light("D-EWXH", "SEP", "arr", 10.5, "DINSLAKEN", ["F08"]), light("D-GQXH", "MEP", "dep", 12, "P1"),
-    light("D-EYQX", "SEP", "dep", 13.5, "W1"), light("D-EXVQ", "SEPL", "arr", 14, "BOTTROP", ["B08", "F08"]),
+    light("D-EXQB", "SEPL", "arr", 0, "GLADBECK"), light("D-EHQX", "SEP", "dep", .5, "P2"), light("D-GXWK", "MEP", "arr", 2.5, "DINSLAKEN", ["F08"]),
+    light("D-MXQY", "UL", "dep", 3.5, "W2"), light("D-EQKX", "SEP", "arr", 5, "GLADBECK"), light("D-EXYW", "SEPL", "dep", 7.5, "P4"),
+    light("D-MQHX", "UL", "arr", 8, "BOTTROP"), light("D-EWXH", "SEP", "arr", 10.5, "GLADBECK"), light("D-GQXH", "MEP", "dep", 12, "P1"),
+    light("D-EYQX", "SEP", "dep", 13.5, "W1"), light("D-EXVQ", "SEPL", "arr", 14, "BOTTROP"),
   ],
 };
 

@@ -1,3 +1,5 @@
+import { getType } from "./data/aircraft-types";
+import { circuitLeg } from "./sim/circuit";
 import type { Aircraft, Phase } from "./sim/types";
 import { NM, toFt, toKt } from "./sim/units";
 import { T } from "./i18n";
@@ -33,6 +35,7 @@ export const phaseLabel = (ac: Aircraft): string => {
   if (ac.airHolding) return T.phase.airHolding;
   if (ac.blockedBy && ac.phase !== "taxi_ready") return T.phase.yielding;
   if (ac.holding && (ac.phase === "taxi_out" || ac.phase === "taxi_in")) return T.phase.holding;
+  if (ac.phase === "arrival" && ac.pilot && getType(ac.typeId).light) return T.phase[circuitLeg(ac) ?? "straightIn"];
   return T.phase[ac.phase];
 };
 

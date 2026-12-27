@@ -1,3 +1,4 @@
+import { circuitOutline } from "../sim/circuit";
 import { useEffect, useMemo, useState } from "react";
 import { fmtAlt, fmtSpd } from "../format";
 import { isAirborne } from "../sim/aircraft";
@@ -65,7 +66,7 @@ export function Radar({ world, snap, onPick }: MapProps) {
   const base = world.idx.def.scenery ? 108 : 270, ringNm = world.idx.def.scenery ? 4 : 10, scale = base / zoom;
   const px = (x: number) => 160 + x / scale;
   const py = (y: number) => 105 - y / scale;
-  const predictions = useMemo(() => predictConflicts(air, world.windDirDeg, world.windKt), [snap, world]);
+  const predictions = useMemo(() => world.idx.radio.service === "info" ? [] : predictConflicts(air, world.windDirDeg, world.windKt), [snap, world]);
   const placed: { x: number; y: number }[] = [];
   const labels = new Map<string, { x: number; y: number }>();
   for (const ac of [...air].sort((a, b) => Number(b.id === snap.selectedId) - Number(a.id === snap.selectedId))) {
@@ -80,7 +81,7 @@ export function Radar({ world, snap, onPick }: MapProps) {
   return <div className="panel radar"><div className="panel-title"><span>{T.map.radar} <small>{T.map.radarCount(air.length, ringNm / zoom)}</small></span><button className="map-expand" onClick={() => setZoom((z) => z === 1 ? 2 : 1)}>{zoom === 1 ? T.map.zoomIn : T.map.zoomOut}</button></div>
     <svg viewBox="0 0 320 210" aria-label={T.map.radarHelp}>
       {[1, 2].map((ring) => <circle key={ring} cx="160" cy="105" r={ringNm * 1852 / base * ring} className="radar-ring" />)}
-      <path d="M0 105H320 M160 0V210" className="radar-axis" /><path d="M156 105H164" className="radar-runway" />
+      <path d="M0 105H320 M160 0V210" className="radar-axis" />{world.idx.radio.service === "info" && world.idx.runway.circuit && <polygon className="radar-circuit" points={circuitOutline(world.idx).map((p) => `${px(p.x)},${py(p.y)}`).join(" ")} />}<path d="M156 105H164" className="radar-runway" />
       {[...world.idx.fixes.values()].map((fix) => <g key={fix.name} className="radar-fix"><path d={`M${px(fix.pos.x)} ${py(fix.pos.y)-3}l3 6h-6z`} /><text x={px(fix.pos.x) + (px(fix.pos.x) > 270 ? -5 : 5)} y={py(fix.pos.y)+3} textAnchor={px(fix.pos.x) > 270 ? "end" : "start"}>{fix.name}</text></g>)}
       {selected?.route && isAirborne(selected) && <polyline className="radar-route" points={selected.route.points.map((p) => `${px(p.x)},${py(p.y)}`).join(" ")} />}
       {predictions.map((p) => { const a = air.find((a) => a.id === p.a)!, b = air.find((a) => a.id === p.b)!; return <path key={`${p.a}|${p.b}`} className="radar-prediction" d={`M${px(a.pos.x)} ${py(a.pos.y)}L${px(b.pos.x)} ${py(b.pos.y)}`} />; })}

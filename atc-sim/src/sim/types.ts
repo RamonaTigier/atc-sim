@@ -45,7 +45,7 @@ export interface AircraftTypeDef {
   lengthM: number;
   shape: "narrow" | "wide" | "turboprop" | "light";
   /** Small aircraft: fly lower and slower and stay close to the field */
-  light?: { cruiseKt: number; wing: "high" | "low"; engines: 1 | 2; spanM: number };
+  light?: { cruiseKt: number; massKg: number; wing: "high" | "low"; engines: 1 | 2; spanM: number };
 }
 
 export type NodeKind = "taxi" | "stand" | "apron" | "exit" | "holding" | "lineup";
@@ -107,8 +107,8 @@ export interface RunwayDef {
   /** Holding point and line-up position of this direction. Default: the only nodes of that kind. */
   holding?: string;
   lineup?: string;
-  /** Visual circuit, flown after a go-around. Without it the wide instrument pattern applies. */
-  circuit?: { side: "left" | "right"; altFt: number };
+  /** Visual circuit for small aircraft. From directFromKg on they come straight in. Without a circuit the wide instrument pattern applies. */
+  circuit?: { side: "left" | "right"; altFt: number; directFromKg?: number };
   /** Procedures of this direction, if they differ from the airport's */
   arrival?: AirportDef["arrival"];
   departure?: string[];
@@ -327,6 +327,11 @@ export interface PilotState {
   finalCalled: boolean;
   /** Flying a full circle for spacing until then */
   orbitUntil: number;
+  /** Where the circuit turns base, in metres before the threshold. Null for a straight-in approach. */
+  baseM: number | null;
+  /** Aircraft this pilot follows on an extended downwind leg */
+  extendingFor: string | null;
+  downwindCalled: boolean;
 }
 
 export interface Route {

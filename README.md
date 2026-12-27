@@ -18,7 +18,7 @@
 - **Sicherheitsprüfungen**: Pistenbelegung, reservierte Landungen, Wirbelschleppen-Abstand und Reserve im Startfenster. Unzulässige Freigaben werden abgefangen und mit Grund erklärt.
 - **Pistenplan mit Vergleich**: Reihenfolge von Anflügen und Abflügen durch Ziehen ändern, voraussichtliche Belegung und Verspätung vergleichen. Noch nicht freigegebene Flüge lassen sich folgenlos probeweise tauschen.
 - **Betriebsereignisse**: Pistenkontrollen und Böen werden angekündigt. Kontrollen kannst du in eine Lücke vorziehen. Seitenwindgrenzen hängen von Pistenrichtung und Flugzeugtyp ab.
-- **Zwei Plätze**: der erfundene Flughafen Kestrel und der echte Flugplatz Schwarze Heide (EDLD) mit seinen Gebäuden, Betrieb auf 08 und 26 und Kleinflugzeugen.
+- **Zwei Plätze**: der erfundene Flughafen Kestrel und der echte Flugplatz Schwarze Heide (EDLD) mit seinen Gebäuden, Betrieb auf 08 und 26, Platzrunde und Kleinflugzeugen.
 - **12 Schichten und Seed-Modus**: von der ersten Landung über eine dichte Kurzschicht von etwa 14 Minuten bis zu Verkehrswellen und drei Anflugströmen. Gleicher Seed bedeutet gleicher Flugplan, Bestwerte werden je Seed und Regelversion gespeichert.
 - **Spielstände**: Laufende Schichten werden automatisch gespeichert und gehen an exakt derselben Stelle weiter.
 - **Auswertung und Wiederholung**: Bewertung nach Umfang, Sicherheit und Verspätung, Verspätungsgründe je Flug, jede Aktion einzeln abspielbar und als JSON exportierbar.
@@ -26,7 +26,7 @@
 - **Funk zum Hören**: Lotse und Crews sprechen auf Deutsch oder Englisch, mit Knacken und Rauschen. Deine eigene Stimme wählst du im Startmenü, jedes Flugzeug behält seine.
 - **Funkbetrieb nach Flughafengröße**: Info-Platz ohne Freigaben, kleiner Turm auf einer Frequenz, regional oder international mit Delivery, dazu ATIS. Die Frequenzen stehen in den Flughafendaten.
 - **Klang des Flughafens**: Triebwerke je nach Typ, Schub und Entfernung, dazu Vögel, Vorfeld, Grillen und Wind passend zur Kamerahöhe. Alles entsteht im Browser, ohne Tondateien.
-- **Blick aus dem Turm und Wetter**: Umschauen und Zoomen wie mit einem Fernglas, Dunst, Nebel und Regen. Das Wetter ändert nur Bild und Ton.
+- **Blick aus dem Turm und Wetter**: Der Blick folgt dem gewählten Flugzeug. Umschauen und Zoomen wie mit einem Fernglas, Dunst, Nebel und Regen. Das Wetter ändert nur Bild und Ton.
 - **Zwei Sprachen**: Deutsch ist voreingestellt, Englisch lässt sich im Startmenü wählen.
 - **Inhalte als Daten**: Flughäfen und Schichten sind reine Datendateien, siehe [Anleitung für Inhalte](docs/CONTENT-GUIDE.md).
 

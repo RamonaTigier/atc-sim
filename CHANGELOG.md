@@ -2,6 +2,15 @@
 
 Versionen folgen dem Muster Major.Minor.Patch. Bis auf Weiteres erhöht jede neue Version nur den Patch. Die Nummer steht in `atc-sim/package.json`.
 
+## 0.2.6 (2026-12-27)
+
+- Platzrunde auf Schwarze Heide: Ultraleichte und Einmotorige fliegen südlich um den Platz, in 1200 ft über Meer, für Piste 08 und 26. Flugzeuge ab 2 t kommen direkt.
+- Piloten melden den Gegenanflug. Ist der Vordermann zu nah, verlängern sie ihn und sagen, wem sie folgen.
+- Der Turmblick dreht sich zum ausgewählten Flugzeug und bleibt an ihm, bis du selbst ziehst. „Turm“ oder F1 holt den Blick zurück.
+- Flugliste und Verkehrshinweise nennen Gegenanflug, Queranflug und direkten Anflug, das Radar zeigt die Platzrunde.
+- Die Schichten „Wochenende“ und „Ostwind“ haben neue Anflugwege, „Wochenende“ hat einen Flug mehr.
+- An Info-Plätzen entfällt die Radarwarnung zu knappen Abständen, dort halten Piloten selbst Abstand.
+
 ## 0.2.5 (2026-12-27)
 
 - Neuer Platz: Schwarze Heide (EDLD) als Info-Platz „Dinslaken Radio“ auf 122.705 MHz, mit Betrieb auf Piste 08 und 26.

@@ -16,6 +16,12 @@ export type ViewMode = "tower" | "overview" | "follow" | "top";
 const EYE_M = 1.5;
 const FOV = 48, TOWER_FOV = 58, MIN_FOV = 7, MAX_FOV = 70;
 
+/** Direction from the eye to a point in the scene */
+export function gazeAt(eye: { x: number; y: number; z: number }, point: { x: number; y: number; z: number }): { yaw: number; pitch: number } {
+  const x = point.x - eye.x, y = point.y - eye.y, z = point.z - eye.z;
+  return { yaw: Math.atan2(-x, -z), pitch: Math.atan2(y, Math.hypot(x, z)) };
+}
+
 /** Where the camera hears from: scene coordinates, height above the field, direction to its right. */
 export interface Listener { x: number; z: number; height: number; rightX: number; rightZ: number; followId: string | null }
 
@@ -78,6 +84,10 @@ export class Scene3D {
   /** Looking out of the tower: the camera stays put and only turns and zooms. */
   private seated = false;
   private yaw = 0;
+  /** Aircraft the head turns to and stays on, until the player looks around */
+  private gazeId: string | null = null;
+  /** Selection the view has already reacted to */
+  private gazedSelection: string | null = null;
   private pitch = 0;
   private pointers = new Map<number, { x: number; y: number }>();
   private lookEvents = new AbortController();
@@ -185,6 +195,7 @@ export class Scene3D {
   }
 
   setView(view: ViewMode): void {
+    const stayed = this.seated && view === "tower";
     this.view = view;
     this.camera.up.set(0, 1, 0);
     this.controls.enableRotate = view !== "top";
@@ -197,7 +208,10 @@ export class Scene3D {
     if (this.seated) {
       this.controls.enabled = false;
       this.camera.position.set(wx(tower!.pos.x), tower!.heightM + EYE_M, wz(tower!.pos.y));
-      this.faceRunway();
+      const chosen = this.followId && this.world.aircraft.has(this.followId) ? this.followId : null;
+      this.gazeId = chosen; this.gazedSelection = this.followId;
+      if (!chosen) this.faceRunway();
+      else if (!stayed) this.gaze(1);
       return;
     }
     if (view === "tower" || view === "overview") {
@@ -234,6 +248,12 @@ export class Scene3D {
     this.yaw = runwayYaw(this.world.idx.def.tower!.pos, threshold, end, 2 * Math.atan(Math.tan(vertical) * this.camera.aspect)); this.pitch = .03;
     this.look();
   }
+  /** Turns towards the chosen aircraft. Share 1 looks there at once. */
+  private gaze(share: number): void {
+    const ac = this.gazeId ? this.world.aircraft.get(this.gazeId) : null; if (!ac) { this.gazeId = null; return; }
+    const { yaw, pitch } = gazeAt(this.camera.position, { x: wx(ac.pos.x), y: Math.max(0, ac.altM - this.world.idx.def.elevationM) + ac.lengthM * .1, z: wz(ac.pos.y) });
+    this.yaw += Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)) * share; this.pitch += (pitch - this.pitch) * share; this.look();
+  }
   private look(): void {
     this.pitch = THREE.MathUtils.clamp(this.pitch, -1.2, 1.2);
     this.camera.rotation.set(this.pitch, this.yaw, 0, "YXZ");
@@ -253,6 +273,7 @@ export class Scene3D {
       if (other) this.setFov(this.camera.fov * Math.hypot(last.x - other.x, last.y - other.y) / Math.max(1, Math.hypot(now.x - other.x, now.y - other.y)));
       else {
         const perPixel = this.camera.fov * Math.PI / 180 / Math.max(1, this.renderHeight);
+        if (Math.hypot(event.clientX - this.pointerStart.x, event.clientY - this.pointerStart.y) > 5) this.gazeId = null;
         this.yaw += (now.x - last.x) * perPixel; this.pitch += (now.y - last.y) * perPixel; this.look();
       }
       this.pointers.set(event.pointerId, now);
@@ -409,6 +430,10 @@ export class Scene3D {
     }
 
     if (!this.seated) this.controls.update();
+    else {
+      if (selected !== this.gazedSelection) { this.gazedSelection = selected; this.gazeId = selected; }
+      if (this.gazeId) this.gaze(1 - Math.exp(-dtReal * 5));
+    }
     const sky = this.weather.update(world, this.camera, this.scene.fog as THREE.Fog), look = LIGHT_LOOKS[this.period];
     if (this.sun) this.sun.intensity = look.sunlight * (1 - .72 * Math.min(1, sky.murk + sky.rain * .5));
     if (this.hemisphere) this.hemisphere.intensity = look.skyLight * (1 + .25 * sky.murk - .15 * sky.rain);

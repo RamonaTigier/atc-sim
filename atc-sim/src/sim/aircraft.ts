@@ -1,6 +1,7 @@
 import { getType } from "../data/aircraft-types";
 import { alongRunway, bearingToThreshold, glideAltM, lateralOffset, pickExit, routeFrom } from "./airport";
 import type { SimEnv } from "./env";
+import { BASE_M, goAroundPoints, joiningPoints, joinsCircuit } from "./circuit";
 import { makeRoute } from "./route";
 import { advanceGround, exitRoute, releaseGround, taxiRoute } from "./ground";
 import { runwayCollisionAhead, runwayErrorReason } from "./runway";
@@ -95,8 +96,8 @@ export function goAround(ac: Aircraft, env: SimEnv): void {
   const point = (along: number, side: number) => ({ x: threshold.x + dir.x * along + normal.x * side, y: threshold.y + dir.y * along + normal.y * side });
   const { circuit } = env.idx.runway, light = getType(ac.typeId).light;
   if (circuit && light) {
-    const side = circuit.side === "left" ? 1700 : -1700;
-    ac.route = makeRoute([ac.pos, point(Math.max(alongRunway(env.idx, ac.pos) + 600, 2600), 0), point(2900, side * .3), point(2900, side), point(-3600, side), point(-4300, side * .5), point(-4300, 0)]);
+    ac.route = makeRoute([ac.pos, ...goAroundPoints(env.idx, ac.pos)]);
+    if (ac.pilot) Object.assign(ac.pilot, { baseM: BASE_M, extendingFor: null, downwindCalled: false, orbitUntil: 0 });
   } else ac.route = makeRoute([ac.pos, point(6000, 0), point(6000, 9000), point(-18000, 9000), point(-18000, 2000), point(-14000, 0)]);
   ac.clearedHdg = null;
   ac.clearedAltM = ft(circuit && light ? circuit.altFt : 3000);
@@ -387,7 +388,7 @@ function baseAircraft(env: SimEnv, spec: SpawnSpec, type: AircraftTypeDef): Airc
     phase: "parked",
     controller: spec.kind === "dep" ? env.mode === "standard" && env.idx.radio.has("DEL") ? "DEL" : "GND" : "APP",
     routeCleared: false,
-    pilot: env.idx.radio.service === "info" ? { requestedAt: null, informed: false, missed: false, known: [], waitUntil: env.time + 6, finalCalled: false, orbitUntil: 0 } : null,
+    pilot: env.idx.radio.service === "info" ? { requestedAt: null, informed: false, missed: false, known: [], waitUntil: env.time + 6, finalCalled: false, orbitUntil: 0, baseM: null, extendingFor: null, downwindCalled: false } : null,
     pendingClearance: null,
     pendingHandoff: null,
     touchdownAt: null,
@@ -422,12 +423,13 @@ export function spawnArrival(env: SimEnv, spec: SpawnSpec): Aircraft {
   const idx = env.idx;
   const entryName = spec.entryFix ?? idx.def.arrival.entryFix;
   const entry = idx.fixes.get(entryName);
-  const routeNames = spec.arrivalRoute ?? [idx.def.arrival.iafFix];
+  const circuit = idx.radio.service === "info" && joinsCircuit(idx, spec.typeId), routeNames = spec.arrivalRoute ?? (circuit ? [] : [idx.def.arrival.iafFix]);
   const fixes = routeNames.map((name) => idx.fixes.get(name));
-  if (!entry || fixes.some((fix) => !fix) || fixes.length === 0) throw new Error(T.error.arrivalRoute(entryName, routeNames.join(" → ")));
-  const points = [entry.pos, ...fixes.map((fix) => fix!.pos)];
+  if (!entry || fixes.some((fix) => !fix) || fixes.length === 0 && !circuit) throw new Error(T.error.arrivalRoute(entryName, routeNames.join(" → ")));
+  const points = [entry.pos, ...fixes.map((fix) => fix!.pos), ...(circuit ? joiningPoints(idx) : [])];
   const type = getType(spec.typeId);
   const ac = baseAircraft(env, spec, type);
+  if (ac.pilot && circuit) ac.pilot.baseM = BASE_M;
   ac.pos = { ...entry.pos };
   ac.altM = ft(spec.initialAltFt ?? (type.light ? 1500 : 6000));
   ac.hdg = bearing(points[0]!, points[1]!);

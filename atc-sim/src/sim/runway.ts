@@ -1,5 +1,6 @@
+import { circuitLeg, trackToThreshold } from "./circuit";
 import { getType } from "../data/aircraft-types";
-import { alongRunway, distanceToThreshold, lateralOffset } from "./airport";
+import { alongRunway, lateralOffset } from "./airport";
 import type { SimEnv } from "./env";
 import type { Aircraft } from "./types";
 import { ft, kt, nm } from "./units";
@@ -50,7 +51,7 @@ export function departureWindowEstimates(env: SimEnv, ac: Aircraft): DepartureWi
   if (ac.kind !== "dep" || ac.phase !== "hold_short" && ac.phase !== "lineup") return [];
   const preparationSec = departurePreparationSec(env, ac);
   const releaseSec = 100 / (ft(getType(ac.typeId).climbFpm) / 60);
-  return env.aircraftList().filter((other) => other.id !== ac.id && other.kind === "arr" && other.phase === "approach")
+  return env.aircraftList().filter((other) => other.id !== ac.id && other.kind === "arr" && (other.phase === "approach" || circuitLeg(other) === "base"))
     .map((other) => {
       const arrivalInSec = approachRunwayETA(env, other);
       const arrivalSpeed = Math.max(other.gs, groundSpeedFor(env, kt(getType(other.typeId).vappKt)));
@@ -74,7 +75,7 @@ export function departurePreparationSec(env: SimEnv, ac: Aircraft): number {
 /** Earliest plausible threshold arrival: the larger of current ground speed and the type's approach speed converted to ground speed. */
 export function approachRunwayETA(env: SimEnv, ac: Aircraft): number {
   const speed = Math.max(ac.gs, groundSpeedFor(env, kt(getType(ac.typeId).vappKt)));
-  return distanceToThreshold(env.idx, ac.pos) / Math.max(1, speed);
+  return trackToThreshold(env.idx, ac) / Math.max(1, speed);
 }
 
 /**

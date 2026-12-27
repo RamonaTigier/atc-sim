@@ -1,3 +1,4 @@
+import { circuitLeg, trackToThreshold } from "./circuit";
 import { alongRunway, distanceToThreshold, findTaxiPath, usableExit } from "./airport";
 import type { SimEnv } from "./env";
 import { goAround, isAirborne, routeViaFix } from "./aircraft";
@@ -20,10 +21,10 @@ const hands = (ac: Aircraft, env: SimEnv) => env.idx.radio.service === "info" ||
 /** Traffic worth mentioning to a pilot who has not seen it and has not been told. */
 export function unseenTraffic(ac: Aircraft, env: SimEnv): Aircraft[] {
   if (!ac.pilot || !["taxi_out", "hold_short", "arrival", "approach"].includes(ac.phase)) return [];
-  const { idx } = env, own = distanceToThreshold(idx, ac.pos);
+  const { idx } = env, own = trackToThreshold(idx, ac);
   return env.aircraftList().filter((other) => other.id !== ac.id && ["arrival", "approach"].includes(other.phase) && !awareOf(ac, other) &&
-    (ac.kind === "dep" ? distanceToThreshold(idx, other.pos) < 16_000 : distanceToThreshold(idx, other.pos) < own && own - distanceToThreshold(idx, other.pos) < 12_000))
-    .sort((a, b) => ac.kind === "dep" ? distanceToThreshold(idx, a.pos) - distanceToThreshold(idx, b.pos) : distanceToThreshold(idx, b.pos) - distanceToThreshold(idx, a.pos)).slice(0, 2);
+    (ac.kind === "dep" ? trackToThreshold(idx, other) < 16_000 : trackToThreshold(idx, other) < own && own - trackToThreshold(idx, other) < 12_000))
+    .sort((a, b) => ac.kind === "dep" ? trackToThreshold(idx, a) - trackToThreshold(idx, b) : trackToThreshold(idx, b) - trackToThreshold(idx, a)).slice(0, 2);
 }
 
 function infoCommands(ac: Aircraft, env: SimEnv): CommandOption[] {
@@ -237,7 +238,7 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
       if (cmd.runwayId !== rwy) return reject(T.reject.activeRunway(rwy));
       if (ac.kind !== "arr") return reject(T.reject.departureApproach);
       if (ac.phase !== "arrival" && ac.phase !== "approach") return reject(T.reject.approachPhase);
-      if (alongRunway(idx, ac.pos) > -2500) return reject(T.reject.approachLate);
+      if (alongRunway(idx, ac.pos) > (ac.pilot?.baseM ? -1200 : -2500)) return reject(T.reject.approachLate);
       if (distanceToThreshold(idx, ac.pos) > 34000) return reject(T.reject.approachFar);
       ac.approach = { runwayId: cmd.runwayId, established: false };
       ac.airHolding = false;
@@ -358,7 +359,7 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
       const other = env.aircraftList().find((item) => item.id === cmd.about);
       if (!ac.pilot || !other || other.id === ac.id) return reject(T.reject.noTraffic);
       if (!ac.pilot.known.includes(other.id)) ac.pilot.known.push(other.id);
-      return { ok: true, seat: "INFO", radio: T.radio.traffic(other.callsign, Math.max(1, Math.round(distanceToThreshold(idx, other.pos) / 1000)), other.phase === "approach") };
+      return { ok: true, seat: "INFO", radio: T.radio.traffic(other.callsign, Math.max(1, Math.round(distanceToThreshold(idx, other.pos) / 1000)), T.radio.trafficAt[other.phase === "approach" ? "final" : circuitLeg(other) ?? "joining"]) };
     }
 
     case "holdAir": {

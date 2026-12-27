@@ -80,7 +80,7 @@ Piste (y=0)             E_A1 / E_A2 / E_A3 / E_A4
 - `holding`, `lineup`: Knoten dieser Richtung
 - `displacedM`: versetzte Schwelle. Gelandet wird dahinter, der Startlauf beginnt am Anfang der Piste
 - `arrival`, `departure`: Verfahren dieser Richtung statt der allgemeinen
-- `circuit: { side, altFt }`: Seite und Höhe der Platzrunde nach dem Durchstarten
+- `circuit: { side, altFt, directFromKg }`: Seite und Höhe (über Meer) der Platzrunde. An einem Info-Platz fliegen Kleinflugzeuge sie von selbst, ab `directFromKg` kommen sie direkt. Nach dem Durchstarten fliegen sie alle
 
 An Kanten begrenzt `runways: ["26"]` eine Rollrichtung auf eine Betriebsrichtung. `use: "dep"` an einer Parkposition hält sie für Abflüge frei. Pistenkontrollen (`kind: "inspection"`) gibt es bisher nur auf Kestrel.
 
@@ -160,6 +160,7 @@ Regeln:
 - `entryFix` / `arrivalRoute` / `initialAltFt` / `initialSpeedKt` ersetzen den Standardanflug. Die Route beginnt mit dem Punkt nach dem Einflug. Ohne Angabe gelten Einflug und Verfahren des Flughafens
 - `seed?: string` kennzeichnet wiederholbare Flugpläne. Der Generator in `sim/challenge.ts` erzeugt 12 Flüge aus Version und vereinheitlichtem Seed. Wer seine Regeln ändert, muss `CHALLENGE_VERSION` erhöhen
 - `airline` ist ein interner Name und bestimmt die Lackierung. Er wird nicht angezeigt und nicht übersetzt
+- Mit Platzrunde brauchen Kleinflugzeuge keine `arrivalRoute`, der `entryFix` sollte auf der Seite der Platzrunde und in Startrichtung hinter dem Platz liegen, damit der Einflug mit 45 Grad passt. Flugzeuge mit direktem Anflug nennen einen Punkt auf der Anfluglinie, zum Beispiel `["F26"]`
 - Kleinflugzeuge: `UL`, `SEP`, `SEPL` (Tiefdecker) und `MEP` (zweimotorig). Als Rufzeichen dient das Kennzeichen, zum Beispiel `D-EXWN`, im Funk wird es buchstabiert
 - Den Flugplan am besten nach `atMin` sortieren. Fällige Flüge werden einzeln geprüft, ein Abflug ohne freie Position blockiert also keine späteren Anflüge
 - Drei Stellschrauben für die Schwierigkeit: `maxAircraft` (gleichzeitiger Druck), Abstand der Flüge (`atMin`), `targetMovements` (Schwelle der Bewertung)

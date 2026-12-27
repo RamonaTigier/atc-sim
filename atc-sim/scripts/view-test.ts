@@ -6,7 +6,7 @@ import { restoreShift, saveShift } from "../src/sim/save";
 import type { Aircraft, LevelDef } from "../src/sim/types";
 import { World } from "../src/sim/world";
 import { lampsFor } from "../src/views/aircraft-lights";
-import { runwayYaw } from "../src/views/scene3d";
+import { gazeAt, runwayYaw } from "../src/views/scene3d";
 import { CLEAR_M, MIN_VISIBILITY_M, fogRange, skyAt } from "../src/views/sky";
 
 let passed = 0;
@@ -22,6 +22,13 @@ test("Turmblick: Piste passt ganz ins Bild oder die Schwelle bleibt am Rand sich
   const wide = runwayYaw(pos, threshold, end, 2.6); assert(Math.abs(Math.abs(angle(wide, threshold)) - Math.abs(angle(wide, end))) < 1e-9);
   // Mirrored runway direction and a tower on the other side work the same way.
   const south = runwayYaw({ x: 0, y: -500 }, end, threshold, 1); assert(Math.cos(south) > 0);
+});
+
+test("Turmblick: Richtung zum gewählten Flugzeug stimmt in alle Himmelsrichtungen und nach oben", () => {
+  const eye = { x: 100, y: 10, z: -50 }, deg = (rad: number) => Math.round(rad * 180 / Math.PI);
+  // Scene north is -z. The camera looks north at yaw 0 and turns left with growing yaw.
+  assert.deepEqual([[100, -550], [600, -50], [-400, -50]].map(([x, z]) => deg(gazeAt(eye, { x: x!, y: 10, z: z! }).yaw) + 0), [0, -90, 90]);
+  assert.equal(Math.abs(deg(gazeAt(eye, { x: 100, y: 10, z: 450 }).yaw)), 180); assert.equal(deg(gazeAt(eye, { x: 200, y: 110, z: -50 }).pitch), 45); assert(gazeAt(eye, { x: 130, y: 0, z: -50 }).pitch < 0);
 });
 
 test("Wetter: ohne Angabe klar, dazwischen gleitend, nie unter der Mindestsicht", () => {

@@ -24,7 +24,7 @@ Als Ausgangspunkt dauert eine Schicht etwa 6–10 reale Minuten, mit Pause, Zeit
 | Darstellung | Flugzeuge mit Größenunterschieden, Fahrwerk, Licht und Lage, Beläge, Tag- und Abendstimmung | Eigener Charakter des Flughafens, Material und Detailtiefe; Bodendienste hängen kaum am echten Zustand |
 | Ton | Signale, Funkstimmen mit Auswahl, Triebwerke, Umgebung nach Kamerahöhe, Lautstärken (seit 0.2.2) | Feinabstimmung nach Gehör |
 | Funk | Funkbetrieb nach Flughafengröße, ATIS, Delivery, Info-Platz (seit 0.2.4) | Flughafen mit mehreren Turmfrequenzen |
-| Flugplätze | Kestrel und seit 0.2.5 Schwarze Heide (EDLD) mit echten Umrissen, Betrieb auf 08 und 26, Kleinflugzeuge | Platzrunde (0.2.6), Segelflug (0.2.7), Alltag mit Betriebszeiten, Lärmschutz, Hubschrauber und Fallschirm (0.2.8) |
+| Flugplätze | Kestrel und seit 0.2.5 Schwarze Heide (EDLD) mit echten Umrissen, Betrieb auf 08 und 26, Kleinflugzeuge, seit 0.2.6 Platzrunde | Segelflug (0.2.7), Alltag mit Betriebszeiten, Lärmschutz, Hubschrauber und Fallschirm (0.2.8) |
 | Sicht | Turmblick, Flugzeuglichter, Dunst, Nebel und Regen als Optik (seit 0.2.3) | Schlechte Sicht mit Einfluss auf Abstände und Durchstarten |
 | Prüfung | 108 Logiktests aus der letzten Runde, Browserabläufe und Build bestanden | Zu wenig Belege zu Erstverständnis, Tempo und Lust auf mehr |
 

@@ -9,6 +9,9 @@ import { Rng } from "../src/sim/rng";
 import { restoreShift, saveShift } from "../src/sim/save";
 import { rateShift } from "../src/sim/scoring";
 import type { FlightPlanDef, LevelDef } from "../src/sim/types";
+import { circuitLeg, joinsCircuit } from "../src/sim/circuit";
+import { isAirborne } from "../src/sim/aircraft";
+import { alongRunway, lateralOffset } from "../src/sim/airport";
 import { World } from "../src/sim/world";
 import { spokenText } from "../src/ui/speech";
 
@@ -56,14 +59,36 @@ for (const level of shifts) test(`${level.id}: mit Auskünften Note S ohne Verst
   assert.equal(idle.status, "finished"); assert(!"SA".includes(grade(idle)), grade(idle));
 });
 
+test("Platzrunde: Ultraleichte und Einmotorige fliegen sie immer südlich, ab 2 t geht es direkt", () => {
+  assert.deepEqual(["UL", "SEP", "SEPL", "MEP"].map((id) => joinsCircuit(buildAirport(field, "26"), id)), [true, true, true, false]);
+  for (const level of shifts) {
+    const world = open(level), seen = new Map<string, Set<string>>();
+    for (let i = 0; world.status === "running" && i < 40_000; i++) {
+      world.step(); if (i % 20) continue; botTick(world);
+      for (const ac of world.aircraftList()) if (ac.kind === "arr" && isAirborne(ac)) {
+        const leg = circuitLeg(ac) ?? ac.phase, legs = seen.get(ac.callsign) ?? new Set(); legs.add(leg); seen.set(ac.callsign, legs);
+        if (leg !== "downwind") continue;
+        assert(ac.pos.y < -1000, `${ac.callsign} fliegt nördlich`); assert(alongRunway(world.idx, ac.pos) > -5600); assert(Math.abs(lateralOffset(world.idx, ac.pos)) < 2300);
+        assert(ac.altM > 300 && ac.altM < 700, `${ac.callsign}: ${ac.altM}`);
+      }
+    }
+    for (const flight of level.flights.filter((item) => item.kind === "arr")) assert.deepEqual([...seen.get(flight.callsign)!], flight.typeId === "MEP" ? ["arrival", "approach"] : ["joining", "downwind", "base", "approach"], flight.callsign);
+  }
+});
+
+test("Zu dicht am Vordermann: Pilot verlängert den Gegenanflug und meldet es", () => {
+  const world = finish(open(getLevel("heide-weekend"))), calls = world.radio.map((line) => line.text);
+  assert(calls.some((text) => /^Gegenanflug Piste 26$/.test(text))); assert(calls.some((text) => /^Verlängern Gegenanflug, folgen D-/.test(text)));
+});
+
 test("40 zufällige Schichten auf 08 und 26 laufen ohne Stillstand und Kollision durch", () => {
-  const plans: Record<string, [string, string[]][]> = { "26": [["GLADBECK", ["F26"]], ["DORSTEN", ["F26"]], ["BOTTROP", ["B26", "F26"]]], "08": [["DINSLAKEN", ["F08"]], ["BOTTROP", ["B08", "F08"]]] };
+  const plans: Record<string, string[]> = { "26": ["DINSLAKEN", "BOTTROP"], "08": ["GLADBECK", "BOTTROP"] };
   for (let n = 0; n < 40; n++) {
     const rng = new Rng(7000 + n), pick = <V,>(list: V[]) => list[Math.floor(rng.next() * list.length)]!, runwayId = n % 2 ? "08" : "26", flights: FlightPlanDef[] = [], free = ["P1", "P2", "P3", "P4", "W1", "W2"];
     for (let i = 0, at = 0; i < 12; i++, at += 1.2 + rng.next() * 1.6) {
       const typeId = pick(["UL", "SEP", "SEPL", "MEP"]), callsign = `D-${typeId === "UL" ? "M" : typeId === "MEP" ? "G" : "E"}X${String.fromCharCode(65 + n % 26, 65 + i)}`, departs = free.length > 2 && rng.next() < .45;
       if (departs) flights.push({ callsign, airline: callsign, typeId, kind: "dep", atMin: at, standId: free.shift()! });
-      else { const [entryFix, arrivalRoute] = pick(plans[runwayId]!); flights.push({ callsign, airline: callsign, typeId, kind: "arr", atMin: at, entryFix, arrivalRoute }); }
+      else { const direct = typeId === "MEP", entryFix = direct ? runwayId === "26" ? "GLADBECK" : "DINSLAKEN" : pick(plans[runwayId]!), arrivalRoute = direct ? [`F${runwayId}`] : undefined; flights.push({ callsign, airline: callsign, typeId, kind: "arr", atMin: at, entryFix, arrivalRoute }); }
     }
     const world = finish(open({ ...getLevel("heide-weekend"), id: `zufall-${n}`, runwayId, wind: { dirDeg: runwayId === "26" ? 250 : 90, speedKt: 8 }, durationMin: 60, flights, targetMovements: 12 }));
     assert.equal(world.status, "finished", `Schicht ${n}`); assert.equal(world.score.violations, 0, `Schicht ${n}`); assert.equal(world.score.landings + world.score.takeoffs, 12, `Schicht ${n}: nicht alle Flüge fertig`);

@@ -3,10 +3,11 @@ import { executeCommand } from "./commands";
 import type { SimEnv } from "./env";
 import { getType } from "../data/aircraft-types";
 import { pushbackNose } from "./ground";
-import { departureWindowEstimates, runwayTraffic, wakeRemaining } from "./runway";
+import { departureWindowEstimates, groundSpeedFor, runwayTraffic, wakeRemaining } from "./runway";
 import type { Aircraft, Controller } from "./types";
 import { angleDiff, ft, kt } from "./units";
 import { bearing, fromBearing } from "./vec";
+import { BASE_M, MAX_BASE_M, circuitLeg, circuitSpeed, descentM, extended, trackToThreshold } from "./circuit";
 import { makeRoute } from "./route";
 import { T } from "../i18n";
 
@@ -46,17 +47,22 @@ function landingETA(env: SimEnv, ac: Aircraft): number {
   if (ac.phase === "landing") return 0;
   const type = getType(ac.typeId), end = ac.route?.points.at(-1);
   const distance = (ac.phase === "arrival" && ac.route && end ? ac.route.remaining(ac.pos) + distanceToThreshold(env.idx, end) : distanceToThreshold(env.idx, ac.pos)) + 250;
-  return Math.max(0, distance - 2200) / kt(type.light?.cruiseKt ?? 160) + Math.min(distance, 2200) / kt(type.vappKt);
+  // On the circuit everybody slows down early. The wind helps on downwind and holds up on final.
+  const slow = ac.pilot?.baseM ? Math.min(distance, ac.pilot.baseM + 3400) : 0, last = Math.min(distance, 2200);
+  return Math.max(0, distance - Math.max(slow, 2200)) / kt(type.light?.cruiseKt ?? 160) + Math.max(0, slow - last - 2100) / Math.max(15, groundSpeedFor(env, circuitSpeed(ac.typeId), env.idx.runway.hdg + 180)) + Math.min(2100, Math.max(0, slow - last)) / circuitSpeed(ac.typeId) + last / Math.max(15, groundSpeedFor(env, kt(type.vappKt)));
 }
 /** Time from one touchdown to the next: rolling out, leaving the runway, a little air */
 const LANDING_GAP_SEC = 75;
 
-/** Pilots line up in the order in which they would arrive. Result: seconds this one is too early, given the traffic it knows. */
-function tooEarly(ac: Aircraft, env: SimEnv, aware: (other: Aircraft) => boolean): number {
-  const own = landingETA(env, ac); let free = 0;
-  const others = env.aircraftList().filter((other) => other.id !== ac.id && ["arrival", "approach", "landing"].includes(other.phase) && aware(other)).map((other) => ({ at: landingETA(env, other), first: other.phase !== "arrival" && ac.phase === "arrival" }));
-  for (const other of others.filter((item) => item.first || item.at <= own).sort((x, y) => x.at - y.at)) free = Math.max(free, other.at) + LANDING_GAP_SEC;
-  return free - own;
+/** Whoever is further along goes first: nobody on the circuit makes way for somebody who has yet to join, and nobody overtakes on downwind. */
+const rank = (ac: Aircraft): number => ac.phase !== "arrival" ? 3 : { base: 2, downwind: 1, joining: 0 }[circuitLeg(ac) ?? "joining"];
+
+/** Pilots line up in the order in which they would arrive. Result: seconds this one is too early and behind whom, given the traffic it knows. */
+function tooEarly(ac: Aircraft, env: SimEnv, aware: (other: Aircraft) => boolean): { early: number; after: Aircraft | null } {
+  const own = landingETA(env, ac); let free = 0, after: Aircraft | null = null;
+  const others = env.aircraftList().filter((other) => other.id !== ac.id && ["arrival", "approach", "landing"].includes(other.phase) && aware(other)).map((other) => ({ other, at: landingETA(env, other), rank: rank(other) }));
+  for (const other of others.filter((item) => item.rank > rank(ac) || item.rank === rank(ac) && (item.rank === 1 ? alongRunway(env.idx, item.other.pos) < alongRunway(env.idx, ac.pos) : item.at <= own)).sort((x, y) => x.at - y.at)) { free = Math.max(free, other.at) + LANDING_GAP_SEC; after = other.other; }
+  return { early: free - own, after };
 }
 
 /** A full circle before final, the usual way to make room under visual rules. The planned route continues afterwards. */
@@ -68,24 +74,49 @@ function orbit(ac: Aircraft, env: SimEnv): void {
   ac.pilot!.orbitUntil = env.time + 2 * Math.PI * radius / Math.max(20, ac.gs);
 }
 
+/** Joining, downwind and base. Room is made by turning base later, or by a circle before joining if that is not enough. */
+function flyCircuit(ac: Aircraft, env: SimEnv, aware: (other: Aircraft) => boolean): void {
+  const { idx } = env, pilot = ac.pilot!, leg = circuitLeg(ac), type = getType(ac.typeId), rwy = idx.runway.id;
+  if (env.time < pilot.orbitUntil) return;
+  const { early, after } = tooEarly(ac, env, aware), along = alongRunway(idx, ac.pos);
+  ac.targetGs = leg === "joining" ? kt(type.light!.cruiseKt) : early > 8 ? kt(type.vappKt * 1.1) : circuitSpeed(ac.typeId);
+  if (leg === "joining") {
+    // The turn for the downwind leg is not the place for a circle.
+    const toJoin = ac.route!.remaining(ac.pos) - (BASE_M + 3400);
+    if (early > 100 && toJoin > 3000 && toJoin < 9000) orbit(ac, env);
+    return;
+  }
+  if (leg === "downwind") {
+    if (!pilot.downwindCalled) { pilot.downwindCalled = true; say(env, ac, T.radio.selfDownwind(rwy)); }
+    if (along > 300 || along < 700 - pilot.baseM!) return;
+    // One more metre of downwind is also one more metre of final.
+    const base = Math.min(MAX_BASE_M, Math.max(BASE_M, pilot.baseM! + early * kt(type.vappKt * 1.15) / 2));
+    if (Math.abs(base - pilot.baseM!) < 60) return;
+    pilot.baseM = base; ac.route = extended(idx, ac.pos, base);
+    if (base > BASE_M + 400 && after && pilot.extendingFor !== after.id) { pilot.extendingFor = after.id; say(env, ac, T.radio.selfExtend(after.callsign)); }
+    return;
+  }
+  if (Math.abs(angleDiff(ac.hdg, idx.runway.hdg)) < 50) executeCommand(env, ac, { kind: "approach", runwayId: rwy });
+}
+
 /** Speed and spacing of an arrival nobody in the game is guiding. */
 function flyApproach(ac: Aircraft, env: SimEnv, aware: (other: Aircraft) => boolean): void {
   const { idx } = env, distance = distanceToThreshold(idx, ac.pos), along = alongRunway(idx, ac.pos);
   const leader = env.aircraftList().filter((other) => other.id !== ac.id && other.phase === "approach" && distanceToThreshold(idx, other.pos) < distance && aware(other))
     .sort((a, b) => distanceToThreshold(idx, b.pos) - distanceToThreshold(idx, a.pos))[0];
   const gap = leader ? distance - distanceToThreshold(idx, leader.pos) : Infinity, type = getType(ac.typeId);
+  if (type.light && ac.pilot?.baseM && ac.phase === "arrival") { flyCircuit(ac, env, aware); return; }
   if (type.light) {
     // Small aircraft join a short final. Being early, they slow down first and fly a circle if that is not enough.
-    const early = ac.pilot && env.time >= ac.pilot.orbitUntil ? tooEarly(ac, env, aware) : 0;
+    const early = ac.pilot && env.time >= ac.pilot.orbitUntil ? tooEarly(ac, env, aware).early : 0;
     ac.targetGs = kt(gap < 3200 || early > 10 ? type.vappKt : type.light.cruiseKt);
     if (ac.phase === "approach" && gap < 700 && ac.pilot) {
       // Too close to the one in front: a circle while there is room, a go-around on short final.
-      if (distance > 3000) { ac.phase = "arrival"; ac.approach = null; ac.landCleared = false; ac.clearedAltM = ac.altM; orbit(ac, env); } else executeCommand(env, ac, { kind: "goAround" });
+      if (distance > 3000) { ac.phase = "arrival"; ac.approach = null; ac.landCleared = false; ac.clearedAltM = ac.altM; ac.pilot.baseM = null; orbit(ac, env); } else executeCommand(env, ac, { kind: "goAround" });
       return;
     }
-    const inCircuit = ac.missedApproachNotified && ac.route && ac.route.remaining(ac.pos) > 1800;
-    if (ac.pilot && ac.phase === "arrival" && (env.time < ac.pilot.orbitUntil || early > 45 && !inCircuit && distance > 4500 && distance < 9500)) { if (env.time >= ac.pilot.orbitUntil) orbit(ac, env); return; }
-    if (ac.phase === "arrival" && !inCircuit && distance < 7000 && along < -2500 && Math.abs(angleDiff(ac.hdg, idx.runway.hdg)) < 65) executeCommand(env, ac, { kind: "approach", runwayId: idx.runway.id });
+    if (ac.pilot && ac.phase === "arrival" && (env.time < ac.pilot.orbitUntil || early > 20 + Math.max(0, distance - 2200) * (1 / kt(type.vappKt) - 1 / kt(type.light.cruiseKt)) && distance > 4500 && distance < 9500)) { if (env.time >= ac.pilot.orbitUntil) orbit(ac, env); return; }
+    if (ac.phase === "arrival" && distance < 7000 && along < -2500 && Math.abs(angleDiff(ac.hdg, idx.runway.hdg)) < 65) executeCommand(env, ac, { kind: "approach", runwayId: idx.runway.id });
     return;
   }
   if (ac.phase === "arrival") {
@@ -134,8 +165,18 @@ function laneClear(ac: Aircraft, env: SimEnv): boolean {
 function keepClear(ac: Aircraft, env: SimEnv): void {
   const { light } = getType(ac.typeId); if (!light || ac.phase !== "arrival" && ac.phase !== "departure") return;
   const near = env.aircraftList().filter((other) => other.id !== ac.id && ["arrival", "approach", "departure"].includes(other.phase) && Math.hypot(ac.pos.x - other.pos.x, ac.pos.y - other.pos.y) < 1500);
-  const usual = ft(ac.phase === "departure" ? 2100 : ac.missedApproachNotified ? env.idx.runway.circuit?.altFt ?? 1200 : 1500);
-  const below = near.filter((other) => other.spawnedAt < ac.spawnedAt && Math.abs(other.altM - usual) < 110);
+  // The order never changes on the way, otherwise two aircraft side by side would swap heights all the time.
+  const senior = (other: Aircraft) => other.spawnedAt < ac.spawnedAt || other.spawnedAt === ac.spawnedAt && other.id < ac.id;
+  const leg = circuitLeg(ac), elevation = env.idx.def.elevationM, pattern = ft(env.idx.runway.circuit?.altFt ?? 1200);
+  const usual = ft(ac.phase === "departure" ? 2100 : 1500);
+  const below = near.filter((other) => senior(other) && Math.abs(other.altM - usual) < 110);
+  if (leg === "base" || leg === "downwind") {
+    // Everybody flies at the same height here, one behind the other, and descends towards the glide path.
+    // Side by side, the later one stays a little higher until there is room.
+    const track = trackToThreshold(env.idx, ac), beside = leg === "downwind" ? near.filter((other) => other.kind === "arr" && other.phase === "arrival" && senior(other) && Math.hypot(ac.pos.x - other.pos.x, ac.pos.y - other.pos.y) < 1000) : [];
+    ac.clearedAltM = Math.max(Math.min(pattern, elevation + descentM(track)), ...beside.map((other) => other.altM + 100));
+    return;
+  }
   ac.clearedAltM = below.length ? Math.max(...below.map((other) => other.altM)) + 130 : usual;
   if (ac.phase !== "departure") return;
   const ahead = near.filter((other) => other.phase === "departure" && Math.abs(angleDiff(bearing(ac.pos, other.pos), ac.hdg)) < 60);

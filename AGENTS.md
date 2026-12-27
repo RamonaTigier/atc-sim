@@ -22,7 +22,7 @@
 - `edld.json` wird erzeugt, nie von Hand ändern. Anpassungen gehören in `scripts/airports/edld.profile.json`, danach `npm run airport:import -- <export.geojson> scripts/airports/edld.profile.json src/data/airports/edld.json`.
 - Mit `scenery` baut `src/views/airfield-model.ts` den Platz aus den Daten, ohne gilt das feste Modell von Kestrel in `airport-model.ts`. Gemeinsame Hilfen liegen in `model-tools.ts`.
 - Eine Schicht nutzt eine Richtung (`LevelDef.runwayId`). Rollhalt, Aufrollpunkt, Verfahren und Rollrichtungen können je Richtung verschieden sein. Texte und Anzeigen lesen die Piste aus `world.idx.runway.id`, nie fest „27“.
-- Kleinflugzeuge haben `light` in `src/data/aircraft-types.ts`. Ihr Verhalten in der Luft (Vollkreis, Abstand, Platzrunde nach dem Durchstarten) steht in `src/sim/pilots.ts`, das Rollen in `ground.ts`.
+- Kleinflugzeuge haben `light` in `src/data/aircraft-types.ts`. Ihr Verhalten in der Luft (Reihenfolge, Vollkreis, verlängerter Gegenanflug) steht in `src/sim/pilots.ts`, die Form der Platzrunde in `src/sim/circuit.ts`, das Rollen in `ground.ts`.
 
 ## Funk und Frequenzen
 
@@ -40,6 +40,7 @@
 ## Wetter und Ansichten
 
 - `LevelDef.sky` ist reine Optik (`src/views/sky.ts`) und darf nie in Regeln einfließen. `src/sim/save.ts` nimmt es deshalb vom Vergleich der Spielstände aus.
+- Der Turmblick folgt der Auswahl (`gazeId` in `scene3d.ts`), bis der Spieler zieht. Das ist reine Ansicht und steht nicht im Spielstand.
 - `AirportDef.tower` ist optional. Code, der die Turmposition nutzt, braucht einen Weg ohne sie.
 
 ## Sprachen

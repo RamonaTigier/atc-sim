@@ -39,6 +39,17 @@ try {
   assert.equal(await page.$eval(".ac-label.sel .cs", (el) => el.textContent), await page.$eval(".strip-head b", (el) => el.textContent));
   console.log("✓ Knapp daneben geklickt wählt das entfernte Flugzeug trotzdem");
 
+  // The view turns to whatever is selected in the flight list, and lets go once the player drags.
+  const aim = () => page.evaluate(() => { const s = window.scene, id = [...s.world.aircraft.keys()].find((key) => key === s.world.selectedId), p = s.meshes.get(id).position.clone().project(s.camera); return Math.hypot(p.x, p.y) + (p.z > 1 ? 9 : 0); });
+  const onTarget = () => page.waitForFunction(() => { const s = window.scene, p = s.meshes.get(s.world.selectedId)?.position.clone().project(s.camera); return p && p.z < 1 && Math.hypot(p.x, p.y) < .06; }, { timeout: 20000 });
+  const row = async (index) => { await page.evaluate((i) => document.querySelectorAll(".flight-rows .row")[i].click(), index); };
+  await row(0); await onTarget(); const first = await camera(); assert(first.seated);
+  await row(2); await onTarget(); const second = await camera(); assert.deepEqual(second.position, first.position); assert(Math.hypot(...second.direction.map((value, i) => value - first.direction[i])) > .02, "Zweite Auswahl dreht weiter");
+  await page.mouse.move(box.x, box.y); await page.mouse.down(); await page.mouse.move(box.x + 160, box.y, { steps: 5 }); await page.mouse.up(); await settle(); const free = await aim(); assert(free > .1, "Ziehen löst den Blick"); await settle(); assert(Math.abs(await aim() - free) < .02);
+  for (const button of await page.$$(".camera-controls button")) if (await button.evaluate((el) => el.textContent) === "Turm") await button.click(); await onTarget();
+  await page.keyboard.press("F4"); await settle(); await page.keyboard.press("F1"); await settle(); assert(await aim() < .06, "Turm zeigt sofort den gewählten Flug");
+  console.log("✓ Turm folgt der Auswahl in der Flugliste, Ziehen löst den Blick, „Turm“ holt ihn zurück");
+
   await page.goto(`${base}/?level=peak-flow&fast=600&bot=1&lite=1&paused=1`); await page.waitForSelector(".topbar"); await watch(); await page.waitForFunction(() => window.scene); await settle();
   const wet = await camera(); assert(wet.rain && wet.fog < 8000); await page.screenshot({ path: ".tmp/view-rain.png" });
   await page.keyboard.press("F3"); await settle(); const above = await camera(); assert(!above.rain && above.fog > 20000);

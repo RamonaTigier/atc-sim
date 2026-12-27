@@ -203,7 +203,7 @@ export default function App() {
         if (event.repeat || target.closest("button")) return;
         event.preventDefault(); if (reviewRef.current) setReviewPlaying((value) => !value); else setPaused((value) => !value);
       } else if (["1", "2", "4"].includes(event.key)) setSpeed(Number(event.key));
-      else if (["F1", "F2", "F3", "F4"].includes(event.key)) { event.preventDefault(); setView(({ F1: "tower", F2: "follow", F3: "top", F4: "overview" } as const)[event.key as "F1"]); }
+      else if (["F1", "F2", "F3", "F4"].includes(event.key)) { event.preventDefault(); const next = ({ F1: "tower", F2: "follow", F3: "top", F4: "overview" } as const)[event.key as "F1"]; setView(next); sceneRef.current?.setView(next); }
       else if (event.key.toLowerCase() === "n" && !event.repeat) { const next = decisionFlights(world)[0]; if (next) pick(next.id); }
       else if (event.key.toLowerCase() === "v" && !event.repeat && innerWidth > 760) { setFocused((value) => !value); setLayoutEditing(false); setFocusPane(null); }
       else if (event.key.toLowerCase() === "e" && !event.repeat && !reviewRef.current && world.selectedId && world.status === "running") { const ac = world.aircraft.get(world.selectedId)!; const command = recommendedCommand(world, ac); if (command) issue(command.command); }
