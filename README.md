@@ -1,4 +1,4 @@
-# Kestrel Approach
+# Final Vector: Air Traffic Control Strategy
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -6,11 +6,11 @@
 
 > Flugsicherung im Browser: ein Lotsenspiel vom Anflug bis zur Parkposition und wieder zurück in die Luft.
 
-**Original online spielen** (chinesisch): [https://starlake4G.github.io/atc-sim/](https://starlake4G.github.io/atc-sim/). Dieses Repository ist ein Fork von [starlake4G/atc-sim](https://github.com/starlake4G/atc-sim) mit deutscher und englischer Oberfläche.
+**Weiterentwickelt von CAMASS.** Final Vector basiert auf [atc-sim](https://github.com/starlake4G/atc-sim) von starlake4G, dem ursprünglichen Autor. Das [Original](https://starlake4G.github.io/atc-sim/) lässt sich online auf Chinesisch spielen. Was sich je Version ändert, steht im [CHANGELOG](CHANGELOG.md).
 
 3D-Ansicht, Rollroutenplaner, Staffelung im Luftraum, Übergaben und Auswertung greifen auf denselben deterministischen Simulationszustand zu: Bild, Karten und Wiederholung werden alle vom selben 10-Hz-Simulationskern gesteuert.
 
-![Spielansicht von Kestrel Approach](docs/screenshot.png)
+![Spielansicht von Final Vector](docs/screenshot.png)
 
 ## Funktionen
 
@@ -22,6 +22,7 @@
 - **Spielstände**: Laufende Schichten werden automatisch gespeichert und gehen an exakt derselben Stelle weiter.
 - **Auswertung und Wiederholung**: Bewertung nach Umfang, Sicherheit und Verspätung, Verspätungsgründe je Flug, jede Aktion einzeln abspielbar und als JSON exportierbar.
 - **Zwei Modi**: „Mit Hilfe“ erledigt normales Rollen automatisch, „Standard“ überlässt dir alles.
+- **Funk zum Hören**: Lotse und Crews sprechen auf Deutsch oder Englisch, mit Knacken und Rauschen. Lautstärken sind getrennt einstellbar.
 - **Zwei Sprachen**: Deutsch ist voreingestellt, Englisch lässt sich im Startmenü wählen.
 - **Inhalte als Daten**: Flughäfen und Schichten sind reine Datendateien, siehe [Anleitung für Inhalte](docs/CONTENT-GUIDE.md).
 
@@ -50,7 +51,7 @@ npm run accept     # Typprüfung + alle Logiktests, ohne Browser
 npm run ui:test    # Tests im Browser, benötigt Chrome/Edge; vorher in einem zweiten Terminal npm run dev starten
 ```
 
-Die einzelnen Testgruppen (`sim` / `gameplay` / `planning` / `challenge` / `edge` / `experience` / `operations` / `decisions` / `control` / `i18n` / `save`) und die zugehörigen Browsertests beschreibt [atc-sim/README.md](atc-sim/README.md).
+Die einzelnen Testgruppen (`sim` / `gameplay` / `planning` / `challenge` / `edge` / `experience` / `operations` / `decisions` / `control` / `i18n` / `save` / `radio`) und die zugehörigen Browsertests beschreibt [atc-sim/README.md](atc-sim/README.md).
 
 ## Bedienung in Kürze
 
@@ -88,4 +89,9 @@ Simulation, Darstellung und Oberfläche sind strikt getrennt. Echtzeit, Vorspule
 
 ## Lizenz
 
-[MIT](LICENSE) © 2026 starlake4G
+[MIT](LICENSE)
+
+- Ursprüngliches Projekt [atc-sim](https://github.com/starlake4G/atc-sim): © 2026 starlake4G
+- Weiterentwicklung als Final Vector: © 2026 CAMASS
+
+Beide Hinweise und der Lizenztext müssen in jeder Kopie erhalten bleiben. Ein Build legt sie deshalb als `LICENSE.txt` ab, die Lizenzen der Bibliotheken als `THIRD-PARTY-LICENSES.md`.

@@ -1,7 +1,13 @@
 {
-  "name": "atc-sim",
+  "name": "final-vector",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.1",
+  "description": "Final Vector: Air Traffic Control Strategy",
+  "license": "MIT",
+  "author": "CAMASS",
+  "contributors": [
+    "starlake4G (original project: https://github.com/starlake4G/atc-sim)"
+  ],
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -28,8 +34,10 @@
     "planning:ui:test": "node scripts/planning-ui-test.mjs",
     "experience:ui:test": "node scripts/experience-ui-test.mjs",
     "visual:ui:test": "node scripts/visual-ui-test.mjs",
-    "accept": "npm run typecheck && npm run sim:test && npm run gameplay:test && npm run planning:test && npm run challenge:test && npm run edge:test && npm run experience:test && npm run operations:test && npm run decisions:test && npm run control:test && npm run i18n:test && npm run save:test",
-    "shot": "node scripts/shot.mjs"
+    "accept": "npm run typecheck && npm run sim:test && npm run gameplay:test && npm run planning:test && npm run challenge:test && npm run edge:test && npm run experience:test && npm run operations:test && npm run decisions:test && npm run control:test && npm run i18n:test && npm run save:test && npm run radio:test",
+    "shot": "node scripts/shot.mjs",
+    "radio:test": "tsx scripts/radio-voice-test.ts",
+    "sound:ui:test": "node scripts/sound-ui-test.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

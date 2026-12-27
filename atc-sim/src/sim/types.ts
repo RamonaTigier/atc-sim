@@ -288,6 +288,8 @@ export interface RadioLine {
   tone: "cmd" | "readback" | "event" | "warn";
   endsAt?: number;
   channel?: Seat;
+  /** Safety-relevant instruction. Affects only playback, never the simulation. */
+  urgent?: boolean;
 }
 
 export interface PendingClearance {

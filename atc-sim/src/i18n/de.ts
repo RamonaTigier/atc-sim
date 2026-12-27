@@ -364,6 +364,24 @@ export const de = {
     resize: "Ziehen, um die Fenstergröße zu ändern",
   },
 
+  sound: {
+    title: "Lautstärke",
+    master: "Gesamt",
+    voice: "Funkstimmen",
+    static: "Funkgeräusche",
+    cues: "Signale",
+    voices: (n: number) => n === 1 ? "1 deutsche Stimme gefunden" : `${n} deutsche Stimmen gefunden`,
+    noVoice: "Dieser Browser hat keine deutsche Stimme. Du hörst nur Signale. Stimmen lassen sich in den Windows-Einstellungen unter „Sprachausgabe“ hinzufügen, Edge bringt eigene mit.",
+    test: "Stimme testen",
+  },
+
+  /** Words the radio voices use for digits. */
+  speech: {
+    digits: ["null", "eins", "zwo", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun"] as string[],
+    decimal: "Komma",
+    feet: "Fuß",
+  },
+
   flights: {
     title: "Flüge",
     count: (n: number) => `${n} aktiv`,
@@ -604,6 +622,7 @@ export const de = {
   },
 
   menu: {
+    credits: (developer: string, original: string, author: string) => `Weiterentwickelt von ${developer} · Basiert auf ${original} von ${author} · MIT-Lizenz`,
     tagline: "Ein Flughafen. Eine Piste. Jede Freigabe verändert, was als Nächstes kommt.",
     lesson: "Übung",
     shift: "Volle Schicht",

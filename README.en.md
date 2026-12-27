@@ -1,4 +1,4 @@
-# Kestrel Approach
+# Final Vector: Air Traffic Control Strategy
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -6,11 +6,11 @@
 
 > Air traffic control in your browser: guide flights from approach to stand and back into the air.
 
-**Play the original online** (Chinese): [https://starlake4G.github.io/atc-sim/](https://starlake4G.github.io/atc-sim/). This repository is a fork of [starlake4G/atc-sim](https://github.com/starlake4G/atc-sim) with a German and English interface.
+**Further developed by CAMASS.** Final Vector is based on [atc-sim](https://github.com/starlake4G/atc-sim) by starlake4G, the original author. The [original](https://starlake4G.github.io/atc-sim/) can be played online in Chinese. Changes per version are listed in the [CHANGELOG](CHANGELOG.md) (German).
 
 The 3D view, taxi route planner, airspace sequencing, handoffs and results all share one deterministic simulation state: picture, maps and replay are driven by the same 10 Hz simulation core.
 
-![Kestrel Approach gameplay](docs/screenshot.png)
+![Final Vector gameplay](docs/screenshot.png)
 
 ## Features
 
@@ -22,6 +22,7 @@ The 3D view, taxi route planner, airspace sequencing, handoffs and results all s
 - **Saved games**: running shifts are saved automatically and continue at exactly the same point.
 - **Results and replay**: rated by volume, safety and delay, with delay causes per flight. Every action can be stepped through and exported as JSON.
 - **Two modes**: "Assisted" handles routine taxiing, "Standard" leaves everything to you.
+- **Radio you can hear**: controller and crews speak German or English, with clicks and noise. Volumes can be set separately.
 - **Two languages**: German is the default, English can be selected in the start menu.
 - **Data-driven content**: airports and shifts are plain data files, see the [content guide](docs/CONTENT-GUIDE.md) (German).
 
@@ -79,4 +80,9 @@ Simulation, rendering and interface are strictly separated. Live play, fast-forw
 
 ## License
 
-[MIT](LICENSE) © 2026 starlake4G
+[MIT](LICENSE)
+
+- Original project [atc-sim](https://github.com/starlake4G/atc-sim): © 2026 starlake4G
+- Further development as Final Vector: © 2026 CAMASS
+
+Both notices and the license text must be kept in every copy. A build therefore includes them as `LICENSE.txt`, and the library licenses as `THIRD-PARTY-LICENSES.md`.

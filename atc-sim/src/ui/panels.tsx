@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fmtAlt, fmtClock, fmtDist, fmtHdg, fmtSpd, phaseLabel } from "../format";
 import { distanceToThreshold } from "../sim/airport";
 import { arrivalETA, attentionFor, predictConflicts } from "../sim/awareness";
@@ -12,14 +12,15 @@ import { OperationBoard } from "./operations";
 import { runwayWind } from "../sim/operations";
 import { DepartureOpportunity } from "./decisions";
 import { T } from "../i18n";
+import { GAME } from "../about";
 
 export function Metric({ label, value }: { label: string; value: string }) {
   return <div className="metric"><span>{label}</span><b>{value}</b></div>;
 }
 
-export function TopBar(props: { snap: SimState; paused: boolean; speed: number; view: ViewMode; onPause: () => void; onSpeed: (speed: number) => void; onView: (view: ViewMode) => void; onBack: () => void; onHelp: () => void; editing: boolean; onLayout: () => void; onReset: () => void; onAdvance: () => void; canAdvance: boolean; sound: boolean; onSound: () => void; quality: "low" | "balanced" | "high"; onQuality: () => void; focused: boolean; onFocus: () => void; onSafety: () => void; readOnly?: boolean }) {
+export function TopBar(props: { snap: SimState; paused: boolean; speed: number; view: ViewMode; onPause: () => void; onSpeed: (speed: number) => void; onView: (view: ViewMode) => void; onBack: () => void; onHelp: () => void; editing: boolean; onLayout: () => void; onReset: () => void; onAdvance: () => void; canAdvance: boolean; sound: ReactNode; quality: "low" | "balanced" | "high"; onQuality: () => void; focused: boolean; onFocus: () => void; onSafety: () => void; readOnly?: boolean }) {
   return <div className="topbar">
-    <button className="ghost exit-button" onClick={props.onBack}>{T.top.exit}</button><span className="top-brand">KESTREL<small>APPROACH / KEKS</small></span>
+    <button className="ghost exit-button" onClick={props.onBack}>{T.top.exit}</button><span className="top-brand">{GAME.name.toUpperCase()}<small>{GAME.subtitle.toUpperCase()}</small></span>
     <div className="clock">{fmtClock(props.snap.clockMin)}</div>
     <div className="stat"><b>{props.snap.score.landings + props.snap.score.takeoffs}/{props.snap.movementsTarget}</b><span>{T.top.movements}</span></div>
     <div className="stat"><b>{props.snap.score.points}</b><span>{T.top.points}</span></div>
@@ -33,7 +34,7 @@ export function TopBar(props: { snap: SimState; paused: boolean; speed: number; 
     <button className="ghost" onClick={props.onHelp}>{T.top.help}</button>
     <button className={`ghost ${props.editing ? "on" : ""}`} onClick={props.onLayout}>{props.editing ? T.top.layoutDone : T.top.layout}</button>
     {props.editing && <button className="ghost" onClick={props.onReset}>{T.top.layoutReset}</button>}
-    <button className={`ghost sound-button ${props.sound ? "on" : ""}`} aria-pressed={props.sound} onClick={props.onSound}>{T.top.sound(props.sound)}</button><button className="ghost quality-button" onClick={props.onQuality}>{T.top.quality(props.quality)}</button>
+    {props.sound}<button className="ghost quality-button" onClick={props.onQuality}>{T.top.quality(props.quality)}</button>
   </div>;
 }
 

@@ -38,7 +38,7 @@ Beim Bestätigen werden Zustand und Schutz erneut geprüft. Beginnt bei aktivem 
 
 Bestätigung und Wirkung der frühen Übergabe sind getrennt: Eine bestätigte Vorab-Übergabe an DEP belegt nur `pendingHandoff`, nicht den Funkplatz. Der Turm kann also normal aufrollen und starten lassen. Ist die Bedingung erfüllt, wechselt die Zuständigkeit genau einmal und zählt einmal. Durchstarten löscht veraltete Vorab-Übergaben.
 
-Der Ton besteht weiterhin aus lokalen Signaltönen. Ob ein Funkspruch fertig ist, bestimmen Text und Fortschritt der Rückmeldung. Das Ende einer Sprachausgabe des Betriebssystems dient nicht als Simulationsuhr.
+Zum Ton gehören lokale Signaltöne, Rauschen und Stimmen aus Browser und Betriebssystem. Ob ein Funkspruch fertig ist, bestimmen Text und Fortschritt der Rückmeldung. Das Ende einer Sprachausgabe des Betriebssystems dient nicht als Simulationsuhr.
 
 ## Hinweise zu Rollwegnetz und Kolonnen
 

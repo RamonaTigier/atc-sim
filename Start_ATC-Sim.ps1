@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Startet Kestrel Approach (ATC-Sim) und öffnet das Spiel in Microsoft Edge.
+    Startet Final Vector: Air Traffic Control Strategy und öffnet das Spiel in Microsoft Edge.
 .DESCRIPTION
     Installiert beim ersten Mal (und nach Änderungen an den Paketen) die Abhängigkeiten,
     startet den lokalen Server und öffnet Edge, sobald das Spiel wirklich antwortet.
@@ -18,7 +18,7 @@ $startTimeoutSec = 60
 function Test-Game {
     try {
         $page = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 3
-        return $page.StatusCode -eq 200 -and $page.Content -match '<title>Kestrel Approach</title>'
+        return $page.StatusCode -eq 200 -and $page.Content -match '<title>Final Vector: '
     } catch { return $false }
 }
 
@@ -59,13 +59,21 @@ try {
     # npm legt diese Datei am Ende einer erfolgreichen Installation an.
     $installed = Join-Path $appDir 'node_modules/.package-lock.json'
     $lock = Join-Path $appDir 'package-lock.json'
-    if (-not (Test-Path $installed) -or (Get-Item $lock).LastWriteTimeUtc -gt (Get-Item $installed -Force).LastWriteTimeUtc) {
+    # Verglichen werden die Paketversionen, damit eine neue Spielversion allein keine Neuinstallation auslöst.
+    $check = 'const r=f=>JSON.parse(require(`fs`).readFileSync(f,`utf8`)).packages,a=r(process.argv[1]),b=r(process.argv[2]);process.exit(Object.keys(a).every(k=>!k||(b[k]?b[k].version===a[k].version:a[k].optional))?0:1)'
+    $upToDate = $false
+    if (Test-Path $installed) {
+        & $node.Source -e $check $lock $installed
+        $upToDate = $LASTEXITCODE -eq 0
+    }
+    if (-not $upToDate) {
         Write-Host 'Installiere Pakete, das dauert nur beim ersten Mal oder nach Updates ...' -ForegroundColor Cyan
         & $npm.Source ci
         if ($LASTEXITCODE -ne 0) { throw 'Die Installation der Pakete ist fehlgeschlagen. Details stehen oben.' }
     }
 
-    Write-Host 'Starte das Spiel ...' -ForegroundColor Cyan
+    $gameVersion = (Get-Content (Join-Path $appDir 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version
+    Write-Host "Starte Final Vector $gameVersion ..." -ForegroundColor Cyan
     $server = Start-Process -FilePath $node.Source -ArgumentList 'node_modules/vite/bin/vite.js', '--port', $port, '--strictPort' -WorkingDirectory $appDir -NoNewWindow -PassThru
     $null = $server.Handle # Sonst fehlt in Windows PowerShell 5.1 später der Exitcode.
 

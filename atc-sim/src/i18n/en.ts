@@ -357,6 +357,23 @@ export const en: Messages = {
     resize: "Drag to resize the window",
   },
 
+  sound: {
+    title: "Volume",
+    master: "Master",
+    voice: "Radio voices",
+    static: "Radio noise",
+    cues: "Signals",
+    voices: (n) => n === 1 ? "1 English voice found" : `${n} English voices found`,
+    noVoice: "This browser has no English voice, so you only hear signals. You can add voices in the Windows settings under “Speech”. Edge comes with its own.",
+    test: "Test voice",
+  },
+
+  speech: {
+    digits: ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "niner"],
+    decimal: "decimal",
+    feet: "feet",
+  },
+
   flights: {
     title: "Flights",
     count: (n) => `${n} active`,
@@ -597,6 +614,7 @@ export const en: Messages = {
   },
 
   menu: {
+    credits: (developer, original, author) => `Further developed by ${developer} · Based on ${original} by ${author} · MIT License`,
     tagline: "One airport. One runway. Every clearance changes what comes next.",
     lesson: "Training",
     shift: "Full shift",

@@ -1,4 +1,4 @@
-# Kestrel Approach
+# Final Vector: Air Traffic Control Strategy
 
 Ein Lotsenspiel im Browser, das den kompletten Ablauf am Flughafen abdeckt. 3D-Ansicht, Rollroutenplaner, Staffelung im Luftraum, Übergaben und Auswertung nutzen denselben Simulationszustand.
 
@@ -22,7 +22,9 @@ npm run i18n:test  # Sprachdateien vollständig, Ablauf in beiden Sprachen ident
 npm run save:test  # Speichern/Laden in jeder Schicht exakt, Kurzschicht mit Übernahme
 npm run save:ui:test # Weiterspielen, Neu beginnen, Neuladen, beschädigte Stände
 npm run control:ui:test # Schutzschalter, Funk, frühe Übergabe, Scheitern, Handy-Layout
-npm run accept     # Typprüfung + alle elf Logikgruppen
+npm run radio:test # Aussprache, Funkwarteschlange, Version und Lizenz
+npm run sound:ui:test # Stimmen, Lautstärken, Pause und Ausfall im Browser
+npm run accept     # Typprüfung + alle zwölf Logikgruppen
 npm run ui:test    # erst den Entwicklungsserver starten; Bedienung im Browser (Chrome/Edge nötig)
 npm run build
 ```
@@ -51,7 +53,7 @@ Deutsch ist voreingestellt, im Startmenü lässt sich Englisch wählen. Die Wahl
 | Esc | Fenster schließen / Auswahl aufheben |
 | Mausrad / Ziehen | Zoomen / Ansicht drehen |
 | Layout | Fenster am Titel verschieben, unten rechts skalieren; wird gespeichert, „Zurücksetzen“ stellt den Standard her |
-| Grafik / Ton | Drei Stufen: Sparsam, Mittel, Hoch. Ton ist zunächst aus und lässt sich einschalten |
+| Grafik / Ton | Grafik in drei Stufen: Sparsam, Mittel, Hoch. Ton ist zunächst aus und lässt sich im Startmenü oder oben einschalten, ▾ öffnet die Lautstärken. Beides wird gespeichert |
 
 ## Spielregeln
 
@@ -60,6 +62,7 @@ Deutsch ist voreingestellt, im Startmenü lässt sich Englisch wählen. Die Wahl
 - **Modus „Mit Hilfe“**: Normales Rollen läuft automatisch, Reihenfolge und Sicherheitsregeln bleiben. Gut zum Einstieg.
 - **Verkehr am Boden**: Zwei Parallelrollwege A / B. Gleiche Richtung folgt automatisch mit weichem Abbremsen, an Kreuzungen gilt Vorrang, bei genug Abstand geht es von selbst weiter. A4 ergänzt den westlichen Abrollweg, alle vier Abrollwege sind mit allen Positionen verbunden. Sind alle Positionen belegt, verlässt ein gelandetes Flugzeug zuerst die Piste und wartet dann auf einen passenden Platz.
 - **Funk mit Rückmeldung**: Anweisung → vollständige Rückmeldung → Wirkung. Auf derselben Frequenz geht es der Reihe nach, verschiedene Frequenzen laufen parallel, unten siehst du den Fortschritt. Boden lässt sich direkt nach dem Aufsetzen rufen, der Turm schon während des Rollens.
+- **Funkstimmen**: Bei eingeschaltetem Ton sprechen Lotse und Crews die Sprüche, jede Crew behält ihre Stimme. Es spricht immer nur einer. Durchstarten, zurückgenommene Landefreigaben und „Position halten“ kommen zuerst dran, veraltete Sprüche fallen weg, bei 4× auch normale Rückmeldungen. Pause bricht ab und wiederholt den Spruch danach. Die Stimmen kommen aus Browser und Windows. Edge nutzt bevorzugt seine natürlichen Online-Stimmen und schickt dafür den Text des Funkspruchs an Microsoft, ohne Internet übernimmt eine installierte Stimme. Gibt es keine passende Stimme, bleiben die Signaltöne. Die Simulation wartet nie auf den Ton.
 - **Risiko**: Mit Schutz begrenzen Belegung, reservierte Landungen, Wirbelschleppen, Wind, Kontrollen und Plan die Freigaben. Ohne Schutz gibt es Warnungen, freigeben darfst du trotzdem, eine echte Kollision führt zum Scheitern. Das automatische Folgen am Boden gilt immer.
 - **Startfenster**: Schätzt vorsichtig, ob Aufrollen, Startlauf, Steigflug und Puffer in die verbleibende Zeit bis zum nächsten Anflug passen. Ohne Schutz bleibt die Anzeige als Warnung. Mit Schutz zählen auch Anflüge ohne Landefreigabe.
 - **Pistenplan**: Oben „Pistenplan“ öffnen, Flüge hinzufügen, durch Ziehen oder mit Pfeilen sortieren, Belegung und Verspätung vergleichen. Mit Plan ist der erste Flug dran. Freigegebene Flüge sind gesperrt, Durchstarten löscht den Platz. Der Plan gibt nie selbst Anweisungen.
@@ -106,6 +109,8 @@ Per URL startet standardmäßig der Modus „Mit Hilfe“. `&mode=standard` prü
 Schicht mit festem Seed: `?level=seed-challenge&seed=KESTREL-2026&mode=standard`. Vorspulen und Bot sind nur zum Prüfen da. Zum Teilen einer Herausforderung brauchst du sie nicht.
 
 Browsertests nehmen eine Adresse als Argument: `npm run ui:test -- http://localhost:5174`. Sie umfassen kompletten Anflug und Abflug von Hand, Routenplanung auf der Karte, gespeicherte Ergebnisse und Screenshots und dauern einige Minuten. Bilder liegen in `.tmp/`. Liegt der Browser woanders, hilft die Umgebungsvariable `CHROME_PATH`.
+
+Ton: `npm run sound:ui:test -- http://localhost:5174`. Eine Attrappe ersetzt die Sprachausgabe und zeichnet auf, was gesprochen würde. Wie die Stimmen klingen, prüft nur das eigene Ohr.
 
 Pistenplan und Seeds: `node scripts/planning-ui-test.mjs http://localhost:5174`.
 

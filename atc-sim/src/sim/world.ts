@@ -340,12 +340,13 @@ export class World implements SimEnv {
     for (const ac of this.aircraftList()) {
       const p = ac.pendingClearance;
       if (!p) continue;
+      const urgent = ["goAround", "cancelLanding", "hold"].includes(p.command.kind);
       if (!p.sent && this.time >= p.startsAt) {
-        this.radio.push({ id: this.nextRadioId++, t: this.time, endsAt: p.readbackAt - .4, channel: p.seat, seat: p.seat, callsign: ac.callsign, text: p.radio, tone: p.warning ? "warn" : "cmd" });
+        this.radio.push({ id: this.nextRadioId++, t: this.time, endsAt: p.readbackAt - .4, channel: p.seat, seat: p.seat, callsign: ac.callsign, text: p.radio, tone: p.warning ? "warn" : "cmd", ...(urgent && { urgent }) });
         p.sent = true;
       }
       if (!p.pilotSent && this.time >= p.readbackAt) {
-        this.radio.push({ id: this.nextRadioId++, t: this.time, endsAt: p.commitAt, channel: p.seat, seat: "PILOT", callsign: ac.callsign, text: p.readback, tone: "readback" });
+        this.radio.push({ id: this.nextRadioId++, t: this.time, endsAt: p.commitAt, channel: p.seat, seat: "PILOT", callsign: ac.callsign, text: p.readback, tone: "readback", ...(urgent && { urgent }) });
         p.pilotSent = true;
       }
       if (this.time >= p.commitAt - 1e-6) {

@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import { GAME } from "../about";
 import { LEVELS } from "../data/levels";
 import { fmtClock, realMinutes } from "../format";
 import { rateShift } from "../sim/scoring";
@@ -23,11 +25,11 @@ export function readRecords(): Records {
 }
 export function writeRecords(records: Records) { try { localStorage.setItem("kestrel.records.v2", JSON.stringify(records)); } catch { /* Play still works when browser storage is unavailable. */ } }
 
-export function StartScreen({ levelId, mode, records, saves, onResume, seed, onSeed, onNewSeed, onNormalizeSeed, onPick, onMode, onStart, onLanguage }: { levelId: string; mode: ControlMode; records: Records; saves: Saves; onResume: (save: SavedShift) => void; seed: string; onSeed: (seed: string) => void; onNewSeed: () => void; onNormalizeSeed: () => void; onPick: (id: string) => void; onMode: (mode: ControlMode) => void; onStart: () => void; onLanguage: (language: Language) => void }) {
+export function StartScreen({ levelId, mode, records, saves, onResume, seed, onSeed, onNewSeed, onNormalizeSeed, onPick, onMode, onStart, sound, onLanguage }: { levelId: string; mode: ControlMode; records: Records; saves: Saves; onResume: (save: SavedShift) => void; seed: string; onSeed: (seed: string) => void; onNewSeed: () => void; onNormalizeSeed: () => void; onPick: (id: string) => void; onMode: (mode: ControlMode) => void; onStart: () => void; sound: ReactNode; onLanguage: (language: Language) => void }) {
   const selected = levelId === CHALLENGE_ID ? createChallenge(seed) : LEVELS.find((level) => level.id === levelId)!;
   const save = saves[saveKey(levelId, seed)];
   const minutes = (level: LevelDef) => realMinutes(level.typicalMin ?? level.durationMin);
-  return <div className="overlay menu-overlay"><div className="modal start-modal"><div className="menu-head"><div className="brand">KESTREL <span>APPROACH</span></div><div className="language-picker" role="group" aria-label={T.language.label}>{LANGUAGES.map((item) => <button key={item.id} lang={item.id} className={item.id === language() ? "on" : ""} aria-pressed={item.id === language()} onClick={() => onLanguage(item.id)}>{item.label}</button>)}</div></div><div className="sub">{T.menu.tagline}</div>
+  return <div className="overlay menu-overlay"><div className="modal start-modal"><div className="menu-head"><div className="brand">{GAME.name.toUpperCase()}<span>{GAME.subtitle}</span></div><div className="menu-options">{sound}<div className="language-picker" role="group" aria-label={T.language.label}>{LANGUAGES.map((item) => <button key={item.id} lang={item.id} className={item.id === language() ? "on" : ""} aria-pressed={item.id === language()} onClick={() => onLanguage(item.id)}>{item.label}</button>)}</div></div></div><div className="sub">{T.menu.tagline}</div>
     <div className="menu-layout"><div className="cards">{LEVELS.map((level, i) => {
       const best = records[recordKey(level.id, mode, level.id === CHALLENGE_ID ? seed : undefined)];
       return <button key={level.id} className={`card ${levelId === level.id ? "sel" : ""}`} onClick={() => onPick(level.id)}><span className="card-index">0{i + 1}</span><div><div className="card-name">{level.name}</div><div className="card-meta">{T.menu.meta(level.lesson ? T.menu.lesson : level.handover ? T.menu.short : T.menu.shift, level.flights.length, minutes(level))}{saves[saveKey(level.id, seed)] && <span className="save-tag">{T.menu.saved}</span>}</div></div><span className="best-grade">{best?.grade ?? "—"}</span></button>;
@@ -40,7 +42,7 @@ export function StartScreen({ levelId, mode, records, saves, onResume, seed, onS
     </div></div>
     {save ? <><p className="save-info">{T.menu.saveInfo(fmtClock(save.record.level.startClockMin + save.record.endedAt / 60), `${save.movements}/${selected.targetMovements}`, save.record.mode === "standard" ? T.menu.standard : T.menu.assisted, new Date(save.savedAt).toLocaleString(language(), { dateStyle: "short", timeStyle: "short" }))}</p>
       <div className="save-actions"><button className="primary" onClick={() => onResume(save)}>{T.menu.resume} <span>→</span></button><button className="ghost restart-shift" onClick={onStart}>{T.menu.restart}</button></div></> :
-    <button className="primary" onClick={onStart}>{T.menu.start} <span>→</span></button>}<div className="help menu-keys">{T.menu.keys}</div>
+    <button className="primary" onClick={onStart}>{T.menu.start} <span>→</span></button>}<div className="help menu-keys">{T.menu.keys}</div><div className="credits"><b>v{GAME.version}</b> · {T.menu.credits(GAME.developer, GAME.original, GAME.originalAuthor)}</div>
   </div></div>;
 }
 
