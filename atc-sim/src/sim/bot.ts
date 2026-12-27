@@ -4,8 +4,9 @@ import { angleDiff, ft, kt } from "./units";
 import { runwayWarning } from "./runway";
 
 /**
- * 简易管制员：只用于无头测试与回归，不参与游戏。
- * 目标是"能把一局跑完且不出事"，不追求效率。
+ * Simple controller for headless tests and for the predecessor in shifts with a handover.
+ * It never acts once the player is in control. Changing it changes how those shifts begin.
+ * Its goal is to finish a shift safely, not efficiently.
  */
 export function botTick(world: World): void {
   const list = world.aircraftList();

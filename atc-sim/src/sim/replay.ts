@@ -1,5 +1,6 @@
 import type { ReplayRecord } from "./journal";
 import { TICK, World } from "./world";
+import { T } from "../i18n";
 
 /** Rebuild from accepted inputs and fixed ticks; never modifies the original session. */
 export class ReplayPlayer {
@@ -8,19 +9,21 @@ export class ReplayPlayer {
   private cursor = 0;
   private accumulator = 0;
   private tick = 0;
+  private readonly startTick: number;
 
   constructor(record: ReplayRecord) {
-    if (record.version !== 2) throw new Error("此回放使用旧版物理规则，请用原版本查看");
+    if (record.version !== 2) throw new Error(T.error.replayVersion);
     this.record = structuredClone(record);
     this.world = new World(this.record.level, { mode: record.mode, recording: false, safetyMode: record.safetyMode });
+    this.startTick = this.tick = Math.round(this.world.time / TICK);
     this.applyActions();
   }
 
   private applyActions(): void {
     while (this.cursor < this.record.actions.length && this.record.actions[this.cursor]!.tick <= this.tick) {
       const action = this.record.actions[this.cursor++]!;
-      const result = action.kind === "command" ? this.world.issue(action.aircraftId, action.command) : action.kind === "operation" ? this.world.startInspection(action.operationId) : action.kind === "safety" ? this.world.setSafetyMode(action.mode) : this.world.changeRunwayPlan(action.aircraftId, action.action);
-      if (!result.ok) throw new Error(`回放在 ${this.tick} tick 不一致：${result.reason}`);
+      const result = this.world.applyAction(action);
+      if (!result.ok) throw new Error(T.error.replayMismatch(this.tick, result.reason));
     }
   }
 
@@ -29,10 +32,10 @@ export class ReplayPlayer {
   }
 
   seek(seconds: number): World {
-    const target = Math.min(Math.round(this.record.endedAt / TICK), Math.max(0, Math.round((Number.isFinite(seconds) ? seconds : 0) / TICK)));
+    const target = Math.min(Math.round(this.record.endedAt / TICK), Math.max(this.startTick, Math.round((Number.isFinite(seconds) ? seconds : 0) / TICK)));
     if (target >= this.tick) { this.accumulator = 0; while (this.tick < target) this.step(); return this.world; }
     this.world = new World(this.record.level, { mode: this.record.mode, recording: false, safetyMode: this.record.safetyMode });
-    this.cursor = 0; this.tick = 0; this.accumulator = 0; this.applyActions();
+    this.cursor = 0; this.tick = this.startTick; this.accumulator = 0; this.applyActions();
     while (this.tick < target) this.step();
     return this.world;
   }

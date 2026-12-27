@@ -11,15 +11,15 @@ export interface AircraftTypeDef {
   id: string;
   name: string;
   wake: Wake;
-  /** 进近速度（kt） */
+  /** Approach speed (kt) */
   vappKt: number;
-  /** 抬轮速度（kt） */
+  /** Rotation speed (kt) */
   rotationKt: number;
   climbFpm: number;
   descentFpm: number;
   accelKt: number;
   decelKt: number;
-  /** 3D 用：机身长度（米）与外形类别 */
+  /** For 3D: fuselage length (m) and shape class */
   lengthM: number;
   shape: "narrow" | "wide" | "turboprop";
 }
@@ -30,14 +30,14 @@ export interface TaxiNodeDef {
   id: string;
   pos: Vec2;
   kind: NodeKind;
-  /** 地面上显示的短标签，例如 "A3" */
+  /** Short label shown on the ground, e.g. "A3" */
   label?: string;
 }
 
 export interface TaxiEdgeDef {
   a: string;
   b: string;
-  /** 限速（kt），默认 15 */
+  /** Speed limit (kt), default 15 */
   maxKt?: number;
   oneWay?: boolean;
   traffic?: "arr" | "dep";
@@ -45,33 +45,33 @@ export interface TaxiEdgeDef {
 
 export interface StandDef {
   id: string;
-  /** 机位在滑行图上对应的节点 */
+  /** Taxi graph node of the stand */
   node: string;
   pos: Vec2;
-  /** 停放时的机头朝向 */
+  /** Parked heading */
   hdg: number;
   size: "S" | "M" | "L";
 }
 
 export interface RunwayExitDef {
-  /** 脱离口名称，例如 "A3" */
+  /** Exit name, e.g. "A3" */
   name: string;
-  /** 距跑道入口（threshold）沿跑道方向的距离（米） */
+  /** Distance from the threshold along the runway (m) */
   atM: number;
-  /** 脱离后进入的滑行节点 */
+  /** Taxi node entered when vacating */
   node: string;
   highSpeed: boolean;
 }
 
 export interface RunwayDef {
-  /** 使用方向，例如 "27" */
+  /** Direction in use, e.g. "27" */
   id: string;
   hdg: number;
   lengthM: number;
   widthM: number;
-  /** 入口（接地带起点）坐标 */
+  /** Threshold coordinates */
   threshold: Vec2;
-  /** 跑道另一端坐标 */
+  /** Coordinates of the far end */
   end: Vec2;
   exits: RunwayExitDef[];
 }
@@ -85,18 +85,18 @@ export interface AirportDef {
   id: string;
   icao: string;
   name: string;
-  /** 标高（米） */
+  /** Field elevation (m) */
   elevationM: number;
-  /** 塔台位置与高度 */
+  /** Tower position and height */
   tower: { pos: Vec2; heightM: number };
   runways: RunwayDef[];
   nodes: TaxiNodeDef[];
   edges: TaxiEdgeDef[];
   stands: StandDef[];
   fixes: FixDef[];
-  /** 简化进场程序：入口点 → 起始进近定位点 */
+  /** Simplified arrival: entry fix → initial approach fix */
   arrival: { entryFix: string; iafFix: string };
-  /** 简化离场程序：起飞后航路点（按顺序） */
+  /** Simplified departure: waypoints after takeoff, in order */
   departure: string[];
 }
 
@@ -105,11 +105,11 @@ export interface FlightPlanDef {
   airline: string;
   typeId: string;
   kind: "arr" | "dep";
-  /** 相对班次开始的分钟数 */
+  /** Minutes from the start of the shift */
   atMin: number;
-  /** 离场机位（arr 会分配到达机位） */
+  /** Departure stand (arrivals are assigned one) */
   standId?: string;
-  /** 挑战关入口与航路；省略时使用机场默认进场。 */
+  /** Entry and route for challenges; defaults to the airport's arrival. */
   entryFix?: string;
   arrivalRoute?: string[];
   initialAltFt?: number;
@@ -120,24 +120,32 @@ export interface LevelDef {
   id: string;
   name: string;
   airportId: string;
-  /** 班次开始时的钟点（分钟，从 0 点起算） */
+  /** Clock time at the start of the shift (minutes since midnight) */
   startClockMin: number;
+  /** The shift ends after this time at the latest. */
   durationMin: number;
-  /** 使用跑道（AirportDef.runways[].id） */
+  /** Usual playing time shown in the menu if it differs from the limit */
+  typicalMin?: number;
+  /** Active runway (AirportDef.runways[].id) */
   runwayId: string;
-  /** 风：来向与风速 */
+  /** Wind: direction it blows from, and speed */
   wind: { dirDeg: number; speedKt: number };
-  /** 同时在场飞机上限 */
+  /** Maximum number of aircraft at the same time */
   maxAircraft: number;
-  /** 进度门槛：完成多少架次算过关（评级用） */
+  /** Movements needed to pass (used for grading) */
   targetMovements: number;
   flights: FlightPlanDef[];
   description?: string;
   lesson?: boolean;
-  /** 相同种子对应相同流量计划，成绩按种子分别保存。 */
+  /** The same seed yields the same traffic; records are kept per seed. */
   seed?: string;
-  /** 可预告、可恢复的固定运行事件；相同关卡与操作可精确回放。 */
+  /** Fixed, announced and temporary operational events; the same level and actions replay exactly. */
   operations?: OperationDef[];
+  /**
+   * The player takes over a shift already in progress. The predecessor (the bot) runs the first
+   * minutes while the world is created. All other times still count from minute 0.
+   */
+  handover?: { atMin: number; predecessorUntilMin: number };
 }
 
 export interface WeatherDef { dirDeg: number; speedKt: number; gustKt?: number }
@@ -179,11 +187,11 @@ export interface Aircraft {
   kind: "arr" | "dep";
   pos: Vec2;
   altM: number;
-  /** 航向（度） */
+  /** Heading (degrees) */
   hdg: number;
-  /** 地速（m/s） */
+  /** Ground speed (m/s) */
   gs: number;
-  /** 升降率（m/s，正为爬升） */
+  /** Vertical speed (m/s, positive is climbing) */
   vs: number;
   phase: Phase;
   controller: Controller;
@@ -195,40 +203,40 @@ export interface Aircraft {
   groundGoal: "runway" | "stand" | "clear" | null;
   blockedBy: string | null;
   scheduledMovementAt: number;
-  /** 已许可高度（米），null = 保持当前 */
+  /** Cleared altitude (m), null = maintain */
   clearedAltM: number | null;
-  /** 已许可航向，null = 无 */
+  /** Cleared heading, null = none */
   clearedHdg: number | null;
-  /** 目标速度（m/s） */
+  /** Target speed (m/s) */
   targetGs: number;
   expedite: boolean;
-  /** 当前航路（地面滑行 / 进场程序 / 离场程序） */
+  /** Current route (taxi / arrival / departure) */
   route: Route | null;
-  /** 进近状态 */
+  /** Approach state */
   approach: { runwayId: string; established: boolean } | null;
   landCleared: boolean;
   lineupCleared: boolean;
   exitNodeId: string | null;
   standId: string | null;
-  /** 主动停止（等待指令） */
+  /** Deliberately stopped, waiting for an instruction */
   holding: boolean;
-  /** 已给"可以起飞"但还在进跑道：滑到位就直接开始滑跑 */
+  /** Cleared for takeoff while still lining up: starts the roll once aligned */
   takeoffPending: boolean;
   missedApproachNotified: boolean;
-  /** 机长（米），3D 与间隔用 */
+  /** Length (m), for 3D and spacing */
   lengthM: number;
-  /** 防呆：长时间没有位移则强制推进航路，避免绕圈 */
+  /** Failsafe: forces route progress after a long time without movement */
   stuckTimer: number;
   lastPos: Vec2;
-  /** 停靠后自动移除的时刻（秒），null 表示不移除 */
+  /** Time (s) at which a parked aircraft is removed, null = never */
   removeAt: number | null;
   spawnedAt: number;
-  /** 已计入统计，避免重复计分 */
+  /** Already counted, prevents double scoring */
   scored: { landed: boolean; departed: boolean };
 }
 
 export interface Route {
-  /** 已走过的最小弧长，保证单调前进 */
+  /** Minimum arc length already covered, keeps progress monotonic */
   minS: number;
   total: number;
   points: Vec2[];
@@ -259,7 +267,7 @@ export type Command =
 export interface CommandOption {
   key: string;
   label: string;
-  /** 指令条分组：引导 / 高度 / 速度 / 进近 / 地面 / 跑道 */
+  /** Command strip group: vectors / altitude / speed / approach / ground / runway */
   group: string;
   command: Command;
   tone?: "primary" | "danger" | "muted";

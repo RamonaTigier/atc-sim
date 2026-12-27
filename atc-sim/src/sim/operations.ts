@@ -2,6 +2,7 @@ import { getType } from "../data/aircraft-types";
 import type { SimEnv } from "./env";
 import type { Aircraft, LevelDef, OperationDef, OperationState, WeatherDef } from "./types";
 import type { PlanChangeResult } from "./planning";
+import { T } from "../i18n";
 
 /** Shared by the rendered vehicle and collision detection. */
 export function inspectionVehiclePose(event: OperationState, time: number) {
@@ -20,8 +21,8 @@ export function runwayWind(wind: WeatherDef, runwayHdg: number) {
 }
 export function windRestriction(wind: WeatherDef, runwayHdg: number, typeId: string): string | undefined {
   const components = runwayWind(wind, runwayHdg), limits = windLimits(typeId);
-  if (components.crosswindKt > limits.crosswindKt + .01) return `阵风侧风 ${components.crosswindKt.toFixed(1)}kt，超出 ${typeId} 游戏限制 ${limits.crosswindKt}kt`;
-  if (components.tailwindKt > limits.tailwindKt + .01) return `顺风 ${components.tailwindKt.toFixed(1)}kt，超出游戏限制 ${limits.tailwindKt}kt`;
+  if (components.crosswindKt > limits.crosswindKt + .01) return T.ops.crosswind(T.common.decimal(components.crosswindKt), typeId, limits.crosswindKt);
+  if (components.tailwindKt > limits.tailwindKt + .01) return T.ops.tailwind(T.common.decimal(components.tailwindKt), limits.tailwindKt);
 }
 export function runwayCommitted(ac: Aircraft): boolean {
   return ac.phase === "lineup" || ac.phase === "takeoff" || ac.phase === "approach" && ac.landCleared;
@@ -39,13 +40,13 @@ export class OperationsManager {
     const defs = structuredClone(level.operations ?? []);
     for (const def of defs) {
       if (!def.id || ids.has(def.id) || ![def.announceMin, def.atMin, def.durationSec].every(Number.isFinite) ||
-        def.announceMin < 0 || def.atMin < def.announceMin || def.durationSec <= 0 || def.atMin * 60 + def.durationSec > level.durationMin * 60) throw new Error(`无效运行事件：${def.id}`);
+        def.announceMin < 0 || def.atMin < def.announceMin || def.durationSec <= 0 || def.atMin * 60 + def.durationSec > level.durationMin * 60) throw new Error(T.error.operation(def.id));
       ids.add(def.id);
       if (def.kind === "weather" && (!Number.isFinite(def.wind.dirDeg) || def.wind.dirDeg < 0 || def.wind.dirDeg >= 360 ||
-        !Number.isFinite(def.wind.speedKt) || def.wind.speedKt < 0 || (def.wind.gustKt !== undefined && (!Number.isFinite(def.wind.gustKt) || def.wind.gustKt < def.wind.speedKt)))) throw new Error(`无效事件风况：${def.id}`);
+        !Number.isFinite(def.wind.speedKt) || def.wind.speedKt < 0 || (def.wind.gustKt !== undefined && (!Number.isFinite(def.wind.gustKt) || def.wind.gustKt < def.wind.speedKt)))) throw new Error(T.error.operationWind(def.id));
     }
     const weather = defs.filter((def) => def.kind === "weather").sort((a, b) => a.atMin - b.atMin);
-    if (weather.some((def, i) => i > 0 && def.atMin * 60 < weather[i - 1]!.atMin * 60 + weather[i - 1]!.durationSec)) throw new Error("风况事件不可重叠");
+    if (weather.some((def, i) => i > 0 && def.atMin * 60 < weather[i - 1]!.atMin * 60 + weather[i - 1]!.durationSec)) throw new Error(T.error.weatherOverlap);
     this.entries = defs.sort((a, b) => a.atMin - b.atMin).map((def) => ({ def, state: { id: def.id, name: def.name, kind: def.kind,
       stage: "scheduled", plannedAt: def.atMin * 60, durationSec: def.durationSec, startedAt: null, endsAt: null, ...(def.kind === "weather" ? { wind: { ...def.wind } } : {}) } }));
   }
@@ -61,28 +62,28 @@ export class OperationsManager {
   }
   private begin(env: SimEnv, state: OperationState): void {
     state.stage = "active"; state.startedAt = env.time; state.endsAt = env.time + state.durationSec;
-    this.change(env, state, `跑道检查开始，${env.safetyMode === "consequence" ? "新许可提示检查风险" : "暂停新起降许可"}，预计 ${Math.ceil(state.durationSec)} 游戏秒后开放`);
+    this.change(env, state, T.ops.inspectionStart(env.safetyMode === "consequence", Math.ceil(state.durationSec)));
   }
 
   update(env: SimEnv): void {
     for (const { def, state } of this.entries) {
       if (state.stage === "scheduled" && env.time + 1e-6 >= def.announceMin * 60) {
         state.stage = "announced";
-        this.change(env, state, def.kind === "inspection" ? `${def.name}已预告：可利用空档提前开始；计划 ${Math.ceil(def.atMin)} 分钟时暂停新许可` : `${def.name}预告：${def.wind.dirDeg}° / ${def.wind.speedKt}kt，阵风 ${def.wind.gustKt ?? def.wind.speedKt}kt`);
+        this.change(env, state, def.kind === "inspection" ? T.ops.inspectionAnnounced(def.name, Math.ceil(def.atMin)) : T.ops.weatherAnnounced(def.name, def.wind.dirDeg, def.wind.speedKt, def.wind.gustKt ?? def.wind.speedKt));
       }
       if (state.stage === "active" && env.time + 1e-6 >= state.endsAt!) {
         state.stage = "completed";
-        this.change(env, state, def.kind === "inspection" ? "跑道检查完成，恢复新起降许可" : `${def.name}结束，恢复基准风况`);
+        this.change(env, state, def.kind === "inspection" ? T.ops.inspectionDone : T.ops.weatherDone(def.name));
       }
       if (def.kind === "weather") {
         if (state.stage === "announced" && env.time + 1e-6 >= state.plannedAt) {
           state.stage = "active"; state.startedAt = state.plannedAt; state.endsAt = state.plannedAt + state.durationSec;
-          this.change(env, state, `${def.name}生效：新许可按机型侧风限制校验；已许可航班继续执行`);
+          this.change(env, state, T.ops.weatherActive(def.name));
         }
       } else {
         if (state.stage === "announced" && env.time + 1e-6 >= state.plannedAt) {
           state.stage = "pending";
-          this.change(env, state, this.runwayBusy(env) ? "跑道检查待开始：保留已许可航班，待其清空后检查；暂停新许可" : "已到跑道检查窗口");
+          this.change(env, state, this.runwayBusy(env) ? T.ops.inspectionPending : T.ops.inspectionWindow);
         }
         if (state.stage === "pending" && !this.runwayBusy(env) && !this.entries.some((entry) => entry.state.kind === "inspection" && entry.state.stage === "active")) this.begin(env, state);
       }
@@ -100,19 +101,19 @@ export class OperationsManager {
 
   inspectionStartReason(env: SimEnv, id: string): string | undefined {
     const entry = this.entries.find(({ state }) => state.id === id && state.kind === "inspection");
-    if (!entry || entry.state.stage !== "announced" && entry.state.stage !== "pending") return "检查尚未预告、已经开始或已完成";
-    if (this.runwayBusy(env)) return "先等待已许可飞机清空跑道，再提前开始检查";
-    if (this.entries.some(({ state }) => state.kind === "inspection" && state.stage === "active")) return "另一项检查正在进行";
+    if (!entry || entry.state.stage !== "announced" && entry.state.stage !== "pending") return T.ops.notAvailable;
+    if (this.runwayBusy(env)) return T.ops.waitClear;
+    if (this.entries.some(({ state }) => state.kind === "inspection" && state.stage === "active")) return T.ops.otherActive;
   }
 
   blockReason(env: SimEnv, ac: Aircraft): string | undefined {
     if (runwayCommitted(ac)) return undefined;
     const closure = this.entries.find(({ state }) => state.kind === "inspection" && (state.stage === "active" || state.stage === "pending"))?.state;
-    if (closure) return closure.stage === "pending" ? "跑道检查待开始，先让已许可飞机清空；暂停新起降许可" : `跑道检查中，还需 ${Math.ceil(Math.max(0, closure.endsAt! - env.time))} 游戏秒；可先安排地面或空中等待`;
+    if (closure) return closure.stage === "pending" ? T.ops.blockPending : T.ops.blockActive(Math.ceil(Math.max(0, closure.endsAt! - env.time)));
     const reason = windRestriction({ dirDeg: env.windDirDeg, speedKt: env.windKt, gustKt: env.windGustKt }, env.idx.runway.hdg, ac.typeId);
     if (!reason) return;
     const weather = this.entries.find(({ state }) => state.kind === "weather" && state.stage === "active")?.state;
-    return `${reason}${weather ? `，预计 ${Math.ceil(Math.max(0, weather.endsAt! - env.time))} 游戏秒后恢复` : ""}；${ac.kind === "dep" ? "请在跑道外等待，可先安排不受限机型" : "可提前空中等待或安排安全复飞"}`;
+    return T.ops.windBlock(reason, weather ? Math.ceil(Math.max(0, weather.endsAt! - env.time)) : null, ac.kind === "dep");
   }
 
   /** Forecast shifts the queue through known unavailable windows, without granting permissions. */
@@ -127,7 +128,7 @@ export class OperationsManager {
           state.startedAt ?? (state.kind === "inspection" ? Math.max(state.plannedAt, committedClearAt, state.stage === "pending" ? env.time : 0) : state.plannedAt);
         const end = state.endsAt ?? start + state.durationSec;
         const restricted = state.kind === "inspection" || windRestriction(state.wind!, env.idx.runway.hdg, ac.typeId);
-        if (restricted && at >= start - 1e-6 && at < end - 1e-6) { at = end; reason = `${state.name}结束后可安排 · `; moved = true; }
+        if (restricted && at >= start - 1e-6 && at < end - 1e-6) { at = end; reason = T.ops.after(state.name); moved = true; }
       }
       if (!moved) break;
     }

@@ -6,6 +6,8 @@ import { botTick } from "../sim/bot";
 import { CHALLENGE_ID, DEFAULT_CHALLENGE_SEED, createChallenge, normalizeChallengeSeed } from "../sim/challenge";
 import type { Command, ControlMode, SafetyMode, SimState } from "../sim/types";
 import { TIME_SCALE, TICK, World } from "../sim/world";
+import { latestSave, loadShift, readSaves, removeSave, saveKey, storeShift } from "./saves";
+import type { SavedShift } from "../sim/save";
 import { Scene3D, type ViewMode } from "../views/scene3d";
 import { GroundMap, Radar, RouteEditor, selectedAircraft } from "./maps";
 import { CommandStrip, FlightList, Operations, RadioLog, TopBar } from "./panels";
@@ -16,13 +18,19 @@ import { advanceToDecision, decisionFlights, recommendedCommand } from "../sim/f
 import { ReplayPlayer } from "../sim/replay";
 import { ReplayTransport, ShiftGoals, fmtDuration } from "./experience";
 import { RadioAudio } from "./audio";
+import { T, chooseLanguage, language } from "../i18n";
 
-interface Session { world: World; levelId: string }
+/** Shifts opened by URL are for sharing and debugging and never touch saved games. */
+interface Session { world: World; levelId: string; saves: boolean; resumed?: boolean }
+const AUTOSAVE_MS = 10_000;
 
 export default function App() {
-  const [levelId, setLevelId] = useState(DEFAULT_LEVEL_ID);
+  const [saves, setSaves] = useState(readSaves);
+  const [initialSave] = useState(() => latestSave(saves));
+  const [levelId, setLevelId] = useState(initialSave?.levelId ?? DEFAULT_LEVEL_ID);
+  const [, setLanguage] = useState(language);
   const [mode, setMode] = useState<ControlMode>("standard");
-  const [challengeSeed, setChallengeSeed] = useState(DEFAULT_CHALLENGE_SEED);
+  const [challengeSeed, setChallengeSeed] = useState(initialSave?.record.level.seed ?? DEFAULT_CHALLENGE_SEED);
   const [session, setSession] = useState<Session | null>(null);
   const [snap, setSnap] = useState<SimState | null>(null);
   const [paused, setPaused] = useState(false);
@@ -56,8 +64,12 @@ export default function App() {
   const reviewRef = useRef<ReplayPlayer | null>(null), reviewPlayingRef = useRef(false), activeWorld = useRef<World | null>(null);
   const audio = useRef<RadioAudio | null>(null);
   const playedRadio = useRef(0);
+  const saveWarned = useRef(false);
   const world = review?.world ?? session?.world ?? null;
   reviewRef.current = review; reviewPlayingRef.current = reviewPlaying; activeWorld.current = world;
+  const unpaused = useRef(false);
+  useEffect(() => { unpaused.current = false; }, [session]);
+  useEffect(() => { if (session && !paused) unpaused.current = true; }, [session, paused]);
   pausedRef.current = paused; speedRef.current = speed; viewRef.current = view;
   useEffect(() => { try { localStorage.setItem("kestrel.focus", String(focused)); } catch { /* View remains available without storage. */ } }, [focused]);
 
@@ -71,29 +83,45 @@ export default function App() {
   function start(id: string) {
     const level = id === CHALLENGE_ID ? createChallenge(challengeSeed) : getLevel(id);
     if (level.seed) setChallengeSeed(level.seed);
-    const world = new World(level, { mode, safetyMode }); world.step();
+    // Lessons teach the flow, so mistakes are rejected instead of ending the shift.
+    const world = new World(level, { mode, safetyMode: level.lesson ? "guarded" : safetyMode }); world.step();
+    removeSave(saveKey(id, level.seed));
+    if (level.lesson) world.select(world.aircraftList()[0]?.id ?? null);
+    enter({ world, levelId: id, saves: true }, !!level.lesson || !!level.handover);
+  }
+
+  function resume(save: SavedShift) {
+    const result = loadShift(save), key = saveKey(save.levelId, save.record.level.seed);
+    if (!result.ok) { removeSave(key); setSaves(readSaves()); showToast(T.menu.saveInvalid, "danger"); return; }
+    const world = result.world;
+    if (world.level.seed) setChallengeSeed(world.level.seed);
+    setMode(world.mode);
+    enter({ world, levelId: save.levelId, saves: true, resumed: true }, true);
+  }
+
+  function enter(next: Session, startPaused: boolean) {
+    const { world, levelId: id } = next, level = world.level;
     setCompactPane(innerWidth <= 760 && level.lesson ? null : "flights");
     setFocusPane(null);
     setReview(null); reviewRef.current = null; setReviewPlaying(false); playedRadio.current = 0;
-    if (level.lesson) world.select(world.aircraftList()[0]?.id ?? null);
-    setLevelId(id); setSession({ world, levelId: id }); setSnap(world.snapshot());
-    setPaused(!!level.lesson); setSpeed(DEFAULT_SPEED); setView("tower"); setToast(null); setRouteOpen(false); setHelpOpen(false); setPlanOpen(false);
+    setLevelId(id); setSession(next); setSnap(world.snapshot());
+    setPaused(startPaused); setSpeed(DEFAULT_SPEED); setView("tower"); setToast(null); setRouteOpen(false); setHelpOpen(false); setPlanOpen(false);
   }
 
   useEffect(() => {
     const q = new URLSearchParams(location.search), id = q.get("level");
     if (!id) return;
     const template = LEVELS.find((level) => level.id === id);
-    if (!template) { showToast("关卡不存在，请重新选择"); return; }
+    if (!template) { showToast(T.app.levelMissing); return; }
     const level = id === CHALLENGE_ID ? createChallenge(q.get("seed")) : template;
     if (level.seed) setChallengeSeed(level.seed);
     const debugMode = q.get("mode") === "standard" ? "standard" : "assisted";
-    const world = new World(level, { mode: debugMode, safetyMode: q.get("safety") === "guarded" ? "guarded" : safetyMode });
+    const world = new World(level, { mode: debugMode, safetyMode: q.get("safety") === "guarded" || level.lesson ? "guarded" : safetyMode });
     const raw = Number(q.get("fast") ?? "0");
     const fast = Number.isFinite(raw) ? Math.max(0, Math.min(raw, level.durationMin * 60)) : 0;
     for (let i = 0; i < fast / TICK && world.status === "running"; i++) { world.step(); if (q.get("bot") === "1" && i % 20 === 0) botTick(world); }
-    if (world.time === 0) world.step();
-    setLevelId(id); setMode(debugMode); setSession({ world, levelId: id }); setSnap(world.snapshot());
+    if (world.time === world.startedAt) world.step();
+    setLevelId(id); setMode(debugMode); setSession({ world, levelId: id, saves: false }); setSnap(world.snapshot());
     setPaused(q.get("paused") === "1");
     const initialView = q.get("view"); if (initialView === "tower" || initialView === "follow" || initialView === "top") setView(initialView);
   }, []);
@@ -130,6 +158,21 @@ export default function App() {
     };
     raf = requestAnimationFrame(frame); return () => cancelAnimationFrame(raf);
   }, [session]);
+
+  function autosave(target = session) {
+    if (!target?.saves || storeShift(target.world, target.levelId) || saveWarned.current) return;
+    saveWarned.current = true; showToast(T.app.saveFailed, "warning");
+  }
+  useEffect(() => {
+    if (!session?.saves) return;
+    const save = () => autosave(session);
+    const onVisibility = () => { if (document.visibilityState === "hidden") save(); };
+    save();
+    const timer = window.setInterval(save, AUTOSAVE_MS);
+    window.addEventListener("pagehide", save); document.addEventListener("visibilitychange", onVisibility);
+    return () => { clearInterval(timer); window.removeEventListener("pagehide", save); document.removeEventListener("visibilitychange", onVisibility); };
+  }, [session]);
+  useEffect(() => { if (session?.saves && snap && snap.status !== "running") removeSave(saveKey(session.levelId, session.world.level.seed)); }, [session, snap?.status]);
 
   function closeOverlay() { setRouteOpen(false); setHelpOpen(false); setPlanOpen(false); setPaused(overlayWasPaused.current); }
   function openRoute() { overlayWasPaused.current = pausedRef.current; setPaused(true); setRouteOpen(true); }
@@ -184,7 +227,7 @@ export default function App() {
     });
   }, [session, snap?.status]);
 
-  function backToMenu() { setSession(null); setReview(null); reviewRef.current = null; setReviewPlaying(false); setSnap(null); setToast(null); setRouteOpen(false); setHelpOpen(false); setPlanOpen(false); setLayoutEditing(false); }
+  function backToMenu() { autosave(); setSaves(readSaves()); setSession(null); setReview(null); reviewRef.current = null; setReviewPlaying(false); setSnap(null); setToast(null); setRouteOpen(false); setHelpOpen(false); setPlanOpen(false); setLayoutEditing(false); }
   function pick(id: string) { const world = activeWorld.current; world?.select(id); if (world) setSnap(world.snapshot()); if (innerWidth <= 760) setCompactPane(null); }
   const selected = snap ? selectedAircraft(snap) : null;
   useLayoutEffect(() => {
@@ -205,7 +248,7 @@ export default function App() {
     const ac = world.aircraft.get(world.selectedId); if (!ac) return;
     const result = world.issue(ac.id, command);
     if (!result.ok) { showToast(result.reason, "danger"); audio.current?.play("alert"); }
-    else { showToast(`${ac.callsign} · 已发送，等待复诵${result.warning ? ` · ⚠ ${result.warning}` : ""}`, result.warning ? "warning" : "success"); audio.current?.play("command"); }
+    else { showToast(`${T.app.sent(ac.callsign)}${result.warning ? ` · ⚠ ${result.warning}` : ""}`, result.warning ? "warning" : "success"); audio.current?.play("command"); }
     setSnap(world.snapshot());
   }
   function changePlan(id: string, action: PlanAction) {
@@ -230,18 +273,18 @@ export default function App() {
     const result = advanceToDecision(session.world);
     if (result.aircraftId) session.world.select(result.aircraftId);
     setPaused(true); setSnap(session.world.snapshot());
-    showToast(session.world.status === "finished" ? "本班处理完成，查看调度复盘" : result.operationChanged ? `已推进 ${fmtDuration(result.advanced)}，运行窗口有变化，请检查预告与限制` : result.aircraftId ? result.advanced > .01 ? `已推进 ${fmtDuration(result.advanced)}，请处理新的请求` : "当前已有待办，已选中需要处理的航班" : `已推进 ${fmtDuration(result.advanced)}，暂无新的许可请求`);
+    showToast(session.world.status === "finished" ? T.app.advancedFinished : result.operationChanged ? T.app.advancedOperation(fmtDuration(result.advanced)) : result.aircraftId ? result.advanced > .01 ? T.app.advancedRequest(fmtDuration(result.advanced)) : T.app.advancedAlready : T.app.advancedNothing(fmtDuration(result.advanced)));
   }
   function startInspection(id: string) {
     if (!session || reviewRef.current) return;
     const result = session.world.startInspection(id);
-    showToast(result.ok ? "检查已开始。先安排地面与空中等待，倒计时结束后自动恢复。" : result.reason, result.ok ? "success" : "danger");
+    showToast(result.ok ? T.app.inspectionStarted : result.reason, result.ok ? "success" : "danger");
     setSnap(session.world.snapshot());
   }
   function beginReview() {
     if (!session) return;
     const player = new ReplayPlayer(session.world.exportReplay());
-    player.seek(Math.min(player.record.endedAt, 1)); player.world.select(player.world.aircraftList()[0]?.id ?? null);
+    player.seek(Math.min(player.record.endedAt, player.world.startedAt + 1)); player.world.select(player.world.aircraftList()[0]?.id ?? null);
     reviewRef.current = player; activeWorld.current = player.world; setReview(player); setReviewPlaying(false); setPaused(true); setSnap(player.world.snapshot()); setView("top");
   }
   function seekReview(time: number) {
@@ -258,7 +301,7 @@ export default function App() {
   }
   async function toggleSound() {
     const value = !sound; audio.current ??= new RadioAudio();
-    try { await audio.current.setEnabled(value); setSound(value); } catch { showToast("当前浏览器无法启用提示音"); }
+    try { await audio.current.setEnabled(value); setSound(value); } catch { showToast(T.app.soundUnavailable); }
   }
   function changeQuality() {
     const next = quality === "balanced" ? "high" : quality === "high" ? "low" : "balanced";
@@ -268,26 +311,26 @@ export default function App() {
 
   return <div ref={appRef} className={`app ${session ? "in-session" : "in-menu"} ${review ? "review-mode" : ""} ${selected || review ? "has-selection" : ""} ${focused ? "focus-mode" : ""} focus-${focusPane ?? "none"} compact-${compactPane ?? "none"}`}><div className="stage" ref={stageRef} /><div className="labels" ref={labelsRef} />
     {session && snap && world && <>
-      <TopBar readOnly={!!review} onSafety={() => { const nextMode: SafetyMode = world.safetyMode === "guarded" ? "consequence" : "guarded"; if (world.setSafetyMode(nextMode).ok) { setSafetyMode(nextMode); try { localStorage.setItem("kestrel.safety", nextMode); } catch {} setSnap(world.snapshot()); } }} snap={snap} paused={review ? !reviewPlaying : paused} speed={speed} view={view} onPause={() => review ? setReviewPlaying((value) => !value) : setPaused((value) => !value)} onSpeed={setSpeed} onView={(value) => { setView(value); sceneRef.current?.setView(value); }} onBack={backToMenu} onHelp={openHelp} editing={layoutEditing} onLayout={() => { setFocused(false); setFocusPane(null); setLayoutEditing((value) => !value); }} onReset={() => { setLayoutEditing(false); setLayoutReset((value) => value + 1); }} onAdvance={advance} canAdvance={!review && snap.status === "running" && decisionFlights(world).length === 0} sound={sound} onSound={() => void toggleSound()} quality={({ low: "节能", balanced: "均衡", high: "精细" })[quality]} onQuality={changeQuality} focused={focused} onFocus={() => { setFocused((value) => !value); setFocusPane(null); setLayoutEditing(false); }} />
-      <div className="scene-caption"><span className="live-dot" />{review ? "REPLAY" : "LIVE"} / {view === "follow" && !selected ? "选机后跟随" : ({ tower: "机场总览", follow: "航班跟随", top: "地面态势" })[view]}<span>KEKS · {world.level.name}</span></div>
-      {focused && <div className="scene-tools" aria-label="场景工具">{[["ground", "地面"], ["radar", "雷达"], ["radio", "无线电"]].map(([id, label]) => <button key={id} className={focusPane === id ? "on" : ""} aria-expanded={focusPane === id} onClick={() => setFocusPane((value) => value === id ? null : id!)}>{label}</button>)}<span>V 恢复工作台</span></div>}
+      <TopBar readOnly={!!review} onSafety={() => { const nextMode: SafetyMode = world.safetyMode === "guarded" ? "consequence" : "guarded"; if (world.setSafetyMode(nextMode).ok) { if (!world.level.lesson) { setSafetyMode(nextMode); try { localStorage.setItem("kestrel.safety", nextMode); } catch {} } setSnap(world.snapshot()); } }} snap={snap} paused={review ? !reviewPlaying : paused} speed={speed} view={view} onPause={() => review ? setReviewPlaying((value) => !value) : setPaused((value) => !value)} onSpeed={setSpeed} onView={(value) => { setView(value); sceneRef.current?.setView(value); }} onBack={backToMenu} onHelp={openHelp} editing={layoutEditing} onLayout={() => { setFocused(false); setFocusPane(null); setLayoutEditing((value) => !value); }} onReset={() => { setLayoutEditing(false); setLayoutReset((value) => value + 1); }} onAdvance={advance} canAdvance={!review && snap.status === "running" && decisionFlights(world).length === 0} sound={sound} onSound={() => void toggleSound()} quality={quality} onQuality={changeQuality} focused={focused} onFocus={() => { setFocused((value) => !value); setFocusPane(null); setLayoutEditing(false); }} />
+      <div className="scene-caption"><span className="live-dot" />{review ? T.app.replay : T.app.live} / {view === "follow" && !selected ? T.app.chooseToFollow : T.app.caption[view]}<span>KEKS · {world.level.name}</span></div>
+      {focused && <div className="scene-tools" aria-label={T.app.tools}>{[["ground", T.app.ground], ["radar", T.app.radar], ["radio", T.app.radio]].map(([id, label]) => <button key={id} className={focusPane === id ? "on" : ""} aria-expanded={focusPane === id} onClick={() => setFocusPane((value) => value === id ? null : id!)}>{label}</button>)}<span>{T.app.restoreWorkspace}</span></div>}
       <Operations world={world} snap={snap} onPick={pick} onPlan={review ? () => {} : openPlan} onInspect={startInspection} readOnly={!!review} focusToken={operationFocus} /><WorkspaceWindow id="flights" editing={layoutEditing} resetToken={layoutReset}><FlightList world={world} snap={snap} onPick={pick} /></WorkspaceWindow>
       <div className={`workbench ${selected || review ? "with-selection" : ""}`}>
         <WorkspaceWindow id="ground" editing={layoutEditing} resetToken={layoutReset}><GroundMap world={world} snap={snap} onPick={pick} onOpenRoute={review ? () => {} : openRoute} /></WorkspaceWindow>
         <WorkspaceWindow id="radar" editing={layoutEditing} resetToken={layoutReset}><Radar world={world} snap={snap} onPick={pick} /></WorkspaceWindow>
         <WorkspaceWindow id="radio" editing={layoutEditing} resetToken={layoutReset}><RadioLog snap={snap} baseClock={world.level.startClockMin} /></WorkspaceWindow>
       </div>
-      <nav className="mobile-navigation" aria-label="工作台面板">{[["flights", "航班"], ["radar", "雷达"], ["ground", "地面"], ["radio", "无线电"]].map(([id, label]) => <button key={id} className={compactPane === id ? "on" : ""} aria-pressed={compactPane === id} onClick={() => setCompactPane((current) => current === id ? null : id!)}>{label}</button>)}{snap.operations.length > 0 && <button className={`mobile-operations ${compactPane === "operations" ? "on" : ""} ${snap.operations.some((event) => event.stage === "active" || event.stage === "announced" || event.stage === "pending") ? "has-event" : ""}`} aria-controls="operation-board" aria-pressed={compactPane === "operations"} onClick={() => { setCompactPane("operations"); setOperationFocus((value) => value + 1); }}>运行<small>{snap.operations.filter((event) => event.stage === "active" || event.stage === "announced" || event.stage === "pending").length || "·"}</small></button>}</nav>
-      {!review && (selected ? <CommandStrip ac={selected} world={world} options={world.commandOptions(selected)} onCmd={issue} onPlanRoute={openRoute} /> : <div className="hint">选择航班开始调度 · <kbd>N</kbd> 下个待办 · <kbd>Tab</kbd> 切换航班</div>)}
+      <nav className="mobile-navigation" aria-label={T.app.panels}>{[["flights", T.app.flights], ["radar", T.app.radar], ["ground", T.app.ground], ["radio", T.app.radio]].map(([id, label]) => <button key={id} className={compactPane === id ? "on" : ""} aria-pressed={compactPane === id} onClick={() => setCompactPane((current) => current === id ? null : id!)}>{label}</button>)}{snap.operations.length > 0 && <button className={`mobile-operations ${compactPane === "operations" ? "on" : ""} ${snap.operations.some((event) => event.stage === "active" || event.stage === "announced" || event.stage === "pending") ? "has-event" : ""}`} aria-controls="operation-board" aria-pressed={compactPane === "operations"} onClick={() => { setCompactPane("operations"); setOperationFocus((value) => value + 1); }}>{T.app.operations}<small>{snap.operations.filter((event) => event.stage === "active" || event.stage === "announced" || event.stage === "pending").length || "·"}</small></button>}</nav>
+      {!review && (selected ? <CommandStrip ac={selected} world={world} options={world.commandOptions(selected)} onCmd={issue} onPlanRoute={openRoute} /> : <div className="hint">{T.strip.none} · <kbd>N</kbd> {T.strip.nextTodo} · <kbd>Tab</kbd> {T.strip.cycle}</div>)}
       {!selected && !review && <ShiftGoals snap={snap} world={world} />}
-      {!review && paused && snap.status === "running" && !routeOpen && !helpOpen && !planOpen && <div className="pause-banner"><b>已暂停</b><span>{session.world.level.lesson ? "高亮按钮是当前下一步；E 下达，N 选择待办。" : "可以下达指令、预览路线和安排顺序。"}</span><button onClick={() => setPaused(false)}>继续值班</button></div>}
+      {!review && paused && snap.status === "running" && !routeOpen && !helpOpen && !planOpen && <div className="pause-banner"><b>{T.app.paused}</b><span>{session.resumed && !unpaused.current ? T.app.pausedResume : session.world.level.handover && !unpaused.current ? T.app.pausedHandover : session.world.level.lesson ? T.app.pausedLesson : T.app.pausedNote}</span><button onClick={() => setPaused(false)}>{T.app.continue}</button></div>}
       {routeOpen && <RouteEditor world={session.world} snap={snap} onPick={pick} onClose={closeOverlay} onCmd={issue} />}
       {helpOpen && <Help onClose={closeOverlay} />}
       {planOpen && <RunwayPlan world={session.world} snap={snap} onClose={closeOverlay} onPick={pick} onChange={changePlan} onReorder={reorderPlan} />}
-      {review && <ReplayTransport record={review.record} time={snap.time} playing={reviewPlaying} onPlay={() => { if (review.ended) seekReview(0); setReviewPlaying((value) => !value); }} onSeek={seekReview} onClose={closeReview} />}
+      {review && <ReplayTransport record={review.record} start={session.world.startedAt} time={snap.time} playing={reviewPlaying} onPlay={() => { if (review.ended) seekReview(session.world.startedAt); setReviewPlaying((value) => !value); }} onSeek={seekReview} onClose={closeReview} />}
       {!review && snap.status !== "running" && <Result world={session.world} snap={snap} onRestart={() => start(levelId)} onMenu={backToMenu} onNext={next && snap.status !== "failed" ? () => start(next.id) : undefined} onReplay={beginReview} onExport={exportReview} />}
     </>}
-    {!session && <StartScreen levelId={levelId} mode={mode} records={records} seed={challengeSeed} onSeed={setChallengeSeed} onNewSeed={() => setChallengeSeed(`KEKS-${crypto.getRandomValues(new Uint32Array(1))[0]!.toString(36).toUpperCase()}`)} onNormalizeSeed={() => setChallengeSeed(normalizeChallengeSeed(challengeSeed))} onPick={setLevelId} onMode={setMode} onStart={() => start(levelId)} />}
+    {!session && <StartScreen levelId={levelId} mode={mode} records={records} saves={saves} onResume={resume} seed={challengeSeed} onSeed={setChallengeSeed} onNewSeed={() => setChallengeSeed(`KEKS-${crypto.getRandomValues(new Uint32Array(1))[0]!.toString(36).toUpperCase()}`)} onNormalizeSeed={() => setChallengeSeed(normalizeChallengeSeed(challengeSeed))} onPick={setLevelId} onMode={setMode} onStart={() => start(levelId)} onLanguage={(next) => { chooseLanguage(next); setLanguage(next); }} />}
     {toast && <div className={`toast ${toastTone}`} role={toastTone === "danger" ? "alert" : "status"}>{toast}</div>}
   </div>;
 }

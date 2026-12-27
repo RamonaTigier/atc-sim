@@ -1,202 +1,204 @@
-# Kestrel Approach：成品试玩版路线图
+# Kestrel Approach: Fahrplan zur Testversion
 
-更新：2026-10-18。本文是下一阶段建议，不代表下列功能已经实现。
+Stand: 2026-10-18. Vorschläge für die nächste Phase. Die Punkte sind dadurch noch nicht umgesetzt.
 
-## 1. 下一阶段目标
+> Nachtrag 2026-12-27: Umgesetzt sind automatisches Speichern mit „Weiterspielen“, Schutz in den Übungen und die Kurzschicht „Fliegender Wechsel“ mit Übernahme und Ankündigung. Offen bleiben interaktive Übungen, manuelles Speichern, gesammelte Einstellungen und Ton.
 
-把当前系统收束为一款可以交给陌生玩家独立游玩的 ATC 试玩版。玩家能完成「进入游戏 → 学会判断 → 接班 → 调度与恢复 → 复盘 → 再开一班」，中途关闭后可以继续。
+## 1. Ziel der nächsten Phase
 
-建议首个发布范围：一座有完整视觉与声音表现的机场、三段互动训练、六个具有不同决策主题的正式班次，以及种子自由挑战。现有八张关卡卡片可重组、重做，不要求额外增加六个同类关卡。
+Aus dem jetzigen System soll eine ATC-Testversion werden, die fremde Spieler allein spielen können. Der Bogen: Spiel öffnen → Urteilen lernen → Schicht übernehmen → planen und erholen → auswerten → noch eine Schicht. Wer unterbricht, kann weiterspielen.
 
-每局正式班次以约 6–10 分钟现实时间为设计起点，允许暂停、加速与推进下一请求。具体长度、密度和难度通过真人试玩调整。
+Empfohlener Umfang: ein Flughafen mit vollständigem Bild und Ton, drei interaktive Übungen, sechs Schichten mit verschiedenen Themen und freies Spiel mit Seeds. Die acht vorhandenen Karten dürfen umgebaut werden, sechs weitere gleichartige sind nicht nötig.
 
-## 2. 当前基础与主要缺口
+Als Ausgangspunkt dauert eine Schicht etwa 6–10 reale Minuten, mit Pause, Zeitraffer und „Nächste Anfrage“. Länge, Dichte und Schwierigkeit entscheiden Spieltests.
 
-| 领域 | 当前基础 | 距离成品的缺口 |
+## 2. Ausgangslage und größte Lücken
+
+| Bereich | Vorhanden | Fehlt zur fertigen Version |
 | --- | --- | --- |
-| 调度 | 手动进离场、路线、移交、尾流与跑道守卫、计划与试排、起飞窗口 | 路线方案代价不够直观；新手很难把系统信息转成自己的判断 |
-| 关卡 | 三个训练标记关、固定班次、种子挑战、检查与阵风事件 | 训练主要靠帮助与高亮；部分挑战沿用相同班表调整密度与机型，关卡身份不足 |
-| 界面 | 菜单、工作台、可调整面板、移动布局、快捷许可 | 首次进入的信息层级、持续任务提示、交接班仪式和统一设置仍需打磨 |
-| 复盘 | 评级、延误归因、逐航班数据、操作回放与导出 | 缺少明确的个人进步反馈、下一项学习目标与资格进度 |
-| 保存 | 最佳成绩、画质、窗口布局 | 缺少活动班次保存与继续、完整偏好设置和版本化恢复策略 |
-| 表现 | 有比例差异的飞机、起落架/灯光/姿态、机场道面、昼晚景观 | 机场身份、材质与细节层次不足；地勤活动与真实状态联系较弱 |
-| 声音 | 可选合成提示音 | 缺少环境、发动机、无线电层次与混音控制 |
-| 验证 | 上轮 108 项逻辑回归，浏览器流程与构建通过 | 尚未获得足够的首次玩家理解、节奏和重玩意愿证据 |
+| Planung | Anflug und Abflug von Hand, Routen, Übergaben, Wirbelschleppen und Pistenschutz, Plan und Vergleich, Startfenster | Kosten einer Route kaum erkennbar; Neulinge können Systeminfos schwer in eigene Urteile übersetzen |
+| Schichten | Drei Übungen, feste Schichten, Seeds, Kontrolle und Böen | Übungen arbeiten vor allem mit Hilfe und Hervorhebung; manche Härtetests variieren nur Dichte und Typen, wenig eigene Identität |
+| Oberfläche | Menü, Arbeitsplatz, bewegliche Bereiche, Handy-Layout, Schnellfreigabe | Informationsebenen am Anfang, ständige Aufgabenhinweise, Übernahme und Übergabe sowie einheitliche Einstellungen |
+| Auswertung | Bewertung, Verspätungsgründe, Daten je Flug, Wiederholung und Export | Persönlicher Fortschritt, nächstes Lernziel, Qualifikationen |
+| Speichern | Bestwerte, Grafik, Fensterlayout | Laufende Schicht, alle Einstellungen, Wiederherstellung mit Versionen |
+| Darstellung | Flugzeuge mit Größenunterschieden, Fahrwerk, Licht und Lage, Beläge, Tag- und Abendstimmung | Eigener Charakter des Flughafens, Material und Detailtiefe; Bodendienste hängen kaum am echten Zustand |
+| Ton | Zuschaltbare künstliche Signale | Umgebung, Triebwerke, Funkebenen und Mischung |
+| Prüfung | 108 Logiktests aus der letzten Runde, Browserabläufe und Build bestanden | Zu wenig Belege zu Erstverständnis, Tempo und Lust auf mehr |
 
-## 3. 第一阶段：先做一个完整、易学的班次
+## 3. Phase 1: eine vollständige, leicht lernbare Schicht
 
-### 互动教学
+### Interaktive Übungen
 
-把三段训练改为任务状态机：观察请求 → 理解限制 → 作出选择 → 看到后果 → 独立完成一次。
+Drei Übungen als Zustandsautomat mit Aufgaben: Anfrage sehen → Grenze verstehen → entscheiden → Folge sehen → einmal allein schaffen.
 
-- 第一课：识别航班、进近与落地许可、脱离和移交；说明每一步的目的。
-- 第二课：推出与滑行、等待点、塔台联系、起飞和离场移交。
-- 第三课：一架进场与一架离场的顺序选择，实际比较等待与抢先放行的结果。
-- 只在当前步骤突出必要信息；完成后逐步显示完整工作台。
-- 用仿真事实判定完成，鼠标、快捷键或其他合法操作都可推进，不绑定某个按钮点击。
-- 训练末尾撤去直接答案，让玩家独立判断一次。允许重练和直接进入其他模式。
+- Übung 1: Flug erkennen, Anflug- und Landefreigabe, Abrollen und Übergabe, jeweils mit Zweck.
+- Übung 2: Pushback und Rollen, Rollhalt, Turm rufen, Start und Übergabe an den Abflug.
+- Übung 3: Reihenfolge aus einem Anflug und einem Abflug, mit echtem Vergleich zwischen Warten und Vorziehen.
+- Nur Nötiges zum aktuellen Schritt hervorheben, nach Abschluss Schritt für Schritt den ganzen Arbeitsplatz zeigen.
+- Abschluss anhand von Tatsachen der Simulation erkennen. Maus, Tastatur und andere erlaubte Wege zählen, kein bestimmter Knopf.
+- Am Ende ohne direkte Lösung einmal allein urteilen. Wiederholen und direkter Zugang zu anderen Modi bleiben möglich.
 
-验收：首次玩家不用读长篇说明即可完成三课；错误操作有针对性的解释；暂停、加速、重新开始和合法替代操作不会卡住教学。
+Abnahme: Neulinge schaffen alle drei ohne lange Texte. Fehler werden gezielt erklärt. Pause, Zeitraffer, Neustart und erlaubte Alternativen blockieren die Übung nicht.
 
-### 接班与班次节奏
+### Übernahme und Rhythmus
 
-选择一个旗舰关重做，作为所有系统的体验样板：
+Eine Vorzeigeschicht neu bauen, an der alle Systeme zusammenkommen:
 
-1. 接班简报：天气、跑道、流量概况、已知事件、本班目标，进入游戏后仍可查。
-2. 开场：少量流量建立机场空间关系，让玩家完成一次完整流程。
-3. 主波次：混合机型造成尾流、进离场与地面路线的取舍。
-4. 变化：预告一次检查或天气事件，留出可行动的准备时间。
-5. 恢复：释放积压、完成末班，清楚显示剩余航班及尚未完成的移交/入位。
-6. 收班：沿用实际复盘，强调本班做得最好的决定、一个可改进之处与再次挑战入口。
+1. Übergabe: Wetter, Piste, Verkehrslage, bekannte Ereignisse, Ziel. Bleibt im Spiel nachlesbar.
+2. Beginn: wenig Verkehr, um den Flughafen kennenzulernen und einen Ablauf komplett zu schaffen.
+3. Hauptwelle: gemischte Typen erzwingen Abwägungen zwischen Wirbelschleppen, Anflug/Abflug und Rollwegen.
+4. Wechsel: angekündigte Kontrolle oder Wetter mit Zeit zur Vorbereitung.
+5. Erholung: Rückstau abbauen, letzte Flüge abschließen, offene Übergaben und Positionen klar zeigen.
+6. Feierabend: Auswertung mit bester Entscheidung, einem Verbesserungspunkt und Neustart.
 
-验收：每段引入新的判断；空档有清楚的下一事件和推进入口；结尾没有不明原因的等待；至少两种合法策略可完成，且代价不同。
+Abnahme: Jeder Abschnitt bringt ein neues Urteil. In Lücken ist das nächste Ereignis klar und überspringbar. Kein unerklärtes Warten am Ende. Mindestens zwei erlaubte Strategien führen mit verschiedenen Kosten zum Ziel.
 
-### 存档和设置
+### Spielstände und Einstellungen
 
-- 主菜单增加继续值班、新班次、训练、挑战和设置入口。
-- 自动保存与手动保存共享版本化数据格式；恢复后暂停，由玩家继续。
-- 保存关卡/种子/规则版本、模拟时刻、有效操作和必要运行状态；不能仅保存面板快照。
-- 明确处理旧版本、损坏数据、浏览器存储失败；保留其他成绩和设置。
-- 切至后台暂停；返回时避免突然累计推进，并同步处理声音。
-- 设置统一管理画质、声音分组、界面缩放与操作提示；保留现有窗口布局能力。
+- Menü mit Weiterspielen, Neue Schicht, Übungen, Härtetest und Einstellungen.
+- Automatisches und manuelles Speichern nutzen dasselbe versionierte Format. Nach dem Laden ist pausiert.
+- Speichern von Schicht, Seed, Regelversion, Simulationszeit, gültigen Aktionen und nötigem Zustand. Ein Snapshot der Anzeige reicht nicht.
+- Alte Versionen, beschädigte Daten und fehlenden Browserspeicher sauber behandeln, andere Ergebnisse und Einstellungen behalten.
+- Pause beim Wechsel in den Hintergrund. Bei der Rückkehr kein plötzlicher Zeitsprung, Ton passend steuern.
+- Einstellungen für Grafik, Tongruppen, Größe der Oberfläche und Hinweise an einem Ort. Fensterlayout behalten.
 
-验收：在推出、滑行、进近、已许可占跑道及检查期间保存，刷新后资源、许可、计划和后续结果一致。不能因继续游戏重复记分或重复写回成绩。
+Abnahme: Speichern während Pushback, Rollen, Anflug, belegter Piste und Kontrolle. Nach dem Neuladen stimmen Ressourcen, Freigaben, Plan und weiterer Verlauf überein. Fortsetzen darf nicht doppelt werten oder doppelt speichern.
 
-## 4. 第二阶段：增加可比较、可恢复的策略内容
+## 4. Phase 2: vergleichbare und umkehrbare Strategie
 
-优先扩展现有机制，让每个新增功能进入具体关卡。
+Zuerst Vorhandenes ausbauen. Jede Neuerung gehört in eine konkrete Schicht.
 
-| 新增内容 | 玩家需要决定什么 | 关键验收 |
+| Neu | Was Spieler entscheiden | Wichtigste Abnahme |
 | --- | --- | --- |
-| 主道/旁通路线比较 | 选择更短路线，还是绕开预计拥堵 | 显示路程、估计耗时、阻塞来源；未知明确标注；采用前不改资源 |
-| 安全节点改道 | 当前拥堵值得等待，还是改走旁通 | 只在允许节点重新规划；释放旧租约，不倒退穿越其他飞机 |
-| 有预告的优先到达 | 为优先航班留窗口时，哪些航班承担延误 | 优先级可读，代价可预判，存在多个安全解法 |
-| 有主题的可选目标 | 在安全完成基础上改善尾流、准点或地面效率 | 不奖励冒险，不把主动安全复飞当违规，不只奖励点击速度 |
+| Vergleich Hauptweg/Umfahrung | Kürzere Route oder den erwarteten Stau umfahren | Strecke, geschätzte Zeit und Grund des Staus zeigen, Unbekanntes kennzeichnen, vor Übernahme nichts reservieren |
+| Umleiten an sicheren Punkten | Warten oder auf die Umfahrung wechseln | Nur an erlaubten Knoten; alte Reservierungen freigeben, nicht rückwärts durch andere fahren |
+| Angekündigte bevorzugte Ankunft | Wer trägt die Verspätung, wenn ein Fenster frei bleiben muss | Vorrang lesbar, Kosten absehbar, mehrere sichere Lösungen |
+| Wahlziele mit Thema | Zusätzlich zur Sicherheit Wirbelschleppen, Pünktlichkeit oder Boden verbessern | Risiko nicht belohnen, sicheres Durchstarten kein Verstoß, nicht nur Klicktempo |
 
-建议正式班次主题：
+Vorschlag für die Schichten:
 
-1. 晨间交接：完整流程与基本混合排序。
-2. 重轻机混流：尾流空档与短窗口的利用。
-3. 机坪拥堵：主道/旁通道选择、等待与安全改道。
-4. 运行窗口：提前检查与等风，强化现有关的前兆与节奏。
-5. 优先到达：重新安排已有计划，并让延误代价可见。
-6. 夜间高峰：综合前述能力，使用已熟悉规则形成高峰和恢复。
+1. Übernahme am Morgen: kompletter Ablauf und einfache Mischung.
+2. Schwer und leicht: Wirbelschleppen und kurze Fenster nutzen.
+3. Volles Vorfeld: Hauptweg oder Umfahrung, warten oder sicher umleiten.
+4. Betriebsfenster: früher kontrollieren, auf Wind warten, mit besseren Vorzeichen und Rhythmus.
+5. Bevorzugte Ankunft: Plan umstellen und Kosten sichtbar machen.
+6. Nachtspitze: alles kombiniert, mit bekannten Regeln Spitze und Erholung schaffen.
 
-反向跑道作为后续内容：先补齐进近、复飞、滑行和等待点程序，再制作风向变化任务。双跑道在单跑道的主题关与节奏验证后扩展。
+Gegenrichtung später: erst Anflug, Durchstarten, Rollen und Rollhalt ergänzen, dann Windwechsel bauen. Zwei Pisten kommen, wenn Themen und Rhythmus mit einer Piste funktionieren.
 
-## 5. 第三阶段：统一模型、机场、UI 与声音
+## 5. Phase 3: Modelle, Flughafen, Oberfläche und Ton aus einem Guss
 
-### 美术与建模
+### Grafik und Modelle
 
-确定统一的清晰、克制的写实风格。重要细节须在实际塔台/跟随/俯瞰视角中可见。
+Einheitlicher, klarer und zurückhaltend realistischer Stil. Wichtige Details müssen aus Turm-, Verfolger- und Vogelperspektive sichtbar sein.
 
-- 飞机：先完成一架 A320 的参考质量，统一机鼻、座舱玻璃、机翼厚度、翼梢、吊架、起落架比例及材质，再推广其他机型。重型、支线和涡桨保持轮廓差异。
-- 涂装：一套完整机身/机尾/航灯语言，扩成少量虚构航空公司；保持远景识别性。
-- 机场：统一铺装色阶、接缝/轮迹、道肩、标线、等待点/滑行道标牌、机位编号，先完成主运行区。
-- 建筑：用航站楼玻璃、登机桥连接、机库入口和道路尺度建立机场身份；控制重复资产密度。
-- 活动：推出时牵引车连接并随动，入位时有指挥/机位提示，停机后地勤到场；活动从真实航班状态产生。
-- 镜头：给塔台、跟随和俯瞰分别调整焦点、缩放界限、标签遮挡与选机反馈；天气和暮色变化仍需看清飞机与道面。
-- 技术：继续维持合批/实例化，必要时采用细节层级；在目标设备测帧率与内存，不以模型面数或截图作为性能结论。
+- Flugzeuge: Zuerst eine A320 als Maßstab, mit einheitlicher Nase, Cockpitscheiben, Flügeldicke, Spitzen, Pylonen, Fahrwerk und Material. Danach die anderen. Schwere, Regionalflugzeuge und Turboprops bleiben an der Silhouette erkennbar.
+- Lackierung: eine vollständige Gestaltung für Rumpf, Leitwerk und Lichter, daraus wenige erfundene Fluggesellschaften, aus der Ferne erkennbar.
+- Flughafen: einheitliche Belagtöne, Fugen, Reifenspuren, Schultern, Linien, Schilder an Rollhalt und Rollwegen, Positionsnummern. Zuerst der Hauptbereich.
+- Gebäude: Terminalglas, Verbindung der Fluggastbrücken, Hangartore und Straßenmaßstab geben Charakter. Wiederholungen begrenzen.
+- Betrieb: Schlepper koppelt beim Pushback an und fährt mit, Hinweise beim Einrollen, Bodendienste nach dem Halt. Alles aus dem echten Flugzustand.
+- Kamera: Fokus, Zoomgrenzen, Schilder und Auswahl je Ansicht abstimmen. Flugzeuge und Beläge bleiben bei Wetter und Dämmerung sichtbar.
+- Technik: weiter bündeln und instanziieren, bei Bedarf Detailstufen. Bildrate und Speicher auf Zielgeräten messen, nicht aus Polygonzahl oder Screenshot schließen.
 
-### UI
+### Oberfläche
 
-- 第一层固定回答：现在谁需要处理、当前被什么阻挡、下一件事何时发生。
-- 第二层支持选择：跑道顺序、时间窗口、路线比较、事件准备。
-- 第三层提供计算细节、事件记录和深入回放。
-- 统一字体、字号、间距、按钮状态、图标与提示语；颜色同时配合文字/形状表达含义。
-- 面板开合与许可反馈使用短动画；提供减少动态效果选项。
-- 以 1280×720 的完整手动班次验证文本和操作区域；窄屏继续验证事件与采用按钮可达。
+- Ebene 1 beantwortet immer: Wer braucht mich, was blockiert, was kommt als Nächstes?
+- Ebene 2 hilft beim Entscheiden: Reihenfolge, Zeitfenster, Routenvergleich, Vorbereitung.
+- Ebene 3 enthält Rechnungen, Protokoll und tiefe Wiederholung.
+- Einheitliche Schrift, Größen, Abstände, Knopfzustände, Symbole und Sprache. Farbe immer mit Text oder Form kombinieren.
+- Kurze Animationen für Bereiche und Freigaben, dazu die Option „weniger Bewegung“.
+- Mit einer kompletten Schicht von Hand bei 1280×720 Texte und Flächen prüfen. Schmal müssen Ereignisse und Übernehmen erreichbar bleiben.
 
-### 声音
+### Ton
 
-建立三层基础声音：机场环境、随飞机阶段/距离变化的引擎与滚动、无线电与操作反馈。环境先做白昼与夜间两套密度。
+Drei Ebenen: Umgebung, Triebwerke und Rollen je nach Phase und Entfernung, Funk und Bedienung. Umgebung zuerst für Tag und Nacht.
 
-无线电先完成呼叫/回应节奏、轻微静噪及字幕同步，再添加有限句式的语音。声音队列不延迟实际许可，不阻塞玩家后续操作；加速与回放有明确的播放策略。
+Beim Funk zuerst Rhythmus aus Ruf und Antwort, leichtes Rauschen und passende Untertitel, danach Sprache mit begrenzten Sätzen. Die Tonwarteschlange verzögert keine Freigabe und blockiert keine Bedienung. Für Zeitraffer und Wiederholung gelten klare Regeln.
 
-增加主音量、环境、飞机、无线电和提示音音量。暂停、隐藏页面、退出关卡和切换声音设置时正确收尾，避免叠音和残留音频。
+Lautstärke für Gesamt, Umgebung, Flugzeuge, Funk und Signale. Pause, versteckte Seite, Verlassen und Umschalten beenden Töne sauber, ohne Überlagerung und Reste.
 
-## 6. 第四阶段：形成长期目标并验证发布质量
+## 6. Phase 4: langfristige Ziele und Qualität
 
-- 资格进度：用完成训练与掌握调度主题展示成长，挑战模式始终有直接入口。
-- 班次勋章：安全完成、准点改善、特定调度目标，避免重复刷次数。
-- 个人对比：同一关卡/规则/种子显示本次与最佳成绩差异，并指向可复盘的决定。
-- 固定每日/每周种子挑战可在本地生成；规则版本参与记录键，先保证可重复性与公平的个人比较。
-- 发布前统一处理加载、空状态、异常恢复、设置保存、资源授权与打包。
+- Qualifikationen: Fortschritt über Übungen und Themen zeigen, Härtetests bleiben direkt zugänglich.
+- Abzeichen: sicher beendet, pünktlicher, bestimmtes Planungsziel. Kein Sammeln durch Wiederholung.
+- Eigener Vergleich: gleiche Schicht, Regeln und Seed gegen den Bestwert, mit Verweis auf überprüfbare Entscheidungen.
+- Feste Tages- und Wochen-Seeds lassen sich lokal erzeugen. Die Regelversion gehört zum Schlüssel, damit alles wiederholbar und fair bleibt.
+- Vor der Veröffentlichung Laden, leere Zustände, Fehler, Einstellungen, Rechte an Material und Paket einheitlich behandeln.
 
-玩法分层可参考 [Mini Motorways 官方模式说明](https://dinopoloclub.com/support/mini-motorways/)：不同规则与每日/每周挑战围绕同一核心机制提供重玩理由。本项目需要先验证自己的主题关和评分，再引入类似节奏。
+Zur Gliederung des Spiels lohnt ein Blick auf die [Modi von Mini Motorways](https://dinopoloclub.com/support/mini-motorways/): verschiedene Regeln sowie Tages- und Wochenaufgaben um einen Kern. Hier müssen erst eigene Themen und Wertung funktionieren.
 
-## 7. 真人试玩与发布门槛
+## 7. Spieltests und Schwelle zur Veröffentlichung
 
-以下都是建议目标，需要实测校准，不是当前已有结果。
+Alles Zielvorschläge, die Messungen bestätigen müssen. Es sind keine vorhandenen Ergebnisse.
 
-| 检查 | 建议目标/记录方式 |
+| Prüfung | Zielvorschlag / Erfassung |
 | --- | --- |
-| 首次理解 | 邀请至少 5 位未玩过项目的人，观察首次有效许可用时、困惑点与需提示次数 |
-| 教学完成 | 大多数首次玩家能独立完成训练，再用一班无强制引导任务验证理解 |
-| 决策价值 | 玩家能说出至少一次主动等待/改序/改道的理由；同一关存在两种可完成策略 |
-| 节奏 | 记录无操作空等、重复点击和请求遗漏；分析空等是否有可读原因或可推进入口 |
-| 重玩 | 观察复盘后是否自愿再开同关、尝试不同顺序；询问想改变哪次决定 |
-| 性能 | 在明确标注配置的普通集显设备测 1080p 均衡画质，先以稳定 30 fps 为底线，再依设备设更高目标 |
-| 稳定 | 完整班次、切后台、刷新继续、回放往返、反复切关与画质；无不可恢复卡死或持续资源增长 |
-| 界面 | 1280×720 / 1024×768 / 390×844 的关键许可、事件和确认操作可见且可点 |
+| Erstes Verständnis | Mindestens 5 Personen ohne Vorkenntnis: Zeit bis zur ersten gültigen Freigabe, Unklarheiten, nötige Hinweise |
+| Übungen | Die meisten schaffen sie allein, danach eine Schicht ohne erzwungene Führung |
+| Wert der Entscheidungen | Spieler können mindestens einmal begründen, warum sie gewartet, umgestellt oder umgeleitet haben; zwei funktionierende Strategien je Schicht |
+| Rhythmus | Leerlauf, wiederholte Klicks und übersehene Anfragen erfassen; hat Warten einen lesbaren Grund oder lässt es sich überspringen? |
+| Wiederspielen | Starten sie nach der Auswertung freiwillig neu und probieren anderes? Welche Entscheidung würden sie ändern? |
+| Leistung | Auf benannter integrierter Grafik 1080p bei mittlerer Qualität, zuerst stabile 30 fps, danach höhere Ziele |
+| Stabilität | Komplette Schichten, Hintergrund, Neuladen und Fortsetzen, Wiederholung, wechselnde Schichten und Grafik; kein endgültiger Stillstand, kein wachsender Verbrauch |
+| Oberfläche | Wichtige Freigaben, Ereignisse und Bestätigungen bei 1280×720 / 1024×768 / 390×844 sichtbar und klickbar |
 
-保留现有 108 项逻辑回归作为基础。新教学、恢复与路线功能增加针对状态转换和资源一致性的测试；测试数量不能代替真人可玩性结论。
+Die 108 Logiktests bleiben Grundlage. Übungen, Wiederherstellung und Routen brauchen eigene Tests zu Zustandswechseln und Ressourcen. Die Zahl der Tests ersetzt kein Urteil über Spielspaß.
 
-## 8. 下一次代码迭代的具体范围
+## 8. Konkreter Umfang der nächsten Codeänderungen
 
-第一批围绕一个完整班次交付：
+Das erste Paket dreht sich um eine vollständige Schicht:
 
-1. 版本化活动班次存档、继续入口、后台暂停和统一设置基础。
-2. 第一段真正的互动训练，包含一个独立判断步骤。
-3. 一个正式班次的接班简报、阶段进度和更明确的收班反馈。
-4. 基础声音分组与一套机场环境/飞机声音样板。
+1. Versionierter Spielstand, Weiterspielen, Pause im Hintergrund und Grundlage für Einstellungen.
+2. Die erste echte interaktive Übung mit eigenständigem Urteil.
+3. Übergabe, Fortschritt je Abschnitt und klareres Ende für eine reguläre Schicht.
+4. Tongruppen und ein Muster für Umgebung und Flugzeuge.
 
-这一批验收后，再推广三段教学、六个主题班次和整座机场的美术质量。路线比较作为随后最优先的策略扩展。
+Nach der Abnahme folgen drei Übungen, sechs Themen und Grafik für den ganzen Flughafen. Der Routenvergleich ist danach die wichtigste strategische Erweiterung.
 
-## 9. 画面成品感专项：结合最近验收截图
+## 9. Sonderthema Bild: Auswertung der letzten Screenshots
 
-最近的白昼机坪与运行窗口跟随截图已经可以读出飞机、机场和工作台，但主视觉仍有明显的程序化场景感。以下观察来自最近验收图，不使用最初截图代表当前版本。
+Die jüngsten Bilder von Vorfeld bei Tag und Verfolger in der Betriebslage lassen Flugzeuge, Flughafen und Arbeitsplatz erkennen, wirken aber noch deutlich künstlich erzeugt. Die Beobachtungen stammen aus den letzten Abnahmebildern, nicht aus den ersten Screenshots.
 
-### 当前画面的具体问题
+### Konkrete Probleme
 
-1. 白昼 1440×900 样图中，中央三维区域约占整屏 42%；固定三列和底部操作区很重。画面内又有大量空机坪/草地，飞机虽然被选中，视觉占比仍偏小。
-2. 草地、道面、天空都较平，近处和远处的色彩/细节层级不足。飞机投影较显眼，但表面反光和接地细节没有形成同等层次。
-3. 航站楼是长条重复结构，玻璃和混凝土层次较少；远景建筑与树列的分布显得规则，机场缺乏明确地域身份。
-4. 大面积机坪主要靠细接缝表达材质，滑行道边缘与标线较整齐；缺少轮迹、使用频率差异、修补与局部污渍形成的尺度线索。
-5. 跟随画面的大选中圆环和亮色节点比较抢眼；状态标签、天气卡和场景 HUD 同时争夺注意力。
-6. 飞机已有发动机、起落架与姿态，但近景机鼻/座舱、翼面厚度和材质过渡仍需制作标准。
+1. Im Tagesbild 1440×900 nimmt die 3D-Fläche nur rund 42 % ein, drei feste Spalten und der untere Bereich wiegen schwer. Viel leeres Vorfeld und Gras, das gewählte Flugzeug bleibt klein.
+2. Gras, Beläge und Himmel sind flach, Farbe und Detail unterscheiden sich kaum zwischen nah und fern. Schatten fallen auf, Reflexion und Bodenkontakt nicht im selben Maß.
+3. Das Terminal ist ein langer Balken aus Wiederholungen, Glas und Beton heben sich wenig ab. Ferne Gebäude und Baumreihen wirken regelmäßig, der Ort hat keinen Charakter.
+4. Das große Vorfeld lebt nur von feinen Fugen, Ränder und Linien sind zu sauber. Reifenspuren, unterschiedliche Nutzung, Flicken und Flecken fehlen als Maßstab.
+5. In der Verfolgeransicht drängen sich Auswahlring und helle Knoten auf, Schild, Wetter und Anzeigen konkurrieren.
+6. Triebwerke, Fahrwerk und Lage sind da, Nase, Cockpit, Flügeldicke und Materialübergänge brauchen für die Nähe einen Standard.
 
-### 美术方向
+### Gestaltungsrichtung
 
-采用「清晰的机场写实」：真实比例与运行标识，克制的材质细节，冷暖分明且不过曝的光照，低干扰的管制界面。虚构的 Kestrel 机场和航空公司形成统一识别。
+„Klarer Flughafenrealismus“: echte Maße und Markierungen, zurückhaltende Details, klares Licht ohne Überstrahlung, ruhige Oberfläche. Der erfundene Flughafen Kestrel und seine Fluggesellschaften sind einheitlich erkennbar.
 
-白昼：偏中性的道面、较自然的低饱和草地、清晰白色机身与有层次的天空。黄昏：暖直射光与偏冷阴影。夜间：以跑道/滑行道引导灯、机坪灯和航站楼灯形成空间，维持飞机与标线的可读性。
+Tag: neutrale Beläge, natürliches, wenig gesättigtes Gras, klare weiße Rümpfe, gestufter Himmel. Dämmerung: warmes direktes Licht, kühle Schatten. Nacht: Lichter von Piste, Rollwegen, Vorfeld und Terminal formen den Raum, Flugzeuge und Linien bleiben lesbar.
 
-### 视觉修改顺序
+### Reihenfolge
 
-| 优先级 | 修改 | 可见效果与验收 |
+| Priorität | Änderung | Sichtbare Wirkung und Abnahme |
 | --- | --- | --- |
-| P0 | 主场景与镜头构图：可收起工具、精简底部卡、加入专注视图；重新调塔台与跟随焦点 | 桌面专注视图以场景约 60–70% 为设计起点；保持待办、许可和重要限制可达。选中机不被大面积空地压小 |
-| P0 | 光照与色阶：校准现有曝光、太阳/天空补光、阴影覆盖和环境反射 | 白机不泛灰或过曝，机腹/轮胎有细节，近远景分层；白昼和黄昏使用相同材质仍一致 |
-| P0 | 主机坪与跑道材质样板：混凝土/沥青差异、细微粗糙度/法线、轮迹和标线磨损 | 近景能读出材质，远景不变成重复噪点；纹理保持真实尺度，滑行道边界仍清楚 |
-| P1 | 一架飞机的完整样板：优先 A320，修轮廓、座舱、翼面、吊架、轮胎与涂装 | 塔台/跟随/俯瞰均易辨认；动画、拾取、合批与接地保持正确，再推广其他机型 |
-| P1 | 主航站楼和机场层次：玻璃反射、梁柱/入口、连接合理的登机桥、标牌与道路 | 建筑和机位看得出用途，近中远景具有尺度，避免均匀摆满重复道具 |
-| P1 | 视觉反馈：缩小/淡化选中环，标签分级和避让，规划节点仅在相关操作中强调 | 选中、待办与危险均能快速识别；不让所有航班和辅助元素同时高亮 |
-| P1 | 夜间与活动：有方向的机场灯光、低强度辉光，按阶段联动地勤 | 夜景能直接游玩；推出/入位有可解释的场景变化，暂停与回放同步 |
+| P0 | Bildaufbau: einklappbare Werkzeuge, schlankere Karten unten, Fokus-Ansicht; Turm und Verfolger neu ausrichten | Im Fokus etwa 60–70 % Szene; Anfragen, Freigaben und Grenzen bleiben erreichbar; gewähltes Flugzeug geht nicht in leerer Fläche unter |
+| P0 | Licht und Tonwerte: Belichtung, Sonne, Himmel, Schatten und Umgebung abstimmen | Weiße Rümpfe weder grau noch überstrahlt, Details an Bauch und Reifen, Tiefenstaffelung; gleiche Materialien bei Tag und Dämmerung |
+| P0 | Muster für Vorfeld und Piste: Beton/Asphalt, feine Rauheit und Normalen, Reifenspuren, Abnutzung | Nah als Material lesbar, fern kein Rauschen; echter Maßstab, klare Rollwegränder |
+| P1 | Ein vollständiges Flugzeugmuster, am besten A320: Kontur, Cockpit, Flügel, Pylone, Reifen, Lackierung | In allen Ansichten erkennbar; Animation, Auswahl, Bündelung und Bodenkontakt bleiben korrekt; dann auf andere übertragen |
+| P1 | Terminal und Umgebung: Glas, Stützen, Eingänge, sinnvolle Brücken, Schilder, Straßen | Zweck von Gebäuden und Positionen erkennbar, Maßstab nah bis fern, keine gleichmäßig verteilten Requisiten |
+| P1 | Rückmeldung: dezenter Auswahlring, gestaffelte Schilder, Planungsknoten nur bei Bedarf | Auswahl, Anfrage und Gefahr schnell erkennbar, nicht alles gleichzeitig hervorgehoben |
+| P1 | Nacht und Betrieb: gerichtete Lichter, schwaches Leuchten, Bodendienste je Phase | Nacht direkt spielbar; erklärbare Änderungen bei Pushback und Einrollen, Pause und Wiederholung synchron |
 
-当前渲染已经启用 ACES 色调映射、软阴影和标准物理材质，不能把再次开启这些开关当作画质提升。重点是光照与材质的协调、纹理尺度、环境反射和构图。材质与色彩管线按 [Three.js 物理材质](https://threejs.org/docs/pages/MeshStandardMaterial.html)及[色彩管理说明](https://threejs.org/manual/pages/color-management.html)核对。
+ACES-Tonwertabbildung, weiche Schatten und physikalische Standardmaterialien sind bereits aktiv. Diese Schalter noch einmal einzuschalten ist keine Verbesserung. Entscheidend sind Licht und Material, Maßstab der Texturen, Umgebung und Bildaufbau. Grundlage: [Material in Three.js](https://threejs.org/docs/pages/MeshStandardMaterial.html) und [Farbverwaltung](https://threejs.org/manual/pages/color-management.html).
 
-### 第一批视觉交付建议
+### Erstes Bildpaket
 
-先完成同一机位的「飞机 + 机坪 + 航站楼 + 光照 + 专注界面」样板，在白昼、黄昏、夜间和俯瞰四个固定视角验收。样板通过后再扩展全机场，避免所有资产一起修改但质量标准仍不统一。
+Zuerst ein Muster aus „Flugzeug + Vorfeld + Terminal + Licht + Fokus-Ansicht“ von einem Standpunkt, abgenommen bei Tag, Dämmerung, Nacht und von oben. Danach den ganzen Flughafen, damit nicht alles gleichzeitig ohne einheitlichen Standard geändert wird.
 
-- 对比使用相同模拟时刻、机型位置、视角、分辨率和画质；同时保留完整 UI 图和场景图。
-- 检查标线/文字闪烁、地形遮挡、玻璃排序、远处标签拥挤和轮胎接地。
-- 对实际目标设备记录帧率、内存、绘制对象和加载体积；高画质增加的细节需要有可见收益。
-- 以完整手动班次验证美化后仍能发现请求、读懂阻挡并下达许可。
+- Vergleich bei gleicher Simulationszeit, Position, Ansicht, Auflösung und Qualität; Bilder mit und ohne Oberfläche.
+- Flimmern von Linien und Text, verdeckendes Gelände, Reihenfolge von Glas, gedrängte Schilder und Reifenkontakt prüfen.
+- Bildrate, Speicher, Zeichenobjekte und Ladegröße auf echten Geräten festhalten. Mehr Details müssen sichtbar etwas bringen.
+- Mit einer kompletten Schicht prüfen, ob Anfragen, Gründe und Freigaben nach der Verschönerung gut erkennbar bleiben.
 
-## 10. 首批视觉实现进度（2026-10-18）
+## 10. Stand der ersten Bildumsetzung (2026-10-18)
 
-已开始并完成第一批代码：桌面专注视图、跟机构图、标签避让与选中反馈、飞机曲面细节与涂装、统一尺度道面、航站楼/标牌、环境反射和昼暮夜照明样板。具体范围与当前限制记录于 `ATC-PLAYABILITY-PLAN.md` 第 17 节。
+Das erste Paket ist fertig: Fokus-Ansicht am Desktop, Bildaufbau der Verfolgerkamera, ausweichende Schilder und Auswahl, gewölbte Flugzeugdetails und Lackierung, maßstäbliche Beläge, Terminal und Schilder, Spiegelungen und Lichtmuster für Tag, Dämmerung und Nacht. Umfang und Grenzen stehen in `ATC-PLAYABILITY-PLAN.md`, Abschnitt 17.
 
-这次交付对应第 9 节的视觉样板。第 8 节的活动班次存档、互动教学、完整接班流程与基础环境声音尚未实现，仍是随后产品体验迭代的内容。
+Das entspricht dem Muster aus Abschnitt 9. Spielstand, interaktive Übungen, vollständige Übernahme und Umgebungston aus Abschnitt 8 fehlen noch und gehören zu den nächsten Schritten.

@@ -4,7 +4,7 @@ import type { RunwayUse } from "./runway";
 import type { RunwayPlanner } from "./planning";
 import type { OperationsManager } from "./operations";
 
-/** aircraft.ts 需要的世界能力。world.ts 实现它，避免 sim 内部互相 import 成环。 */
+/** What aircraft.ts needs from the world. Implemented by world.ts to avoid circular imports. */
 export interface SimEnv {
   idx: AirportIndex;
   time: number;
@@ -20,9 +20,9 @@ export interface SimEnv {
   runwayPlan?: RunwayPlanner;
   operations?: OperationsManager;
   aircraftList(): Aircraft[];
-  /** 无线电：管制员发话 */
+  /** Radio transmission */
   say(seat: Seat, callsign: string, text: string): void;
-  /** 系统提示（不占无线电） */
+  /** System notice (does not occupy a radio channel) */
   notify(text: string, tone: "warn" | "danger"): void;
   countLanding(ac: Aircraft): void;
   countTakeoff(ac: Aircraft): void;
@@ -32,7 +32,7 @@ export interface SimEnv {
   addViolation(ac: Aircraft, reason: string, points: number): void;
   occupyRunway(ac: Aircraft): void;
   vacateRunway(ac: Aircraft): void;
-  /** 找一张空闲机位给进场飞机 */
+  /** Find a free stand for an arrival */
   assignStand(ac: Aircraft): string | null;
   finish(ac: Aircraft): void;
   failShift?(ac: Aircraft, reason: string): void;

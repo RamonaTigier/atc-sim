@@ -1,6 +1,7 @@
 import { KESTREL } from "./kestrel";
+import { T } from "../../i18n";
 
-/** 机场注册表：加机场 = 加一个文件 + 在这里登记 */
+/** Airport registry: to add an airport, add a file and register it here */
 export const AIRPORTS = {
   kestrel: KESTREL,
 };
@@ -9,6 +10,6 @@ export type AirportId = keyof typeof AIRPORTS;
 
 export function getAirport(id: string) {
   const a = AIRPORTS[id as AirportId];
-  if (!a) throw new Error(`未知机场 ${id}`);
+  if (!a) throw new Error(T.error.airport(id));
   return a;
 }

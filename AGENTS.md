@@ -1,26 +1,37 @@
 # AGENTS.md
 
-## Repo layout
+## Aufbau des Repositorys
 
-- Repo root is a wrapper; the actual app is the single npm project in `atc-sim/`. Run all npm commands from `atc-sim/`.
-- Layering (hard rule): `atc-sim/src/sim/` is pure deterministic simulation (fixed 10 Hz step, `TICK = 0.1`) and must never import `three`, `react`, `src/ui`, or `src/views`. Nothing lints this — enforce it by review. `src/data/` = airports/levels as data, `src/views/` = three.js scene, `src/ui/` = React, `atc-sim/scripts/` = headless regression tests.
-- Live play, fast-forward, and replay all run through `World.step()` (`src/sim/world.ts`); keep simulation deterministic (no wall-clock, randomness only via `Rng`).
-- `docs/` = Chinese design docs; `refs/`, `.workbuddy/`, `atc-sim/.tmp/`, `atc-sim/dist/` are gitignored.
+- Die Wurzel ist nur eine Hülle. Die eigentliche App ist das einzelne npm-Projekt in `atc-sim/`. Alle npm-Befehle dort ausführen.
+- Schichtentrennung (feste Regel): `atc-sim/src/sim/` ist reine, deterministische Simulation (fester Schritt mit 10 Hz, `TICK = 0.1`) und darf niemals `three`, `react`, `src/ui` oder `src/views` importieren. Kein Linter prüft das, also beim Review darauf achten. Einzige Ausnahme nach außen ist `src/i18n`, das selbst keine Abhängigkeiten hat. `src/data/` = Flughäfen und Schichten als Daten, `src/views/` = three.js-Szene, `src/ui/` = React, `atc-sim/scripts/` = Tests ohne Browser.
+- Echtzeit, Vorspulen und Wiederholung laufen alle über `World.step()` (`src/sim/world.ts`). Die Simulation muss deterministisch bleiben (keine Systemzeit, Zufall nur über `Rng`).
+- `docs/` = deutsche Entwurfsdokumente. `refs/`, `.workbuddy/`, `atc-sim/.tmp/`, `atc-sim/dist/` stehen in der `.gitignore`.
 
-## Commands (cwd: `atc-sim/`)
+## Sprachen
 
-- `npm run dev` — Vite dev server at http://localhost:5173 (also binds `0.0.0.0` for LAN devices).
-- `npm run accept` — the verification gate (what CI runs): typecheck + all logic suites. Run this before declaring work done.
-- Single logic suite (headless, no browser): `npm run sim:test`, `gameplay:test`, `planning:test`, `challenge:test`, `edge:test`, `experience:test`, `operations:test`, `decisions:test`, `control:test`. Each is a `tsx` script in `scripts/`; to add a test, copy the helpers/pattern from the suite you're extending. Suites exit non-zero on failure.
-- `npm run typecheck` — `tsc --noEmit` with `strict` + `noUnusedLocals`.
-- Browser E2E: start `npm run dev` in one terminal, then `npm run ui:test` (variants: `planning:ui:test`, `experience:ui:test`, `operations:ui:test`, `decisions:ui:test`, `control:ui:test`, `visual:ui:test`). Needs local Chrome/Edge (`CHROME_PATH` env overrides the path); takes minutes; screenshots go to `.tmp/`. Pass a base URL to point elsewhere: `npm run ui:test -- http://localhost:5174`.
-- `npm run build` = typecheck + `vite build`. CI (`.github/workflows/deploy.yml`, push to `main`) runs `npm run accept` then `vite build --base=/atc-sim/` for GitHub Pages — local builds don't need the `--base` flag.
-- There is no linter or formatter; typecheck + test scripts are the entire gate.
+- Alle sichtbaren Texte stehen in `src/i18n/`. `de.ts` ist Standardsprache und Vorlage, `en.ts` muss dieselben Schlüssel haben, sonst schlägt `npm run typecheck` fehl. Keine Texte direkt in Komponenten oder in der Simulation.
+- Texte immer erst bei Gebrauch über `T.bereich.schluessel` lesen, nie in einer Modulkonstante speichern. In Datenobjekten Getter verwenden (`get name() { return T.level.tutorial.name; }`).
+- Texte dürfen den Ablauf nie beeinflussen. Die Dauer von Funksprüchen berechnet `transmissionSeconds()` in `src/sim/radio.ts` aus der Art des Befehls, nicht aus dem Text. Neue Befehle dort eintragen. `npm run i18n:test` prüft, dass beide Sprachen auf den Tick gleich ablaufen.
 
-## Conventions
+## Spielstände und Übernahme
 
-- Comments, docs, test names, and commit messages are in Chinese; keep new prose Chinese. Commit style: conventional prefix (`feat:` / `fix:` / `docs:` / `chore:` / `polish:`) + Chinese summary.
-- Test assertion counts drift with every change; don't trust counts cited in READMEs or CI comments — the `accept` script in `atc-sim/package.json` is the source of truth for which suites exist.
-- Adding airports or levels is data-only: follow `docs/CONTENT-GUIDE.md` (coordinate system, required fields, taxi-graph constraints). Startup validation in `src/sim/airport.ts` `buildAirport()` throws with specific messages on invalid data — read them, don't work around them.
-- Debug URL params for manual verification: `?level=<id>&fast=<seconds>&bot=1&lite=1&view=tower&mode=standard&safety=guarded&seed=<str>` — see `docs/CONTENT-GUIDE.md` §3 and `atc-sim/README.md`. `bot=1` only auto-controls during fast-forward; `mode=standard` disables assisted taxi; `lite=1` disables reflections/shadows for fast headless rendering.
-- `docs/ATC-CODE-REVIEW-*.md` files record past review findings; check them before touching sim physics, runway logic, or the radio/readback system.
+- Ein Spielstand ist das Aktionsprotokoll, kein Abbild der Welt (`src/sim/save.ts`). Beim Laden wird die Schicht nachgerechnet und mit gespeicherten Positionen verglichen. Ändert sich Physik, Bot oder Flugplan, lehnt das Laden alte Stände ab, statt falsch weiterzuspielen. Neue Spieleraktionen gehören deshalb immer ins Protokoll (`JournalAction` und `World.applyAction()`).
+- `LevelDef.handover` lässt den Bot (`src/sim/bot.ts`) die ersten Minuten spielen, bevor der Spieler übernimmt. Änderungen am Bot ändern also den Beginn dieser Schichten. `npm run save:test` prüft Dauer und Note.
+
+## Befehle (Arbeitsverzeichnis: `atc-sim/`)
+
+- `npm run dev`: Vite-Entwicklungsserver auf http://localhost:5173, nur auf diesem Rechner erreichbar. `npm run dev:lan` öffnet ihn bewusst für das lokale Netz.
+- `npm run accept`: das Prüftor (läuft auch in der CI), Typprüfung + alle Logiktests. Vor jedem „fertig“ ausführen.
+- Einzelne Logiktests (ohne Browser): `npm run sim:test`, `gameplay:test`, `planning:test`, `challenge:test`, `edge:test`, `experience:test`, `operations:test`, `decisions:test`, `control:test`, `i18n:test`, `save:test`. Jeder ist ein `tsx`-Skript in `scripts/`. Für neue Tests die Hilfsfunktionen und das Muster der passenden Gruppe übernehmen. Bei Fehlern endet das Skript mit einem Code ungleich null.
+- `npm run typecheck`: `tsc --noEmit` mit `strict` + `noUnusedLocals`.
+- Browsertests: `npm run dev` in einem Terminal starten, dann `npm run ui:test` (Varianten: `planning:ui:test`, `experience:ui:test`, `operations:ui:test`, `decisions:ui:test`, `control:ui:test`, `visual:ui:test`, `save:ui:test`). Benötigt lokales Chrome/Edge (Pfad per Umgebungsvariable `CHROME_PATH`), dauert Minuten, Screenshots landen in `.tmp/`. Andere Adresse als Argument: `npm run ui:test -- http://localhost:5174`. Die Tests suchen nach deutschen Texten, bei Textänderungen also mit anpassen.
+- `npm run build` = Typprüfung + `vite build`. Die CI (`.github/workflows/deploy.yml`, bei Push auf `main`) führt `npm run accept` und danach `vite build --base=/atc-sim/` für GitHub Pages aus. Lokale Builds brauchen `--base` nicht.
+- Es gibt weder Linter noch Formatter. Typprüfung und Testskripte sind das ganze Prüftor.
+
+## Konventionen
+
+- Kommentare im Code auf Englisch. Dokumente, Testnamen, Testausgaben und Commit-Nachrichten auf Deutsch. Commit-Stil: übliches Präfix (`feat:` / `fix:` / `docs:` / `chore:` / `polish:`) + deutsche Zusammenfassung.
+- Die Zahl der Prüfungen ändert sich mit jeder Änderung. Angaben in READMEs oder CI-Kommentaren nicht trauen, maßgeblich ist das Skript `accept` in `atc-sim/package.json`.
+- Flughäfen und Schichten hinzuzufügen ist reine Datenarbeit: `docs/CONTENT-GUIDE.md` folgen (Koordinatensystem, Pflichtfelder, Regeln für das Rollwegnetz). Die Prüfung beim Start in `buildAirport()` (`src/sim/airport.ts`) meldet ungültige Daten mit konkretem Text. Meldung lesen, nicht umgehen.
+- URL-Parameter für Handtests: `?level=<id>&fast=<Sekunden>&bot=1&lite=1&view=tower&mode=standard&safety=guarded&seed=<Text>&lang=en`, siehe `docs/CONTENT-GUIDE.md` §3 und `atc-sim/README.md`. `bot=1` steuert nur beim Vorspulen, `mode=standard` schaltet automatisches Rollen ab, `lite=1` schaltet Spiegelungen und Schatten für schnelles Rendern ab.
+- `docs/ATC-CODE-REVIEW-*.md` hält frühere Review-Befunde fest. Vor Änderungen an Physik, Pistenlogik oder Funk- und Rückmeldesystem dort nachsehen.

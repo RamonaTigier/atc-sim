@@ -4,6 +4,7 @@ import { makeRoute, makeGroundRoute } from "./route";
 import type { Aircraft, Command, Route } from "./types";
 import { angleDiff, clamp, kt, norm360 } from "./units";
 import { bearing, dist, fromBearing, type Vec2 } from "./vec";
+import { T } from "../i18n";
 
 const pointKey = (p: Vec2) => `${Math.round(p.x)},${Math.round(p.y)}`;
 const groundPhases = new Set(["parked", "pushback", "taxi_ready", "taxi_out", "hold_short", "lineup", "takeoff", "landing", "taxi_in"]);
@@ -41,11 +42,11 @@ export function advanceGround(ac: Aircraft, env: SimEnv, speedKt: number, noseHd
     if (junction && dist(other.pos, junctionPoint) < other.lengthM / 2 + 12 && dist(ac.pos, junctionPoint) > dist(other.pos, junctionPoint) + 2) {
       junctionBlocked = true;
       junctionGap = Math.max(junctionGap, (ac.lengthM + other.lengthM) / 2 + 16);
-      ac.blockedBy = `跟随 ${other.callsign} · 交汇点让行`;
+      ac.blockedBy = T.ground.yieldTo(other.callsign);
     }
   }
   const owner = env.groundLocks.get(endKey);
-  if (junction && owner && owner !== ac.id) { junctionBlocked = true; ac.blockedBy = "交汇点让行"; const other = env.aircraftList().find((a) => a.id === owner); if (other) junctionGap = Math.max(junctionGap, (ac.lengthM + other.lengthM) / 2 + 16); }
+  if (junction && owner && owner !== ac.id) { junctionBlocked = true; ac.blockedBy = T.ground.junction; const other = env.aircraftList().find((a) => a.id === owner); if (other) junctionGap = Math.max(junctionGap, (ac.lengthM + other.lengthM) / 2 + 16); }
   if (junction && junctionRemaining < ac.lengthM / 2 + 65) {
     if (junctionBlocked) stopS = Math.min(stopS, route.minS + junctionRemaining - junctionGap);
     else keys.push(endKey);
@@ -65,13 +66,13 @@ export function advanceGround(ac: Aircraft, env: SimEnv, speedKt: number, noseHd
       const leadSpeed = sameDirection ? other.gs : 0;
       target = Math.min(target, Math.max(0, leadSpeed + .3 * (ahead - clearance - 12 - ac.gs * 2)));
       stopS = Math.min(stopS, route.minS + Math.max(0, ahead - clearance));
-      ac.blockedBy = `自动跟随 ${other.callsign}`;
+      ac.blockedBy = T.ground.follow(other.callsign);
     }
   }
   for (const [key, owner] of env.groundLocks) if (owner === ac.id && !keys.includes(key)) env.groundLocks.delete(key);
   keys.forEach((key) => env.groundLocks.set(key, ac.id));
   target = Math.min(target, Math.sqrt(2 * 1.2 * Math.max(0, stopS - route.minS - .05)));
-  if (ac.holding) { target = 0; ac.blockedBy = "管制员要求等待"; }
+  if (ac.holding) { target = 0; ac.blockedBy = T.ground.hold; }
   // Curves slow the aircraft before nose steering falls behind the ground track.
   const lookBearing = bearing(route.pointAt(Math.max(0, route.minS - 1)), route.pointAt(Math.min(route.total, route.minS + 3)));
   const desired = noseHdg ?? norm360(lookBearing + (ac.phase === "pushback" ? 180 : 0));

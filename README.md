@@ -1,87 +1,91 @@
 # Kestrel Approach
 
-[![Deploy to GitHub Pages](https://github.com/starlake4G/atc-sim/actions/workflows/deploy.yml/badge.svg)](https://github.com/starlake4G/atc-sim/actions/workflows/deploy.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> 浏览器里的全流程机场管制（ATC）游戏 · A full-loop air traffic control game that runs in your browser.
+**Deutsch** · [English](README.en.md)
 
-**在线试玩**：[https://starlake4G.github.io/atc-sim/](https://starlake4G.github.io/atc-sim/)（免安装，打开即玩；由 GitHub Actions 自动构建部署）
+> Flugsicherung im Browser: ein Lotsenspiel vom Anflug bis zur Parkposition und wieder zurück in die Luft.
 
-3D 机场主视图、地面路线工作台、空域排序、席位移交与班次复盘共用同一套确定性仿真状态：画面、地图和回放都由同一个 10Hz 仿真内核驱动。
+**Original online spielen** (chinesisch): [https://starlake4G.github.io/atc-sim/](https://starlake4G.github.io/atc-sim/). Dieses Repository ist ein Fork von [starlake4G/atc-sim](https://github.com/starlake4G/atc-sim) mit deutscher und englischer Oberfläche.
 
-![Kestrel Approach 游戏画面](docs/screenshot.png)
+3D-Ansicht, Rollroutenplaner, Staffelung im Luftraum, Übergaben und Auswertung greifen auf denselben deterministischen Simulationszustand zu: Bild, Karten und Wiederholung werden alle vom selben 10-Hz-Simulationskern gesteuert.
 
-## 特性
+![Spielansicht von Kestrel Approach](docs/screenshot.png)
 
-- **全流程管制**：进场引导 → ILS 进近 → 落地许可 → 脱离 → 联系地面 → 滑入机位；推出 → 滑行许可 → 跑道外等待 → 起飞 → 移交离场。
-- **安全守卫**：跑道物理占用互锁、落地预留、尾流间隔、起飞窗口余量；非法许可会被拦截并直接说明原因。
-- **跑道计划与试排**：拖动调整进离场顺序，比较预计占用窗口与延误；未承诺航班可先无副作用预览交换结果，再决定是否采用。
-- **运行事件**：跑道例行检查与阵风天气提前预告，可主动「利用空档」提前安排；侧风按跑道方向和机型分级限制。
-- **8 个班次 + 种子挑战**：从单机教学、地面放行到高峰波次、三向合流；同种子重现同一班表，最好成绩按种子与规则版本分别保存。
-- **复盘与回放**：按完成量、安全与延误评级，逐航班延误归因，调度操作可逐条回放并导出 JSON 记录。
-- **辅助 / 标准双模式**：辅助模式自动处理常规滑行，标准模式完整手动管制，适合上手后进阶。
-- **数据驱动内容**：机场与关卡全部是数据文件，加内容不用改引擎，见 [内容制作指南](docs/CONTENT-GUIDE.md)。
+## Funktionen
 
-## 快速开始
+- **Kompletter Ablauf**: Führung → ILS-Anflug → Landefreigabe → Abrollen → Boden rufen → Parkposition; Pushback → Rollfreigabe → Rollhalt → Start → Übergabe an den Abflug.
+- **Sicherheitsprüfungen**: Pistenbelegung, reservierte Landungen, Wirbelschleppen-Abstand und Reserve im Startfenster. Unzulässige Freigaben werden abgefangen und mit Grund erklärt.
+- **Pistenplan mit Vergleich**: Reihenfolge von Anflügen und Abflügen durch Ziehen ändern, voraussichtliche Belegung und Verspätung vergleichen. Noch nicht freigegebene Flüge lassen sich folgenlos probeweise tauschen.
+- **Betriebsereignisse**: Pistenkontrollen und Böen werden angekündigt. Kontrollen kannst du in eine Lücke vorziehen. Seitenwindgrenzen hängen von Pistenrichtung und Flugzeugtyp ab.
+- **9 Schichten und Seed-Modus**: von der ersten Landung über eine dichte Kurzschicht von etwa 14 Minuten bis zu Verkehrswellen und drei Anflugströmen. Gleicher Seed bedeutet gleicher Flugplan, Bestwerte werden je Seed und Regelversion gespeichert.
+- **Spielstände**: Laufende Schichten werden automatisch gespeichert und gehen an exakt derselben Stelle weiter.
+- **Auswertung und Wiederholung**: Bewertung nach Umfang, Sicherheit und Verspätung, Verspätungsgründe je Flug, jede Aktion einzeln abspielbar und als JSON exportierbar.
+- **Zwei Modi**: „Mit Hilfe“ erledigt normales Rollen automatisch, „Standard“ überlässt dir alles.
+- **Zwei Sprachen**: Deutsch ist voreingestellt, Englisch lässt sich im Startmenü wählen.
+- **Inhalte als Daten**: Flughäfen und Schichten sind reine Datendateien, siehe [Anleitung für Inhalte](docs/CONTENT-GUIDE.md).
 
-需要 Node.js 20+。
+## Schnellstart
+
+Benötigt Node.js 20.19+ oder 22.12+.
 
 ```bash
-git clone https://github.com/starlake4G/atc-sim.git
+git clone https://github.com/RamonaTigier/atc-sim.git
 cd atc-sim/atc-sim
 npm install
 npm run dev        # http://localhost:5173
 ```
 
-开发服务器同时监听 `0.0.0.0`：同一局域网的手机或另一台电脑访问 `http://<本机IP>:5173` 即可（Windows 需放行 node.exe 的专用网络入站）。
+Der Entwicklungsserver ist nur auf dem eigenen Rechner erreichbar. Um das Spiel im eigenen WLAN auf dem Handy oder einem anderen PC zu testen, `npm run dev:lan` starten und dort `http://<eigene-IP>:5173` öffnen (unter Windows node.exe für private Netzwerke freigeben). In fremden Netzen nicht verwenden.
 
 ```bash
-npm run build      # 类型检查 + 产物输出到 atc-sim/dist/
-npm run preview    # 本地预览构建产物
+npm run build      # Typprüfung + Ausgabe nach atc-sim/dist/
+npm run preview    # Build lokal ansehen
 ```
 
-## 测试
+## Tests
 
 ```bash
-npm run accept     # 类型检查 + 8 组无头逻辑回归（108 项），无需浏览器
-npm run ui:test    # 浏览器端到端回归，需本机 Chrome/Edge，先另开终端 npm run dev
+npm run accept     # Typprüfung + alle Logiktests, ohne Browser
+npm run ui:test    # Tests im Browser, benötigt Chrome/Edge; vorher in einem zweiten Terminal npm run dev starten
 ```
 
-单组回归脚本（`sim` / `gameplay` / `planning` / `challenge` / `edge` / `experience` / `operations` / `decisions`）及其 UI 回归的说明见 [atc-sim/README.md](atc-sim/README.md)。
+Die einzelnen Testgruppen (`sim` / `gameplay` / `planning` / `challenge` / `edge` / `experience` / `operations` / `decisions` / `control` / `i18n` / `save`) und die zugehörigen Browsertests beschreibt [atc-sim/README.md](atc-sim/README.md).
 
-## 操作速查
+## Bedienung in Kürze
 
-| 操作 | 说明 |
+| Bedienung | Wirkung |
 |---|---|
-| 点击飞机 / 标牌 / 右侧列表 | 选中航班 |
-| E / N | 下达当前高亮许可 / 选择下个待办航班 |
-| 空格 · 1 / 2 / 4 | 暂停 / 时间倍速 |
-| F1 / F2 / F3 | 塔台（全场）/ 跟机 / 俯瞰 |
-| V | 专注视图（扩大 3D 画面，保留待办与许可） |
-| 滚轮 / 拖拽 | 缩放 / 环绕视角 |
+| Flugzeug / Schild / Liste rechts anklicken | Flug auswählen |
+| E / N | Hervorgehobene Freigabe erteilen / nächste offene Anfrage auswählen |
+| Leertaste · 1 / 2 / 4 | Pause / Zeitraffer |
+| F1 / F2 / F3 | Turm (ganzer Flughafen) / Verfolgen / Von oben |
+| V | Fokus-Ansicht (größeres 3D-Bild, Anfragen und Freigaben bleiben sichtbar) |
+| Mausrad / Ziehen | Zoomen / Ansicht drehen |
 
-完整玩法、指令条规则与调试参数见 [atc-sim/README.md](atc-sim/README.md)。
+Das komplette Spiel, die Regeln der Befehlsleiste und die Testparameter stehen in [atc-sim/README.md](atc-sim/README.md).
 
-## 架构
+## Aufbau
 
 ```
-atc-sim/src/sim/     纯逻辑仿真：10Hz 定步长、确定性，禁止 import three/react
-atc-sim/src/data/    机场与关卡数据
-atc-sim/src/views/   three.js 3D 场景
-atc-sim/src/ui/      React 界面
-atc-sim/scripts/     无头回归测试与截图脚本
-docs/                设计文档、路线图与竞品分析
+atc-sim/src/sim/     reine Simulationslogik: 10 Hz mit festem Zeitschritt, deterministisch, three/react verboten
+atc-sim/src/data/    Daten für Flughäfen und Schichten
+atc-sim/src/i18n/    alle Texte: de.ts (Vorlage) und en.ts
+atc-sim/src/views/   3D-Szene mit three.js
+atc-sim/src/ui/      Oberfläche mit React
+atc-sim/scripts/     Tests ohne Browser und Screenshot-Skripte
+docs/                Entwürfe, Fahrplan und Konkurrenzanalyse
 ```
 
-仿真与渲染、界面严格分层：实时游玩、快进和回放走同一条仿真路径，回放能精确重建每一局的调度操作。技术栈为 Vite、React 19、three.js 与 TypeScript（严格模式）。
+Simulation, Darstellung und Oberfläche sind strikt getrennt. Echtzeit, Vorspulen und Wiederholung nutzen denselben Simulationsweg, deshalb kann die Wiederholung jede Aktion einer Schicht exakt nachbilden. Technik: Vite, React 19, three.js und TypeScript (strict).
 
-## 文档
+## Dokumentation
 
-- [玩法与开发手册](atc-sim/README.md) —— 全部操作、玩法系统、调试参数与测试矩阵
-- [内容制作指南](docs/CONTENT-GUIDE.md) —— 新增机场 / 关卡
-- [成品试玩版路线图](docs/ATC-RELEASE-ROADMAP.md) —— 下一阶段计划
-- [可玩性方案](docs/ATC-PLAYABILITY-PLAN.md)、[竞品扫描](docs/ATC-COMPETITOR-SCAN.md)
+- [Spiel- und Entwicklerhandbuch](atc-sim/README.md): Bedienung, Spielsysteme, Testparameter, Testübersicht
+- [Anleitung für Inhalte](docs/CONTENT-GUIDE.md): Flughäfen und Schichten hinzufügen
+- [Fahrplan zur Testversion](docs/ATC-RELEASE-ROADMAP.md): Planung der nächsten Phase
+- [Plan zur Spielbarkeit](docs/ATC-PLAYABILITY-PLAN.md), [Konkurrenzanalyse](docs/ATC-COMPETITOR-SCAN.md)
 
-## License
+## Lizenz
 
 [MIT](LICENSE) © 2026 starlake4G

@@ -1,6 +1,7 @@
 import type { AircraftTypeDef } from "../sim/types";
+import { T } from "../i18n";
 
-/** 机型表：取公开典型值，用于手感标定，不作为性能手册。 */
+/** Aircraft types: typical public values tuned for game feel, not a performance manual. */
 export const AIRCRAFT_TYPES: Record<string, AircraftTypeDef> = {
   A320: {
     id: "A320", name: "Airbus A320", wake: "M",
@@ -36,6 +37,6 @@ export const AIRCRAFT_TYPES: Record<string, AircraftTypeDef> = {
 
 export function getType(id: string): AircraftTypeDef {
   const t = AIRCRAFT_TYPES[id];
-  if (!t) throw new Error(`未知机型 ${id}`);
+  if (!t) throw new Error(T.error.type(id));
   return t;
 }

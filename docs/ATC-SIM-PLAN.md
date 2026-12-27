@@ -1,386 +1,376 @@
-# Aurora Approach —— 机场管制模拟器 · 完整方案与进度
+# Aurora Approach: Lotsensimulation · vollständiger Plan und Fortschritt
 
-> v0.5 · 2026-09-28 · **当前阶段：M3 完成 + P0/P1 打磨完成；当日复核修复主玩法链路（见 §10），下一步先修冲突分域再进 P2**
-> 配套文档：`ATC-COMPETITOR-SCAN.md`（同类产品调研）、`ATC-AC27-BENCHMARK.md`（对标拆解 + P0–P3 路线，当前工作以此为准）
-> 代码位置：`atc-sim/` · 参考仓库：`refs/bluesky`、`refs/vice`
-> 代码基干说明：2026-09-28 起工作区只保留一套实现（原 atc-sim2 为基干，移入 `atc-sim/`；旧实现与其文档描述的差异见 §8）。
+> v0.5 · 2026-09-28 · **Phase: M3 fertig + Feinschliff P0/P1 fertig. Am selben Tag Hauptablauf nachgeprüft und repariert (§10). Als Nächstes Konflikte nach Bereich trennen, dann P2**
+> Dazu gehören: `ATC-COMPETITOR-SCAN.md` (Recherche), `ATC-AC27-BENCHMARK.md` (Vergleich + Weg P0–P3, maßgeblich für die laufende Arbeit)
+> Code: `atc-sim/` · Vorlagen: `refs/bluesky`, `refs/vice`
+> Zur Codebasis: Seit 2026-09-28 gibt es nur noch eine Fassung (atc-sim2 als Basis, nach `atc-sim/` verschoben). Unterschiede zur alten Fassung in §8.
 
 ---
 
-## 0. 决策摘要（已冻结）
+## 0. Entscheidungen (festgelegt)
 
-| 项目 | 决定 |
+| Punkt | Entscheidung |
 |---|---|
-| 技术栈 | Web 单栈 —— TypeScript + Vite + Three.js（three 0.186.1 / vite 8.3.1 / TypeScript 7.0.2） |
-| 拟真度 | **中等拟真**：机制真实，操作简化 |
-| 3D 视角 | **塔台视景 + 跟机视角** |
-| 平台 | 浏览器网页，零安装 |
-| 目标范围 | 做到 **M3（玩法深度）** |
-| 开源参考 | 按需参考 `refs/bluesky`（算法/常量）、`refs/vice`（数据结构/通话用语） |
+| Technik | Nur Web: TypeScript + Vite + Three.js (three 0.186.1 / vite 8.3.1 / TypeScript 7.0.2) |
+| Realismus | **Mittel**: echte Mechanik, einfache Bedienung |
+| 3D-Ansichten | **Turm + Verfolger** |
+| Plattform | Webseite, keine Installation |
+| Umfang | bis **M3 (Spieltiefe)** |
+| Open Source | Nach Bedarf `refs/bluesky` (Algorithmen/Konstanten), `refs/vice` (Datenstruktur/Sprechgruppen) |
 
 ---
 
-## 1. 项目定位
+## 1. Positionierung
 
-**一句话**：浏览器打开就能玩的双视角机场管制模拟器 —— 门槛最低，但机制不打折。
+**Ein Satz**: Lotsensimulation mit zwei Ansichten, sofort im Browser spielbar. Kleinste Hürde, volle Mechanik.
 
-### 1.1 差异化（经竞品调研修正）
+### 1.1 Unterschied (nach der Recherche korrigiert)
 
-原方案把"双视角"当卖点，**这是错的**。PC 端的 Tower! Simulator 3、移动端的 Unmatched ATC 早就是双视角，2026 年 9 月刚发行的 Airport Control 27 更是把拟真做到 1:1。
+Der ursprüngliche Plan verkaufte „zwei Ansichten“. **Das war falsch.** Tower! Simulator 3 und Unmatched ATC haben das längst, und Airport Control 27 vom September 2026 treibt Realismus bis 1:1.
 
-修正后的差异化：**Web 端零门槛 + 双视角 + 中等拟真**。
+Korrigiert: **Web ohne Hürde + zwei Ansichten + mittlerer Realismus**.
 
-现有 Web 端产品（atc-sim.com、ProjectATC）全是 2D 雷达或休闲画线，**没有成熟的"3D 塔台 + 2D 雷达"产品**。这是唯一清晰的空位。
+Im Web (atc-sim.com, ProjectATC) gibt es nur 2D-Radar oder lockeres Linienziehen, **kein ausgereiftes „3D-Turm + 2D-Radar“**. Das ist der einzige klar freie Platz.
 
-### 1.2 目标人群
+### 1.2 Zielgruppe
 
-"好奇但没入门的大多数"，不是硬核模拟玩家。硬核玩家抢不过 Endless ATC。
+„Neugierige ohne Erfahrung“, keine Simulationsexperten. Die bleiben bei Endless ATC.
 
-### 1.3 三条从竞品失败中学到的纪律
+### 1.3 Drei Lehren aus Fehlern anderer
 
-| 纪律 | 起因 |
+| Regel | Anlass |
 |---|---|
-| **不做货币化进度系统**，所有内容直接开放 | UATC 因"金币解锁机场"被大量差评 |
-| **鼠标键盘优先，语音不作为核心机制** | Tower!3 的语音识别对非母语口音表现很差 |
-| **渐进式引导**，第一关只教一架飞机 | Tower!3 没有教程，被批"不翻 PDF 玩不下去" |
+| **Kein Bezahlfortschritt**, alles offen | UATC bekam viel Kritik für Flughäfen gegen Münzen |
+| **Maus und Tastatur zuerst, Sprache nie als Kern** | Spracherkennung bei Tower!3 versagt mit Akzent |
+| **Schrittweise Einführung**, zuerst ein Flugzeug | Tower!3 hat kein Tutorial, „ohne PDF nicht spielbar“ |
 
-### 1.4 明确不做（第一期）
+### 1.4 Nicht in Phase 1
 
-多人协同管制 / 真实航图全量导入 / 完整飞行力学 / 移动端触屏适配 / 语音识别下达指令。
+Mehrspieler / Import echter Karten / volle Flugdynamik / Touchbedienung / Befehle per Sprache.
 
 ---
 
-## 2. 参考资产
+## 2. Vorlagen
 
-已通过 SSH 克隆到 `refs/`（**仅作参考，不纳入本项目构建**）：
+Per SSH nach `refs/` geklont (**nur als Vorlage, nicht Teil des Builds**):
 
-| 仓库 | 分支 / 提交 | 体积 | 用途 |
+| Repository | Zweig / Commit | Größe | Nutzen |
 |---|---|---|---|
-| `refs/bluesky` | master @ `5a925b41` | 296 MB | 冲突探测算法、飞机性能模型、交通生成、ILS 判定、扇区几何 —— **本方案大量常量直接取自此处** |
-| `refs/vice` | master @ `67a97361` | 1.6 GB | 空域程序数据结构、通话用语（phraseology）组织方式 |
+| `refs/bluesky` | master @ `5a925b41` | 296 MB | Konflikterkennung, Leistungsmodelle, Verkehr, ILS, Sektoren. **Viele Konstanten stammen direkt von hier** |
+| `refs/vice` | master @ `67a97361` | 1,6 GB | Datenstruktur für Luftraum und Verfahren, Sprechgruppen |
 
-> vice 的 1.6 GB 主要来自子模块 `sherpa-onnx` + `whisper.cpp` 与 460 个 LFS 音频文件，真正的管制逻辑代码量很小。
+> Die 1,6 GB von vice stammen vor allem aus `sherpa-onnx` + `whisper.cpp` und 460 LFS-Audiodateien. Die eigentliche Lotsenlogik ist klein.
 
 ---
 
-## 3. 架构
+## 3. Aufbau
 
 ```
 ┌──────────────────────────────────────────────────┐
-│ View Layer（可插拔）                               │
-│   RadarView(2D)   SceneView(3D)   ViewHost        │
+│ Ansichten (austauschbar)                         │
+│   RadarView(2D)   SceneView(3D)   ViewHost       │
 ├──────────────────────────────────────────────────┤
-│ Command / Input Layer（一套指令 UI，两视图共用）     │
+│ Befehle / Eingabe (eine Oberfläche für beide)    │
 ├──────────────────────────────────────────────────┤
-│ World Model（唯一真值源）                           │
+│ Weltmodell (einzige Wahrheit)                    │
 ├──────────────────────────────────────────────────┤
-│ Sim Core（纯逻辑，零渲染依赖，20Hz 定步长）           │
-│   飞机状态机 · 指令执行 · 冲突检测 · 交通生成 · 计分    │
+│ Simulationskern (nur Logik, ohne Darstellung, 20 Hz) │
+│   Zustände · Befehle · Konflikte · Verkehr · Punkte │
 └──────────────────────────────────────────────────┘
 ```
 
-### 3.1 五条硬约定（破了必返工）
+### 3.1 Fünf feste Regeln (Bruch heißt Nacharbeit)
 
-1. **Sim Core 不许 `import three`** —— 保持可单测、可无头运行
-2. **视图只读快照**，绝不回写世界状态
-3. **定步长 + 累积器** —— 逻辑固定 20Hz，渲染自由帧率；时间倍速只改 tick 累积量
-4. **内部一律 SI**（米 / 米每秒），英尺·节·海里只在显示层转换
-5. **View 接口固定**：`mount(container)` / `update(snapshot, dt)` / `unmount()`
+1. Der Kern **importiert nie `three`**, bleibt testbar und ohne Anzeige lauffähig
+2. **Ansichten lesen nur Snapshots** und schreiben nie zurück
+3. **Fester Schritt + Akkumulator**: Logik 20 Hz, Bild frei; Zeitraffer ändert nur die angesammelte Zeit
+4. **Innen nur SI** (Meter, m/s), ft/kt/NM erst bei der Anzeige
+5. **Feste Schnittstelle**: `mount(container)` / `update(snapshot, dt)` / `unmount()`
 
-> **2026-09-28 复核：红线 1/3/4 守住，2/5 有偏差，需要么补代码要么改本表。**
-> - 红线 1 ✅：`three` 只出现在 `views/scene.ts` 与 `views/daycycle.ts`。
-> - 红线 3 ✅：定步长 + 累积器，单帧 realDt 夹 0.25 s、`MAX_STEPS_PER_FRAME` 防螺旋。
-> - 红线 4 ⚠️：仍有裸字面量绕过 `units.ts` —— `views/radar.ts` 三处 `* 1852`、`sim/world.ts` 的 `worldStats()` 用 `/ 0.514444` 并把 kt/NM 显示值放进 sim 层函数；`formatAltitude()`/`formatNm()` 反而零调用，标牌 `FL0xx` 在 radar 与指令条里各手搓一遍。
-> - 红线 2/5 ⚠️：**没有快照层**。`radar.update(world)` / `scene.update(world)` 直接读活的 `World`，也没有 `dt` 形参；`unmount()` 三方都实现了但无人调用（§8.2 已记"无 host 层"）。视图本身没回写（选中经 `onSelect` 回调交给 `main.ts`），但 `ui/list.ts` 直接写 `world.selectedId`。要么补 `Readonly<World>`/快照类型并统一走 Command/Input，要么把第 2/5 条按现实改写。
+> **Nachprüfung 2026-09-28: 1/3/4 eingehalten, 2/5 weichen ab. Code oder Tabelle anpassen.**
+> - Regel 1 ✅: `three` nur in `views/scene.ts` und `views/daycycle.ts`.
+> - Regel 3 ✅: fester Schritt + Akkumulator, realDt je Bild auf 0,25 s begrenzt, `MAX_STEPS_PER_FRAME` gegen Aufschaukeln.
+> - Regel 4 ⚠️: Es gibt noch Zahlen an `units.ts` vorbei: dreimal `* 1852` in `views/radar.ts`, `/ 0.514444` in `worldStats()` in `sim/world.ts`, das kt/NM in die Simulation bringt. `formatAltitude()`/`formatNm()` ruft niemand auf, `FL0xx` wird in Radar und Befehlsleiste je von Hand gebaut.
+> - Regel 2/5 ⚠️: **Keine Snapshot-Schicht.** `radar.update(world)` / `scene.update(world)` lesen die lebende `World`, ohne `dt`; `unmount()` existiert überall, wird aber nicht aufgerufen (§8.2: „keine Host-Schicht“). Die Ansichten schreiben nicht (Auswahl über `onSelect` an `main.ts`), `ui/list.ts` setzt aber direkt `world.selectedId`. Entweder `Readonly<World>`/Snapshot-Typ und einheitlich Command/Input, oder Regeln 2/5 an die Realität anpassen.
 
-### 3.2 双视角的定位（2026-09-28 改版：3D 为主舞台）
+### 3.2 Rolle der Ansichten (geändert 2026-09-28: 3D als Hauptbühne)
 
-**主舞台固定 16:9**（1600×900 虚拟分辨率排版，整体 `transform: scale` 贴合窗口）——
-3D 视景是按 16:9 做的构图，窗口比例一变要么裁掉跑道要么留大片空地；
-UI 按固定虚拟分辨率排版也顺手消灭了"窄窗口下 HUD 和侧栏互相挤出去"这一类问题。
+**Hauptbühne fest 16:9** (virtuell 1600×900, ganz mit `transform: scale` eingepasst). 3D ist für 16:9 komponiert, andere Verhältnisse schneiden die Piste ab oder lassen Leere. Feste virtuelle Auflösung beseitigt auch Gedränge zwischen Kopfzeile und Spalte in schmalen Fenstern.
 
-| 视角 | 定位 | 呈现 |
+| Ansicht | Rolle | Darstellung |
 |---|---|---|
-| 3D 塔台视景（默认） | **主视图**：空间感、排队/落地/复飞看得见 | 铺满舞台，飞机带 HTML 标牌（呼号/高度/趋势/速度，冲突红、选中白） |
-| 3D 跟机视角 | 检查、欣赏、复盘 | 铺满舞台，标牌同上 |
-| 2D 雷达屏 | 精修引导时用 | 舞台左上 300×300 小窗（`M` 键开关），`F1` 放大成全屏铺满 |
+| 3D-Turm (Standard) | **Hauptansicht**: Raum, Schlange/Landung/Durchstarten sichtbar | Füllt die Bühne, HTML-Schilder (Rufzeichen/Höhe/Trend/Tempo, Konflikt rot, Auswahl weiß) |
+| 3D-Verfolger | Prüfen, Zuschauen, Rückblick | Füllt die Bühne, Schilder ebenso |
+| 2D-Radar | Feine Führung | Fenster 300×300 oben links (Taste `M`), `F1` vergrößert auf die ganze Bühne |
 
-侧栏（飞机列表 + 无线电记录）与指令条都是舞台内的浮层，不再是浏览器页面的一部分。
+Spalte (Flugliste + Funk) und Befehlsleiste liegen als Ebenen in der Bühne und nicht mehr in der Browserseite.
 
-**切视角 = 换相机 + 换叠放，不是换游戏。** 指令链路、世界状态、计分完全共用，
-两个视图读同一个 `World`。
+**Ansicht wechseln = Kamera und Ebenen wechseln, nicht das Spiel.** Befehle, Welt und Punkte sind gleich, beide lesen dieselbe `World`.
 
 ---
 
-## 4. 坐标与单位约定（实现依据）
+## 4. Koordinaten und Einheiten (Grundlage)
 
-- **坐标系**：局部 ENU 平面，原点 = 机场中心，忽略地球曲率（雷达管制本就是平面投影）
-  - `x` = 东（米） / `y` = 北（米） / `z` = 高度（米）
-- **航向**：度，`0` = 正北，顺时针增加
-- **风向**：度，表示**来向**（气象惯例）；气流去向 = 风向 + 180
-- **风的影响**：地速向量 = 空速向量（沿航向）+ 风向量
-
----
-
-## 5. 关键参数表
-
-数值来源标注：`BS` = 取自 BlueSky，`本项目` = 自行标定。
-
-### 5.1 间隔与冲突
-
-| 参数 | 值 | 来源 |
-|---|---|---|
-| 雷达间隔（水平保护区半径） | **3.0 NM** | 终端区标准 |
-| 垂直间隔（保护区半高） | **1000 ft** | BS `asas_pzh` |
-| 冲突前瞻时间 | **300 s** | BS `asas_dtlookahead` |
-| 危级判定窗口 | 60 s | 本项目 |
-| 尾流间隔矩阵 | 视前后机类别，3–8 NM | BS 起点，精简。**当前未接入**：`conflict.ts` 的 `wakeSeparation()` 已实现但零调用（无起飞/落地排序），间隔只靠 CPA 探测 |
-
-### 5.2 飞机运动
-
-| 参数 | 值 | 来源 |
-|---|---|---|
-| 最大转弯坡度 | 25° | BS `bankdef` |
-| 转弯率上限 | 4 °/s | 本项目（防低速过转） |
-| 高度死区 | 2 ft | BS `epsalt` |
-| 标准下降率 | 1500 fpm | BS `vsdef`。**仅作参考常量**（`DEFAULT_DESCENT_RATE` 未被使用），实际按机型表 1800–2500 fpm |
-| 机型性能表 | 10 个机型（A320/B738/B77W/A388…） | 本项目，取公开典型值 |
-
-### 5.3 进近与程序
-
-| 参数 | 值 | 来源 |
-|---|---|---|
-| 下滑角 | 3° | 标准 |
-| 航向道截获横向容差 | 1.5 NM（已建立后放宽到 3.0 NM） | 本项目（迟滞，防边界抖动） |
-| 航向道截获最大夹角 | 60°（已建立后放宽到 80°） | 本项目（真实为 30°） |
-| 下滑道截获窗口 | 高于剖面 1000 ft 以内才跟剖面 | 本项目（2026-09-28 加：否则 FL240 被清进来时一路追不上剖面，只能冲过跑道头） |
-| 进近切入目标距离 | 12 NM | 本项目 |
-| 等待航线腿长 | 1 分钟航程 | 标准 |
-| ILS 进近锥 | 50 NM / ±20° | BS `ilsgate`。**当前未实现**：截获只判横向偏离与夹角，下滑道跟随限制在 16 NM 内 |
-
-### 5.4 表现与交互
-
-| 参数 | 值 | 来源 |
-|---|---|---|
-| 航迹拖尾采样间隔 | 5 s | 本项目（BS `trails` 起点 10 s，为看清引导轨迹加密） |
-| 航迹拖尾淡出时长 | 120 s | 本项目（BS `tcol0` 起点 60 s） |
-| 飞行员复诵延迟 | **2.5 s** | 本项目 |
-| 逻辑 tick 频率 | 20 Hz | 本项目 |
-| 起飞队列间隔 | 90 s | BS `dtakeoff`。**当前未接入**（无地面滑行，离场机停在跑道外各自等待） |
-| 进场初始高度 | FL140–FL180 | 本项目（`trafgen` 给 FL200–FL300，但机型最大下降率只有 1800–2500 fpm，FL200+ 出生必须从 45 NM 外一路放高度才压得住 3° 剖面 —— 那是参数在劝退，不是难度） |
-| 进场初始速度 | 240–260 kt | 本项目（`trafgen` 250–350 kt；慢一点等于多给下降余量） |
-| 进场出生点 | 入口 fix 外 3–6 NM | 本项目（原 8–14 NM：玩家在雷达边上看到它，却要几分钟才有得管） |
-| 默认时间倍速 | 2× | 本项目（逻辑仍是 20 Hz 定步长，倍速只改累积器） |
-| 加速升降（expedite） | 下降 ×1.35 / 爬升 ×1.2 标准率，距目标 500 ft 自动退出 | 本项目（不超标准率就等于没这条指令） |
+- **Koordinaten**: lokale ENU-Ebene, Ursprung = Flughafenmitte, ohne Erdkrümmung (Radar ist ohnehin eine Projektion)
+  - `x` = Ost (m) / `y` = Nord (m) / `z` = Höhe (m)
+- **Kurs**: Grad, `0` = Nord, im Uhrzeigersinn
+- **Wind**: Grad, **aus** dieser Richtung (üblich); Strömung = Windrichtung + 180
+- **Wirkung**: Vektor über Grund = Eigengeschwindigkeit (entlang Kurs) + Windvektor
 
 ---
 
-## 6. 玩法设计
+## 5. Wichtige Werte
 
-### 6.1 核心循环
+Herkunft: `BS` = aus BlueSky, `Projekt` = selbst abgestimmt.
+
+### 5.1 Staffelung und Konflikte
+
+| Größe | Wert | Herkunft |
+|---|---|---|
+| Radarstaffelung (Radius) | **3,0 NM** | Nahverkehrsbereich |
+| Höhenstaffelung (halbe Höhe) | **1000 ft** | BS `asas_pzh` |
+| Vorschau | **300 s** | BS `asas_dtlookahead` |
+| Kritisches Fenster | 60 s | Projekt |
+| Wirbelschleppen | Nach Kategorie, 3–8 NM | BS als Start, vereinfacht. **Nicht angeschlossen**: `wakeSeparation()` in `conflict.ts` existiert, wird aber nie aufgerufen (keine Start-/Landefolge), Abstand nur über nächsten Punkt |
+
+### 5.2 Bewegung
+
+| Größe | Wert | Herkunft |
+|---|---|---|
+| Größte Schräglage | 25° | BS `bankdef` |
+| Größte Drehrate | 4 °/s | Projekt (gegen Überdrehen bei wenig Tempo) |
+| Toter Bereich Höhe | 2 ft | BS `epsalt` |
+| Normale Sinkrate | 1500 fpm | BS `vsdef`. **Nur Referenz** (`DEFAULT_DESCENT_RATE` ungenutzt), tatsächlich je Typ 1800–2500 fpm |
+| Leistungstabelle | 10 Typen (A320/B738/B77W/A388…) | Projekt, typische öffentliche Werte |
+
+### 5.3 Anflug und Verfahren
+
+| Größe | Wert | Herkunft |
+|---|---|---|
+| Gleitwinkel | 3° | Standard |
+| Querablage beim Einfangen | 1,5 NM (danach 3,0) | Projekt (Hysterese gegen Zittern) |
+| Größter Winkel beim Einfangen | 60° (danach 80°) | Projekt (real 30°) |
+| Fenster für den Gleitpfad | Folgt nur bis 1000 ft über dem Profil | Projekt (seit 2026-09-28: Freigabe aus FL240 holte das Profil sonst nie ein und schoss über die Schwelle) |
+| Zielentfernung beim Eindrehen | 12 NM | Projekt |
+| Schenkel der Warteschleife | 1 Minute | Standard |
+| ILS-Kegel | 50 NM / ±20° | BS `ilsgate`. **Nicht umgesetzt**: nur Ablage und Winkel, Gleitpfad innerhalb 16 NM |
+
+### 5.4 Darstellung und Bedienung
+
+| Größe | Wert | Herkunft |
+|---|---|---|
+| Abstand der Spurpunkte | 5 s | Projekt (BS `trails` 10 s, dichter für bessere Führung) |
+| Ausblenden der Spur | 120 s | Projekt (BS `tcol0` 60 s) |
+| Verzögerte Rückmeldung | **2,5 s** | Projekt |
+| Logiktakt | 20 Hz | Projekt |
+| Abstand der Starts | 90 s | BS `dtakeoff`. **Nicht angeschlossen** (kein Rollen, Abflüge warten einzeln vor der Piste) |
+| Anfangshöhe Anflug | FL140–FL180 | Projekt (`trafgen` nimmt FL200–FL300, die Typen sinken aber nur 1800–2500 fpm. Ab FL200 müsste man 45 NM vorher sinken, um 3° zu schaffen. Das vergrault Spieler und ist keine Schwierigkeit) |
+| Anfangstempo Anflug | 240–260 kt | Projekt (`trafgen` 250–350; langsamer gibt mehr Sinkreserve) |
+| Startpunkt Anflug | 3–6 NM vor dem Einflugpunkt | Projekt (vorher 8–14: am Radarrand sichtbar, aber minutenlang nichts zu tun) |
+| Standardtempo | 2× | Projekt (Logik bleibt 20 Hz, nur der Akkumulator ändert sich) |
+| Beschleunigtes Steigen/Sinken | Sinken ×1,35 / Steigen ×1,2, endet 500 ft vor dem Ziel | Projekt (ohne Überschreitung wäre der Befehl wirkungslos) |
+
+---
+
+## 6. Spielentwurf
+
+### 6.1 Kernschleife
 
 ```
-流量生成 → 玩家下达指令 → 飞行员复诵并执行（有延迟、有惯性）
+Verkehr entsteht → Anweisung → Crew meldet zurück und führt aus (Verzögerung, Trägheit)
    ↑                                          ↓
-   └──── 计分结算 ←── 冲突/落地/起飞事件 ←── 世界按 20Hz 演进
+   └──── Punkte ←── Konflikt/Landung/Start ←── Welt mit 20 Hz
 ```
 
-### 6.2 指令集（MVP 闭环，已实现）
+### 6.2 Befehle (Minimalversion, umgesetzt)
 
-| 类别 | 指令 |
+| Art | Befehl |
 |---|---|
-| 雷达引导 | `HDG 000–360`、`TURN LEFT/RIGHT`、`DIRECT <fix>` |
-| 高度 | `ALT`（升降并保持）、`EXPEDITE` |
-| 速度 | `SPD`、`RESUME NORMAL SPEED` |
-| 进近 | `ILS APP RWY xx`、`GO AROUND`、`HOLD AT <fix>` |
-| 地面 | `CLEARED FOR TAKEOFF`（跑道外等待 → 起飞滑跑）；滑行/推出属 P2 地面管制域，未实现 |
+| Führung | `HDG 000–360`, `TURN LEFT/RIGHT`, `DIRECT <fix>` |
+| Höhe | `ALT` (steigen/sinken und halten), `EXPEDITE` |
+| Tempo | `SPD`, `RESUME NORMAL SPEED` |
+| Anflug | `ILS APP RWY xx`, `GO AROUND`, `HOLD AT <fix>` |
+| Boden | `CLEARED FOR TAKEOFF` (Warten vor der Piste → Startlauf); Rollen/Pushback gehören zu P2 und fehlen |
 
-### 6.3 计分与自适应难度
+### 6.3 Punkte und anpassende Schwierigkeit
 
-**技能分 = 可同时管制的飞机数上限**（Endless ATC 的验证过设计）：4 架起步，每 12 分升 1 架，封顶 18。
-真正的节流阀是"在场上限"（容量 + 2 余量），流率故意给满，一空下来立刻补一架 —— 保证手上一直有事。
+**Können = Obergrenze gleichzeitiger Flugzeuge** (bewährt bei Endless ATC): Start 4, je 12 Punkte +1, höchstens 18. Die eigentliche Drossel ist die Zahl aktiver Flüge (Kapazität + 2). Die Rate ist absichtlich hoch, Lücken füllen sich sofort.
 
-- 加分：落地 12（落对指定跑道 +6）、起飞 6、**连击**（连续无违规落地每架再 +3，最多 5 档，任何一次扣分归零）
-- 扣分：严重冲突 5、失去间隔 15、复飞 4、飞出扇区 8、落错跑道 5
-- **只提示不扣分**：预测级冲突（300 s 前瞻）、跑道被占导致的驳回（直接不生效 + 电台说明）
-- 反馈层：落地/起飞在舞台中央弹字、吃牌时黄/红牌闪动、容量提升弹提示、HUD 显示游戏内钟表
-  （1 现实分钟 = 1 游戏小时，07:30 开局）
+- Plus: Landung 12 (richtige Piste +6), Start 6, **Serie** (jede weitere Landung ohne Verstoß +3, höchstens 5 Stufen, Abzug setzt zurück)
+- Minus: ernster Konflikt 5, Staffelungsverlust 15, Durchstarten 4, Sektor verlassen 8, falsche Piste 5
+- **Nur Hinweis**: Vorhersage (300 s), Ablehnung wegen belegter Piste (wirkt nicht, Erklärung im Funk)
+- Rückmeldung: Text in der Bühnenmitte bei Landung/Start, blinkende Karten, Hinweis bei mehr Kapazität, Spieluhr (1 reale Minute = 1 Spielstunde, Beginn 07:30)
 
-### 6.4 机场数据驱动
+### 6.4 Flughafen aus Daten
 
-机场用数据描述（跑道/航路点/扇区/STAR/SID），加机场 = 加一个数据文件。
+Pisten/Wegpunkte/Sektoren/STAR/SID als Daten, neuer Flughafen = neue Datei.
 
 ---
 
-## 7. 里程碑与验收标准
+## 7. Meilensteine und Abnahme
 
-| 里程碑 | 内容 | 验收标准 | 状态 |
+| Meilenstein | Inhalt | Abnahme | Status |
 |---|---|---|---|
-| **M0** 骨架 | 定步长 tick、世界模型、飞机状态机与运动学、2D 点位显示 | HDG 090 + 3000ft 指令下飞机画出合理圆弧并稳住高度 | ✅ 完成（浏览器实测） |
-| **M1** 2D 可玩 | 完整雷达屏、指令 UI、冲突告警、计分、随机交通 | 连续管制 10 架以上无崩溃；冲突告警分级显示 | ✅ 完成（雷达屏 + 指令面板 + 计分实测） |
-| **M2** 3D 视角 | 机场场景、低模飞机、塔台视景、跟机视角、视角切换 | 切换视角不丢状态；3D 与 2D 位置严格一致 | ✅ 完成（塔台/跟机实测，快照同源） |
-| **M3** 玩法深度 | ILS 进近、复飞、等待、风与天气、平行进近、离场流 | 能完整跑一个进离场混合的繁忙场景 | ✅ 完成（2026-09-28 修复链路后复验：见 §8.3） |
+| **M0** Gerüst | Fester Takt, Weltmodell, Zustände und Bewegung, 2D-Punkte | Mit HDG 090 + 3000 ft ein sauberer Bogen und stabile Höhe | ✅ fertig (im Browser geprüft) |
+| **M1** 2D spielbar | Radar, Befehle, Konfliktwarnung, Punkte, Zufallsverkehr | Über 10 Flugzeuge ohne Absturz; gestufte Warnung | ✅ fertig (Radar + Befehle + Punkte geprüft) |
+| **M2** 3D | Szene, einfache Flugzeuge, Turm, Verfolger, Wechsel | Wechsel ohne Zustandsverlust; 3D = 2D | ✅ fertig (geprüft, gleiche Quelle) |
+| **M3** Tiefe | ILS, Durchstarten, Warten, Wind und Wetter, parallele Anflüge, Abflüge | Belebte Mischung läuft komplett | ✅ fertig (nach Reparatur 2026-09-28 erneut geprüft, §8.3) |
 
-> **2026-09-28 复核说明**：M1/M3 原先记录的验收数据（"无头 2h：19 架生成 / 11 落地 / 3 移交"）来自被删除的旧实现。合并基干里 `steerRoute` 绕点死循环 + 交通生成名额卡死 + 指令条 ILS 门控自锁三处叠加，**当时这套代码一架飞机都落不了地**，验收并不成立。三处已修复并补了链路级断言，详见 §10。
+> **Nachprüfung 2026-09-28**: Die früheren Werte zu M1/M3 („2 h ohne Browser: 19 erzeugt / 11 gelandet / 3 übergeben“) stammten aus der gelöschten Fassung. In der Basis trafen Endloskreis in `steerRoute`, feststeckender Verkehr und selbst gesperrter ILS-Knopf zusammen. **Damals konnte dieser Code kein einziges Flugzeug landen**, die Abnahme galt nicht. Alle drei sind repariert und durch Tests des ganzen Ablaufs gesichert, siehe §10.
 
 ---
 
-## 8. 当前进度（2026-09-27 · M3 完成）
+## 8. Fortschritt (2026-09-27 · M3 fertig)
 
-### 8.1 工程与 Sim Core ✅
+### 8.1 Projekt und Simulationskern ✅
 
-| 模块 | 状态 | 说明 |
+| Modul | Status | Hinweis |
 |---|---|---|
 | `package.json` / `tsconfig` / `vite.config` | ✅ | scripts: dev / build / preview / typecheck |
-| `src/sim/units.ts` `vec.ts` | ✅ | SI 单位、ENU 向量、角度归一 |
-| `src/sim/types.ts` | ✅ | 全部实体类型；Command 含 takeoff；ApproachClearance 含 slopeCaptured（下滑道已建立，指令条据此收拢）。**没有** takeoffCleared / expedite 字段（旧实现的描述），GROUND 用 phase 表达，expedite 仅是一条指令 |
-| `src/sim/airport.ts` | ✅ | 跑道几何、下滑道、航向道截获（夹角判定已修复）；`sectorAt()` 扇区判定已实现但**未接入**（出界判定用的是 `radarRange × 1.2` 圆形） |
-| `src/sim/aircraft.ts` | ✅ | 性能表、指令队列、运动学、进近（前馈+比例下滑道跟随）、等待、起飞滑跑、复飞 |
-| `src/sim/conflict.ts` | ✅ | CPA 解析解、三级告警、尾流矩阵 |
-| `src/sim/weather.ts` | ✅ | 风漂移、阵风、逆风/侧风、跑道构型推荐 |
-| `src/sim/world.ts` | ✅ | 20Hz tick + 累积器、交通节奏（生成上限 = 容量 + 2 余量）、冲突结算去重、计分、事件流（log）。**没有**跑道构型迟滞切换（`weather.recommendRunway()` 零调用，跑道构型不随风向变），也**没有**只读快照层——视图直接读活的 `World`（见 §3.1 红线 2/5 的偏差说明） |
-| `src/sim/traffic.ts` | ✅ | 呼号/机型抽样、STAR 进场、SID 离场（跑道外等待） |
-| `src/sim/score.ts` | ✅ | 计分规则 + 技能分难度曲线 |
-| `src/data/airports/aurora.ts` | ✅ | Aurora International：双平行跑道 18L/18R、8 入口 fix、8 条 STAR、8 条 SID、IAF/FAF、圆形 TMA |
+| `src/sim/units.ts` `vec.ts` | ✅ | SI, ENU-Vektoren, Winkel |
+| `src/sim/types.ts` | ✅ | Alle Typen; Command mit takeoff; ApproachClearance mit slopeCaptured (Gleitpfad erreicht, verkleinert die Befehlsleiste). **Kein** takeoffCleared / expedite (Beschreibung der alten Fassung), GROUND über phase, expedite nur als Befehl |
+| `src/sim/airport.ts` | ✅ | Geometrie, Gleitpfad, Leitstrahl (Winkel korrigiert); `sectorAt()` vorhanden, aber **nicht angeschlossen** (Grenze ist ein Kreis mit `radarRange × 1.2`) |
+| `src/sim/aircraft.ts` | ✅ | Leistung, Befehlsschlange, Bewegung, Anflug (Vorsteuerung + proportional), Warten, Startlauf, Durchstarten |
+| `src/sim/conflict.ts` | ✅ | Nächster Punkt analytisch, drei Warnstufen, Wirbelschleppen |
+| `src/sim/weather.ts` | ✅ | Abdrift, Böen, Gegen-/Seitenwind, Pistenempfehlung |
+| `src/sim/world.ts` | ✅ | 20 Hz + Akkumulator, Verkehr (Kapazität + 2), Konflikte ohne Doppelzählung, Punkte, Ereignisse (log). **Kein** Pistenwechsel mit Hysterese (`weather.recommendRunway()` nie aufgerufen) und **keine** Snapshot-Schicht, Ansichten lesen die lebende `World` (§3.1) |
+| `src/sim/traffic.ts` | ✅ | Rufzeichen/Typen, STAR-Anflüge, SID-Abflüge (warten vor der Piste) |
+| `src/sim/score.ts` | ✅ | Punkte + Kurve der Schwierigkeit |
+| `src/data/airports/aurora.ts` | ✅ | Aurora International: Parallelpisten 18L/18R, 8 Einflugpunkte, 8 STARs, 8 SIDs, IAF/FAF, runde TMA |
 
-### 8.2 视图与 UI ✅（以合并后基干为准）
+### 8.2 Ansichten und Oberfläche ✅ (Stand der Basis)
 
-| 模块 | 状态 | 说明 |
+| Modul | Status | Hinweis |
 |---|---|---|
-| `src/views/radar.ts` | ✅ | Canvas2D 雷达：距离环/扇区/跑道/航路点/拖尾/标牌/冲突连线；滚轮缩放、拖拽平移、点击选择。3D 主视图下是舞台左上的 300×300 小窗，`F1` 放大铺满；隐藏时不再重绘 |
-| `src/views/scene.ts` | ✅ | Three.js 场景（**主视图**）：地面/跑道/滑行道几何/塔台/飞机模型 + 昼夜与场内灯光；塔台与跟机双相机共用 OrbitControls（跟机可拖转环视、滚轮拉距，每帧把轨道中心平移到飞机）；**逻辑状态插值到自由帧率**；**飞机标牌 HTML 浮层**（相机投影定位；出画的空中飞机改为贴边方位标 = 箭头 + 距场 NM；冲突红、选中白） |
-| `src/views/stage.ts` | ✅ | 16:9 舞台缩放比：`getStageScale()` 供视图换算后备缓冲与鼠标坐标 |
-| `src/ui/hud.ts` | ✅ | 顶栏（分数/段位/**游戏内钟表**/流量/风/倍速/视角）+ 落地/起飞/**连击**/黄牌/红牌计分牌 + 告警条；加分事件在舞台中央弹字、吃牌闪动、容量提升提示 |
-| `src/ui/commands.ts` | ✅ | 选中飞机指令条：按 phase 门控指令组；高度按钮是**按 3° 剖面算的三档建议值**（第一档绿色=当前建议）；被占跑道标 `·占`；`canClearApproach()` 判据可单测 |
-| `src/main.ts` `styles.css` | ✅ | 16:9 舞台装配（3D 铺满 + 雷达小窗 + 侧栏/指令条浮层）、主循环（定步长驱动）、键盘（Tab 循环选机 / F1–F3 视角 / M 开关雷达小窗 / ?view= 直达）、窗口 resize 时整体缩放、调试探针 |
+| `src/views/radar.ts` | ✅ | Radar mit Canvas2D: Ringe/Sektoren/Pisten/Punkte/Spuren/Schilder/Konfliktlinien; Rad zoomt, Ziehen verschiebt, Klick wählt. Fenster 300×300 oben links, `F1` vergrößert; unsichtbar wird nicht gezeichnet |
+| `src/views/scene.ts` | ✅ | Three.js (**Hauptansicht**): Boden/Pisten/Rollwege/Turm/Flugzeuge + Tageslauf und Lichter; zwei Kameras teilen OrbitControls (Verfolger drehbar, Rad für Abstand, Mittelpunkt folgt je Bild); **Zustand auf freie Bildrate interpoliert**; **HTML-Schilder** (außerhalb des Bilds als Randmarke mit Pfeil + NM; Konflikt rot, Auswahl weiß) |
+| `src/views/stage.ts` | ✅ | Maßstab der 16:9-Bühne: `getStageScale()` für Puffer und Mauskoordinaten |
+| `src/ui/hud.ts` | ✅ | Kopfzeile (Punkte/Rang/**Spieluhr**/Verkehr/Wind/Tempo/Ansicht) + Tafel Landungen/Starts/**Serie**/gelb/rot + Alarm; Texte in der Mitte, blinkende Karten, Kapazität |
+| `src/ui/commands.ts` | ✅ | Befehle nach Phase; Höhen als **drei Vorschläge aus dem 3°-Profil** (erster grün = jetzt empfohlen); belegte Piste mit `·belegt`; `canClearApproach()` testbar |
+| `src/main.ts` `styles.css` | ✅ | Aufbau der Bühne (3D + Radarfenster + Ebenen), Hauptschleife, Tastatur (Tab wählt / F1–F3 Ansicht / M Radar / `?view=`), Skalierung, Sonden zum Debuggen |
 
-### 8.3 验证状态
+### 8.3 Prüfung
 
-| 检查项 | 结果 |
+| Prüfung | Ergebnis |
 |---|---|
-| `npm run typecheck` | ✅ 零错误 |
-| `npm run sim:test`（`scripts/sim-test.ts`） | ✅ **50 项**断言全过：部件级（运动学/指令/ILS 落地/复飞/冲突/等待/起飞/NaN/性能）+ 链路级（航路点能推进、无人干预能生成交通、按指令条门控判据 `canClearApproach()` 能完成一次真实 STAR 落地）+ 分域与罚则（地面等待机不互判失去间隔、预测级只提示不扣分、席位只剩塔台） |
-| `npm run build` | ✅ 通过（`dist/` 已生成；three 单 chunk 超 500 kB 的告警属 §9 横向项） |
-| 浏览器实测 | ✅ 2026-09-28：指令条对空中进场机给出 `ILS 18L/18R/36L/36R` 按钮，点击后沿下滑道落地（HUD 落地 +1、电台出现"落地，跑道 18L"）；⚠️ 同场 20 分钟出现 6 张红牌，全部来自地面等待机互判失去间隔（见 §10 未修项） |
+| `npm run typecheck` | ✅ keine Fehler |
+| `npm run sim:test` (`scripts/sim-test.ts`) | ✅ alle **50**: Teile (Bewegung/Befehle/ILS/Durchstarten/Konflikt/Warten/Start/NaN/Leistung) + Ablauf (Wegpunkte gehen weiter, Verkehr entsteht ohne Eingriff, echte STAR-Landung mit `canClearApproach()`) + Bereiche und Strafen (Wartende am Boden kein Staffelungsverlust, Vorhersage kostet nichts, nur noch Turm) |
+| `npm run build` | ✅ (`dist/` erzeugt; Warnung zu three über 500 kB gehört zu §9 Allgemeines) |
+| Browser | ✅ 2026-09-28: Anflüge erhalten `ILS 18L/18R/36L/36R`, nach Klick Landung auf dem Gleitpfad (Landung +1, Funk „Landung, Piste 18L“); ⚠️ in 20 Minuten 6 rote Karten, alle von wartenden Flugzeugen am Boden, die sich gegenseitig Staffelungsverlust meldeten (§10, offen) |
 
 ---
 
-## 9. 剩余工作清单 —— 对标《机场管制27》路线（P0–P3）
+## 9. Restarbeiten: Weg P0–P3 nach „Airport Control 27“
 
-> 拆解依据见 `ATC-AC27-BENCHMARK.md`。原则：不追拟真内容（1:1 建模/真实涂装/AI 语音），把"全流程感"补齐。
+> Grundlage: `ATC-AC27-BENCHMARK.md`. Grundsatz: keine realistischen Inhalte jagen (1:1/Lackierungen/KI-Stimme), sondern den ganzen Ablauf ergänzen.
 
-1. **P0 · 交互与演出改造** ✅ 完成（2026-09-28，不新增玩法域）
-   - 席位化无线电：`[席位]>[呼号]` 指令流 + 2.5s 后飞行员复诵流（`stationOf` 席位推断、`SimContext.onExecuted` 复诵回调、`describeCommand` 中文化并修正单位显示）
-   - 情境化指令条 `ui/commands.ts`：按 phase 门控指令组（等待→仅"可以起飞"；空中→引导/高度/速度；进近→ILS/复飞；建立 ILS→仅复飞），浮动于视图之上
-   - 飞机列表 `ui/list.ts`（离场/进场分组、冲突红色、点击选中）+ 无线电记录 `ui/radio.ts`（四类着色、自动滚底）+ 顶部 落地/起飞/黄牌/红牌 计分牌（score 新增 yellow/red 计数）
-   - 验证：typecheck ✅ · sim:test 50/50 ✅ · build ✅ · 浏览器实测（指令→复诵闭环、列表联动）✅；main.ts 调试钩子补 `__step(s)` 支持无 rAF 环境同步驱动
-   - ⚠️ 当时的"阶段门控 ✅"是误判：门控把首次 ILS 许可锁成了不可达（详见 §10 复核表），2026-09-28 已修
-2. **P1 · 3D 表现层大修** ✅ 完成（2026-09-28）
-   - `views/daycycle.ts`：昼夜循环模型（1 现实分钟 = 1 游戏小时，清晨开局），输出太阳/月亮方向、天空双色、雾色、光强、星空与场内灯光强度快照
-   - 场景：渐变天空穹顶（shader）+ 700 星点星空、Hemi+太阳+月光三光源按昼夜驱动、ACES 色调映射、雾绑定天气能见度（雷暴收雾压暗）
-   - 场内灯点云：跑道边灯（末端 600m 黄）、入口绿排/末端红排、简化进近灯串+300m 横排、PAPI（2 白 2 红）、滑行道/机坪边缘蓝灯；`toneMapped:false` 夜晚醒目
-   - 航站楼+廊桥+4 架停靠机（东侧机坪）、飞机航行灯（左红右绿尾白，slot=-1 不参与换色）
-   - **顺手修复潜伏 bug**：塔台机位(y=88)原本卡在塔身圆筒内、被塔冠底盖(y=92)挡住上半视野，机位抬至塔冠内(y=96)
-   - 验证：typecheck ✅ · sim:test 50/50 ✅ · build ✅ · 浏览器清晨/正午/黄昏/深夜 + 夜间跟机截图全部通过
-3. **P1.5 · 可玩性减负 + 16:9 3D 主舞台** ✅ 完成（2026-09-28）
-   - 冲突探测按 phase 分域：`GROUND`/`LANDED` 不再参与空中间隔（两架跑道外等待机互判"失去间隔"曾是必然红牌）
-   - 罚则减负：预测级冲突（300 s 前瞻的"将来可能太近"）**只提示不扣分不亮牌**，黄牌留给 CRITICAL、红牌留给 LOSS 与落错跑道 —— 玩家不该为了消警去做无意义绕飞
-   - 席位收敛：`stationOf()` 不再推断 APP，只有塔台一个席位（没有移交玩法的席位只是无线电噪声），GND 留给 P2
-   - 主舞台固定 16:9（1600×900 虚拟分辨率 + `transform: scale` 贴合窗口）：3D 铺满为主视图，雷达缩成左上 300×300 小窗（`M` 开关、`F1` 放大全屏），侧栏与指令条改为舞台内浮层；HUD/侧栏不再随窗口宽度互相挤出去
-   - 3D 标牌浮层（`views/scene.ts` + `.labels`）：呼号/高度+趋势/速度，冲突红、选中白 —— 没有它 3D 主视图根本没法用来下指令
-   - 缩放比换算：雷达的鼠标坐标与拖拽速率除以 `getStageScale()`，两个视图的后备缓冲按 `dpr × scale` 重建（否则放大发虚、点选偏移）
-   - 顺手补 `.al-body` 滚动样式（列表长了会顶掉无线电）
-   - **跑道占用互锁**：`runwayOccupant()` 判 GROUND/TAKEOFF/LANDED 是否压在道面上（含反向、侧向余量 150 m），
-     被占就**立即驳回**落地/起飞许可（不进复诵队列、不扣分），电台里说明"跑道18L上有XXX"；
-     指令条同步把被占跑道标成 `ILS 18L·占` / `等待（18L占用）`（红色虚线风格），玩家不用挨个试
-   - **3D 出画方位标**：视锥外的空中飞机改为贴舞台边缘的虚线牌（箭头指向该转镜头的方向 + 距场 NM），
-     塔台视角只看得到本场附近，远端航班全在画外，没有它就找不到
-   - **节奏（第二轮，朝"游戏性优先"再推一步）**：默认倍速 2×；容量 4 起步、每 12 分升 1 架；流率提到 容量×6 进场 / ×3.5 离场（实测 2.5 分钟来第一架新航班、5 分钟填满 6 架在场上限）
-   - **进场剖面缩放**：出生高度 FL200–FL280 → **FL140–FL180**、速度 240–260 kt、出生点从入口 fix 外 8–14 NM 收到 3–6 NM。原来那套数值要求玩家从 45 NM 外就开始放高度，慢一步就只能眼看它复飞出界
-   - **`expedite` 修好并给了牙齿**：以前下降中无效、爬升中反而改平；现在置 `intent.expedite`，允许超过标准垂直率（×1.35 / ×1.2），距目标 500 ft 自动退出（否则会来回过冲）
-   - **指令条减法 + 游戏化**：高度按钮从 5–6 个固定数字改成**按 3° 剖面算出的三档建议值**（第一档绿色高亮 = 此刻该按的），速度预设 5 → 3；meta 行去掉尾流类别与席位标签（都没有玩法作用）
-   - **正反馈层**：落地/起飞弹字、连击计数与加成、吃牌闪动、容量提升提示、HUD 显示游戏内钟表（`sim/clock.ts`，昼夜循环改为共用它）
-   - **离场生成排队保护**：只往空闲跑道头排离场机。否则两条跑道头各堆一架之后，四个方向的落地许可全被占用互锁驳回，玩家不明所以（实测无人值守时确实会堵死）
-   - **跟机视角重写**：抖动是因为相机用固定 lerp 系数去追一个 20 Hz 步进的目标（永远差一截，距离和高低在两帧之间来回摆）。改为把 20 Hz 逻辑状态**插值**到自由帧率（`prevTf/curTf` + `accumulator/TICK_DT` 余量），相机则刚性地把轨道中心平移到飞机上、偏移量随机头一起转 → 飞机在画面里纹丝不动（实测 30 帧位置散布 0 px）。OrbitControls 在跟机模式下照常启用（此前被 `enabled = false` 关掉，所以"不能变换角度"），只关掉平移、距离限 45–1500 m，玩家拖出去的相对角度会一直保住
-   - 验证：typecheck ✅ · sim:test 50/50 ✅ · build ✅ · 浏览器实测：舞台恒定 16:9、HUD 1600/1600 不溢出、
-     跟机视角标牌投影正确、出画方位标落在左边缘且箭头角正确、0.375 缩放下雷达点选命中正确、
-     占用驳回与 18R 放行链路正确、地面等待机红牌归零
-4. **P2 · 地面管制域** —— 滑行道图数据（节点+边+机位）、推出（机头朝向）、滑行路径规划与跟随、跑道占用/穿越/脱离口
-   - 冲突按 phase 分域（P1.5）与"道面占用即驳回"（P1.5）已打底；P2 要把它升级成滑行道图感知的占用（等待位、穿越点、脱离口），并补进近序列与五边间隔
-5. **P3 · 航班计划感** —— ETA 窗口、Ramp 分配、风变 → 变更跑道指令闭环
-6. **横向** —— 更多机场（数据驱动已就绪）、three 动态分包缩短首屏
+1. **P0 · Bedienung und Inszenierung** ✅ fertig (2026-09-28, kein neuer Bereich)
+   - Funk nach Platz: `[Platz]>[Rufzeichen]` + Rückmeldung nach 2,5 s (`stationOf`, Rückruf `SimContext.onExecuted`, `describeCommand` übersetzt und Einheiten korrigiert)
+   - Befehlsleiste `ui/commands.ts` nach Phase (wartend → nur Start; Luft → Führung/Höhe/Tempo; Anflug → ILS/Durchstarten; auf ILS → nur Durchstarten), über der Ansicht
+   - Flugliste `ui/list.ts` (Abflug/Anflug, Konflikt rot, Klick wählt) + Funk `ui/radio.ts` (vier Farben, scrollt mit) + Tafel Landung/Start/gelb/rot (score mit yellow/red)
+   - Prüfung: typecheck ✅ · sim:test 50/50 ✅ · build ✅ · Browser (Befehl→Rückmeldung, Liste) ✅; Hilfe `__step(s)` in main.ts für Umgebungen ohne rAF
+   - ⚠️ „Freischalten nach Phase ✅“ war falsch: Die erste ILS-Freigabe war unerreichbar (§10), 2026-09-28 behoben
+2. **P1 · 3D-Überarbeitung** ✅ fertig (2026-09-28)
+   - `views/daycycle.ts`: Tageslauf (1 reale Minute = 1 Spielstunde, Beginn morgens), liefert Sonne/Mond, Himmelsfarben, Nebel, Licht, Sterne, Flughafenlichter
+   - Szene: Himmelskuppel (Shader) + 700 Sterne, Hemi+Sonne+Mond, ACES, Nebel nach Sicht (Gewitter dichter und dunkler)
+   - Lichter als Punktwolke: Pistenrand (letzte 600 m gelb), grüne Schwelle/rotes Ende, einfache Anflugreihe + 300-m-Balken, PAPI (2 weiß 2 rot), blaue Rollwege/Vorfeld; `toneMapped:false` für die Nacht
+   - Terminal + Brücken + 4 geparkte Flugzeuge (Vorfeld Ost), Positionslichter (links rot, rechts grün, Heck weiß, slot=-1 ohne Umfärben)
+   - **Versteckter Fehler behoben**: Turmkamera (y=88) steckte im Schaft, der Boden der Kanzel (y=92) verdeckte die obere Hälfte, jetzt y=96
+   - Prüfung: typecheck ✅ · sim:test 50/50 ✅ · build ✅ · Bilder morgens/mittags/abends/nachts + Verfolger nachts
+3. **P1.5 · Entlastung + 16:9-Bühne in 3D** ✅ fertig (2026-09-28)
+   - Konflikte nach Phase getrennt: `GROUND`/`LANDED` zählen nicht zur Luft (zwei Wartende meldeten sich sonst sicher Staffelungsverlust)
+   - Strafen entschärft: Vorhersage (300 s) **ohne Abzug und Karte**, gelb für CRITICAL, rot für LOSS und falsche Piste. Niemand soll nur gegen Alarme kurven
+   - Plätze reduziert: `stationOf()` kennt nur noch den Turm (ohne Übergabe wäre APP Rauschen), GND kommt mit P2
+   - Bühne fest 16:9 (1600×900 + `transform: scale`): 3D als Hauptansicht, Radar 300×300 oben links (`M`, `F1` groß), Spalte und Befehle als Ebenen; kein Gedränge mehr
+   - 3D-Schilder (`views/scene.ts` + `.labels`): Rufzeichen/Höhe+Trend/Tempo, Konflikt rot, Auswahl weiß. Ohne sie ließe sich in 3D nicht lotsen
+   - Maßstab: Mauskoordinaten und Ziehen durch `getStageScale()`, Puffer mit `dpr × scale` (sonst unscharf und verschobene Klicks)
+   - Fehlendes Scrollen von `.al-body` ergänzt (lange Listen verdrängten den Funk)
+   - **Sperre der Piste**: `runwayOccupant()` prüft GROUND/TAKEOFF/LANDED auf dem Belag (auch Gegenrichtung, 150 m seitlich). Belegt heißt **sofort abgelehnt** (keine Rückmeldung, kein Abzug), der Funk nennt „auf Piste 18L steht XXX“, die Leiste zeigt `ILS 18L·belegt` / `warten (18L belegt)` rot gestrichelt
+   - **Randmarken in 3D**: Flugzeuge außerhalb des Bilds erscheinen gestrichelt am Rand (Pfeil in Drehrichtung + NM). Vom Turm sieht man nur die Nähe, ohne Marken fände man ferne Flüge nicht
+   - **Rhythmus (zweite Runde, mehr Spiel)**: Standard 2×; Kapazität ab 4, je 12 Punkte +1; Rate Kapazität×6 Anflüge / ×3,5 Abflüge (erster neuer Flug nach 2,5 Minuten, 6 aktive nach 5)
+   - **Anflugprofil**: Höhe FL200–FL280 → **FL140–FL180**, 240–260 kt, Start 8–14 NM → 3–6 NM. Vorher musste man 45 NM vorher sinken, sonst sah man nur zu, wie der Flug den Sektor verließ
+   - **`expedite` repariert und wirksam**: beim Sinken wirkungslos, beim Steigen sogar Halten. Jetzt `intent.expedite` mit mehr als Standardrate (×1,35 / ×1,2), Ende 500 ft vor dem Ziel (gegen Überschwingen)
+   - **Weniger Befehle, mehr Spiel**: statt 5–6 fester Höhen **drei Vorschläge aus dem 3°-Profil** (erster grün), Tempo 5 → 3; Kategorie und Platz aus der Zeile entfernt (ohne Spielwirkung)
+   - **Positive Rückmeldung**: Texte, Serie mit Bonus, blinkende Karten, Kapazität, Spieluhr (`sim/clock.ts`, auch für den Tageslauf)
+   - **Schutz vor Abflugstau**: Abflüge nur an freie Pistenenden. Sonst standen an beiden Enden welche und alle vier Landerichtungen waren gesperrt, ohne dass man verstand warum (ohne Eingriff wirklich blockiert)
+   - **Verfolger neu**: Er zitterte, weil die Kamera mit festem Faktor einem 20-Hz-Ziel nachlief. Jetzt wird **interpoliert** (`prevTf/curTf` + Rest aus `accumulator/TICK_DT`), die Kamera verschiebt den Mittelpunkt starr mit und dreht mit der Nase → das Flugzeug steht still (Streuung über 30 Bilder 0 px). OrbitControls ist aktiv (vorher `enabled = false`), nur Verschieben ist aus, Abstand 45–1500 m, der gewählte Winkel bleibt
+   - Prüfung: typecheck ✅ · sim:test 50/50 ✅ · build ✅ · Browser: Bühne immer 16:9, Kopfzeile 1600/1600 ohne Überlauf, Schilder richtig, Randmarke links mit richtigem Winkel, Radarklick bei Maßstab 0,375, Ablehnung und Freigabe auf 18R, keine roten Karten durch Wartende
+4. **P2 · Boden**: Netz (Knoten+Kanten+Positionen), Pushback (Richtung), Routen und Folgen, Belegung/Kreuzen/Abrollwege
+   - Bereichstrennung und „belegt = abgelehnt“ aus P1.5 sind die Grundlage. P2 macht daraus Belegung, die das Netz kennt (Halt, Kreuzung, Abrollweg), dazu Reihenfolge im Anflug und Abstand im Endteil
+5. **P3 · Flugplan**: Zeitfenster, Positionen, Wind → Pistenwechsel
+6. **Allgemeines**: mehr Flughäfen (Daten sind bereit), three nachladen für schnelleren Start
 
 ---
 
-## 10. 已知问题与风险
+## 10. Bekannte Probleme und Risiken
 
-**2026-09-28 复核修复（P0 主玩法链路）** —— 这一批是"文档说完成、实际跑不通"的根因：
+**Nachprüfung und Reparatur 2026-09-28 (P0, Hauptablauf)**, die Ursache für „laut Doku fertig, läuft aber nicht“:
 
-| 问题 | 修复 |
+| Problem | Reparatur |
 |---|---|
-| **`steerRoute` 绕点死循环**：提前转弯触发半径（`turnRadius × 1.2` ≈ 2.5 NM）远大于到点判定阈值（2 秒航程 ≈ 0.15 NM），飞机绕着 STAR 首点无限盘旋，`routeIndex` 永远不推进（实测 40 分钟距场 35–40 NM 来回振荡） | 改为"地速与指向当前点向量点积转负（越过切点）即推进"，索引单调不回退；提前拐向下一点时同时推进索引 |
-| **交通生成 bootstrap 死锁**：开局预置 3 架正好占满 `capacity=3` 的生成上限，`updateTraffic` 首行直接 return，场地从此零生成 | 生成上限改为 `capacity + SPAWN_HEADROOM(2)`，HUD 显示"在场 x/上限" |
-| **指令条 ILS 门控自锁**：`ui/commands.ts` 只在 `phase === 'APPROACH'` 时渲染进近许可按钮，而 APPROACH 阶段本身要靠这条许可才会进入 → 玩家永远点不到 | 抽出 `canClearApproach(ac)` 判据（进场航班且已在空中，含复飞），并把"已建立 ILS 只留复飞"的收拢条件从横向建立改为 `slopeCaptured`；LANDED/TAKEOFF 判定提前于收拢判定 |
-| **进近剖面追不上只能冲过跑道头**：下滑道按比例硬跟，FL240 被清进来时一路用满下降率仍追不上；且飞越跑道头后航向道失锁、纯追踪又把目标点拖到身后，飞机绕入口无限盘旋（既不离开扇区也不再受控，永久吃掉交通名额） | 加 1000 ft 截获窗口（远高于剖面时保持玩家给定高度，剖面交给玩家）；偏低时修正量放开到满爬升率（原来 ±3.5 m/s 补不回来）；飞越跑道头仍未接地则自动复飞；建立下滑道后飞行员自行收到进近速度 |
-| **`issueCommand` 连点即失效**：同族同值指令每次重新排队，`executeAt` 被一次次推后，指令永远执行不了 | 队列里已有同族同值指令时保留原条目，不再重新排队 |
-| **地面等待机互判"失去间隔"**：冲突探测只排除 LANDED，两条跑道头各停一架（水平 0.41 NM、高差 0）就是必然的 LOSS，实测 20 分钟 6 张红牌、分数 −76 | `evaluatePair` 按 phase 分域，GROUND/LANDED 不参与空中间隔；跑道占用互锁另计（见 §10 未修项与 §9 P2） |
-| **预测级冲突扣分**：300 s 前瞻的"将来可能太近"也扣 2 分亮黄牌，玩家只能靠无意义绕飞消警 | 预测级只写无线电提示不扣分；黄牌留给 CRITICAL、红牌留给 LOSS 与落错跑道。同时把没有移交玩法的进近席位（APP）并入塔台，无线电里少一层假复杂度 |
+| **Endloskreis in `steerRoute`**: Der Radius zum frühen Abdrehen (`turnRadius × 1.2` ≈ 2,5 NM) war viel größer als der für „erreicht“ (2 s ≈ 0,15 NM). Flugzeuge kreisten um den ersten STAR-Punkt, `routeIndex` blieb stehen (40 Minuten zwischen 35 und 40 NM) | Weiter, sobald das Skalarprodukt aus Geschwindigkeit und Richtung zum Punkt negativ wird (Punkt passiert). Der Index läuft nur vorwärts, auch beim frühen Eindrehen |
+| **Verkehr blockiert sich am Anfang**: 3 vorab gesetzte Flugzeuge füllten `capacity=3`, `updateTraffic` kehrte sofort zurück, nie neuer Verkehr | Grenze `capacity + SPAWN_HEADROOM(2)`, Anzeige „aktiv x/Grenze“ |
+| **ILS sperrt sich selbst**: `ui/commands.ts` zeigte die Anflugfreigabe nur bei `phase === 'APPROACH'`, die Phase entsteht aber erst durch die Freigabe → nie anklickbar | `canClearApproach(ac)` (Anflug in der Luft, auch nach Durchstarten). „Auf ILS nur Durchstarten“ hängt nun an `slopeCaptured`; LANDED/TAKEOFF wird vorher geprüft |
+| **Profil uneinholbar, Überschießen der Schwelle**: Gleitpfad stur proportional, aus FL240 selbst mit voller Rate nicht einholbar. Hinter der Schwelle ging der Leitstrahl verloren, die Verfolgung legte das Ziel nach hinten, endloses Kreisen und ein dauerhaft belegter Platz | Fenster von 1000 ft (darüber gilt deine Höhe); zu tief darf voll steigen (±3,5 m/s reichten nicht); ohne Aufsetzen hinter der Schwelle automatisch Durchstarten; auf dem Gleitpfad selbst Anflugtempo |
+| **`issueCommand` bei schnellem Klicken wirkungslos**: Gleiche Befehle reihten sich neu ein, `executeAt` wanderte immer weiter | Gleicher Befehl in der Schlange bleibt stehen |
+| **Wartende am Boden melden „Staffelung verloren“**: Nur LANDED war ausgenommen, je ein Flugzeug an beiden Enden (0,41 NM, gleiche Höhe) hieß immer LOSS, in 20 Minuten 6 rote Karten, −76 Punkte | `evaluatePair` nach Phase, GROUND/LANDED nicht in der Luft; Pistensperre gesondert (§10 offen und §9 P2) |
+| **Abzug für Vorhersagen**: „Könnte in 300 s zu nah sein“ kostete 2 Punkte und gelb, man flog Umwege nur gegen den Alarm | Nur Hinweis im Funk; gelb für CRITICAL, rot für LOSS und falsche Piste. APP ohne Übergabespiel ging im Turm auf |
 
-**本轮已修复**（原 Sim Core 未经运行验证遗留）：
+**In dieser Runde behoben** (Reste im Kern, die nie im Betrieb geprüft waren):
 
-| 问题 | 修复 |
+| Problem | Reparatur |
 |---|---|
-| **起飞滑跑阶段就朝 SID 转向**（用户实测发现：滑跑中航向已到 277°，飞机斜着拐出跑道；停在跑道外的飞机也会原地慢慢转向） | `updateAircraft` 转向链对 GROUND/TAKEOFF 阶段锁死当前航向，升空转 CLIMB 后才交给 SID 引导 |
-| **滑跑中飞机会被侧风吹离跑道中线** | `integrate` 地面阶段（等待/滑跑/落地滑跑）沿机头方向纯滚动（机轮约束），不叠加风漂移 |
-| 跟机相机换选中目标时从旧机位慢速漂移 | 记录 `lastFollowId`，换目标即 `snapNextFrame` 直接就位 |
-| 塔台机位 (y=88) 落在塔身圆筒内，塔冠底盖 (y=92) 挡住上半视野 | 机位抬进塔冠玻璃环内 (y=96)（P1 期间发现） |
-| `steerRoute` 多航路点绕点死循环（提前转弯不推进 routeIndex） | 改为"地速与指向当前点方向点积 < 0（越过切点）即推进"，单调且抗风 |
-| `localizerCapture` 截获夹角取反（对正判成 180°，永远截获不了） | 删除 `180 - angle` 反转 |
-| 下滑道跟随纯比例控制存在 ~30m 余差，飞机永远差一点"接地" | 改为前馈（沿跑道地速 × 下滑角）+ 比例消余差，符号已核对 |
-| 停机等待的飞机会被 clamp 抬到最小速度"自飞"并被风吹走 | `applySpeed` 对地面阶段放开速度下限到 0 + `updateAircraft` 对 GROUND 锁航向（本基干**没有** `takeoffCleared` 字段，靠 phase 表达）。注意 sim 层仍不拒绝给 GROUND 机下速度/航向指令，只靠指令条不显示按钮兜底 |
-| 雷达 mouseup 挂在 window 上，点侧栏按钮会清掉选中 | 仅"画布上按下且抬起"才拾取 |
-| STAR 航路包含出生点自身，配合转弯逻辑卡死 | 本基干改为在入口 fix 外 8–14 NM 出生、航路保留首点（不 slice）；真正的绕点卡死见上方 2026-09-28 复核表 |
-| 起飞滑跑加速度过慢（A388 需 96s 才抬轮） | 已修，但机制与旧记录不同：本基干用 `GROUND_ACCEL = 4.5 kt/s`（`aircraft.ts`）专管滑跑，机型表里的 accel/decel 仍是 0.8–1.5 kt/s 且只用于空中 |
+| **Schon im Startlauf Drehung zur SID** (vom Nutzer entdeckt: Kurs 277°, schräg von der Piste; Wartende drehten sich langsam im Stand) | Bei GROUND/TAKEOFF bleibt der Kurs fest, erst in CLIMB übernimmt die SID |
+| **Seitenwind blies Flugzeuge im Startlauf von der Mittellinie** | Am Boden (Warten/Start/Ausrollen) rollt `integrate` nur entlang der Nase, ohne Abdrift |
+| Verfolger glitt beim Zielwechsel langsam herüber | `lastFollowId` merken, bei Wechsel `snapNextFrame` |
+| Turmkamera (y=88) im Schaft, Kanzelboden (y=92) verdeckt oben | Kamera im Glasring (y=96), in P1 gefunden |
+| `steerRoute` kreist bei mehreren Punkten (frühes Abdrehen ohne `routeIndex`) | Weiter bei negativem Skalarprodukt, einseitig und windfest |
+| Winkel in `localizerCapture` verkehrt (gerade = 180°, nie eingefangen) | `180 - angle` entfernt |
+| Rein proportionaler Gleitpfad lag ~30 m daneben, nie „aufgesetzt“ | Vorsteuerung (Tempo entlang der Piste × Winkel) + proportional, Vorzeichen geprüft |
+| Wartende wurden auf Mindesttempo angehoben, „flogen“ los und trieben ab | `applySpeed` erlaubt am Boden 0, `updateAircraft` hält bei GROUND den Kurs (diese Basis hat **kein** `takeoffCleared`, sie nutzt phase). Der Kern lehnt Tempo/Kurs für GROUND weiterhin nicht ab, nur die Leiste zeigt sie nicht |
+| `mouseup` des Radars am window, Klicks in der Spalte löschten die Auswahl | Auswahl nur bei Drücken und Loslassen auf der Fläche |
+| STAR enthielt den Startpunkt selbst und hing mit der Kurvenlogik fest | Start 8–14 NM vor dem Einflugpunkt, erster Punkt bleibt; eigentliche Ursache siehe Tabelle oben |
+| Startlauf zu langsam (A388 erst nach 96 s) | Behoben, anders als früher notiert: `GROUND_ACCEL = 4.5 kt/s` (`aircraft.ts`) nur im Startlauf, accel/decel der Tabelle (0,8–1,5 kt/s) nur in der Luft |
 
-**仍然存在**：
+**Weiterhin offen**:
 
-| 问题 | 影响 | 处置 |
+| Problem | Wirkung | Umgang |
 |---|---|---|
-| 等待航线入航段逻辑偏简化（用相对位置切段） | 低 | 按真实入航方法（直接/偏置/平行入航）细化 |
-| 冲突检测 O(n²) | 低 | 百架量级无压力，暂不优化 |
-| 机型性能表为估算值 | 低 | 影响手感不影响正确性，后续按需标定 |
-| 剖面建议高度用"到最近跑道入口的斜距"近似 | 低 | 进场机在走廊外侧时轴向投影会算出荒谬值（曾给出"爬升到 FL180"的建议），故改用斜距并强制"建议值低于当前许可"。真正的下降通过（descend via）仍未做 |
-| 加速升降的 ×1.35 / ×1.2 倍率是拍的 | 低 | 手感参数，多跑几局再校 |
-| 两个跑道头各停一架等待机时，必须先放走才能落地 | 中（设计约束） | 生成器已不再往被占的跑道头排队；但"排队等起飞"仍是无滑行道图时的硬约束，P2 用机位/等待位/滑行路线解开 |
-| 跑道占用互锁只到"道面上有没有飞机"这一层 | 中 | 2026-09-28 已上第一版（GROUND/TAKEOFF/LANDED 压道面即驳回，见 §9 P1.5）。但还没有：进近序列（五边间隔）、脱离口等待、穿越跑道许可 —— 这些要等 P2 的滑行道图与路线规划 |
-| `expedite` 语义反了：下降中完全无效，爬升中反而把目标高度压成当前高度（改平） | 中 | 需要给 `AircraftIntent` 加 expedite 标志，让 `applyVertical` 用满包线并跳过 `remaining/4` 的收敛减速 |
-| `LANDED` 分支自己积分，走的是"空速 + 风"而不是机轮约束 | 中 | 与"地面阶段不随风漂移"的修复矛盾：接地后 25 秒滑跑仍会被侧风吹离中线。应复用 `integrate()` 的地面分支 |
-| 雷暴是占位数据：`createWorld({storm:true})` 塞的是 `radius:1 m`、原点单体，且没有任何开关入口 | 低 | `weather.makeStorm()` 才是正解，但它内部有一处畸形表达式（首航路点 x 为 0 时会把雷暴经度硬置 0）。§11 里"R 开关雷暴"从未实现 |
-| 19 个 export 零引用（`sectorAt`/`wakeSeparation`/`recommendRunway`/`formatAltitude`/`makeStorm` 等），`hasBeenControlled` 只写不读 | 低 | `noUnusedLocals` 抓不到 export。要么接入（扇区判定、尾流排序、跑道构型都是设计上要的），要么删掉 |
-| 视图层资源与状态回收：`prevPhase` 不删条目；`scene.ts` 每架机新建 7 个 Geometry + 3 个材质但移除时不 `dispose()`；`ui/list.ts` 的 `.al-body` 没有样式（列表长了不滚动） | 低 | 长对局会稳定泄漏；P2 前顺手清 |
-| 写世界状态有两套路径：视图走 `onSelect` 回调（对），`ui/list.ts` 直接 `world.selectedId = …` | 低 | 统一走 Command/Input，或给视图/面板发 `Readonly<World>` |
-| 简易自动管制员（冒烟测试用）不会排序进近，冲突扣分多 | 仅测试 | 断言只要求机制指标，不要求 bot 得分 |
-| `npm run dev` 在 5173 被其他应用占用时会顺延到 5174 | 低 | 启动时看终端提示的实际端口 |
+| Eintritt in die Warteschleife vereinfacht (nach relativer Lage) | gering | Später direkt/versetzt/parallel |
+| Konflikterkennung O(n²) | gering | Bei etwa hundert kein Problem |
+| Leistungswerte geschätzt | gering | Gefühl, nicht Richtigkeit; später abstimmen |
+| Vorgeschlagene Höhe aus Schrägentfernung zur nächsten Schwelle | gering | Projektion lieferte außerhalb Unsinn („steigen auf FL180“), daher Schrägentfernung und immer unter der aktuellen Freigabe. Echtes „descend via“ fehlt |
+| Faktoren ×1,35 / ×1,2 geschätzt | gering | Gefühl, nach mehr Runden anpassen |
+| Warten an beiden Enden je ein Abflug, muss erst einer weg, bevor gelandet wird | mittel (Entwurf) | Der Generator stellt niemanden mehr an belegte Enden. Ohne Netz bleibt die Schlange hart, P2 löst es mit Positionen/Halten/Routen |
+| Sperre kennt nur „steht jemand auf dem Belag“ | mittel | Erste Fassung 2026-09-28 (§9 P1.5). Es fehlen Reihenfolge im Anflug, Warten am Abrollweg und Kreuzen, dafür braucht es P2 |
+| `expedite` verkehrt: beim Sinken wirkungslos, beim Steigen Halten | mittel | Merkmal in `AircraftIntent`, `applyVertical` nutzt die volle Rate und überspringt `remaining/4` |
+| `LANDED` integriert selbst mit „Eigentempo + Wind“ statt rollend | mittel | Widerspricht „am Boden keine Abdrift“: 25 s Ausrollen treiben ab. Bodenzweig von `integrate()` nutzen |
+| Gewitter ist Platzhalter: `createWorld({storm:true})` mit `radius:1 m` im Ursprung, ohne Schalter | gering | Richtig wäre `weather.makeStorm()`, dort steckt aber ein fehlerhafter Ausdruck (bei x=0 des ersten Punkts wird die Länge 0). „R schaltet Gewitter“ aus §11 gab es nie |
+| 19 Exporte ungenutzt (`sectorAt`/`wakeSeparation`/`recommendRunway`/`formatAltitude`/`makeStorm` …), `hasBeenControlled` nur geschrieben | gering | `noUnusedLocals` sieht Exporte nicht. Anschließen (Sektor, Wirbelschleppen, Pisten sind gewollt) oder löschen |
+| Aufräumen der Ansichten: `prevPhase` löscht nichts; `scene.ts` legt je Flugzeug 7 Geometry + 3 Materialien an, ohne `dispose()`; `.al-body` in `ui/list.ts` ohne Stil (scrollt nicht) | gering | In langen Runden sicheres Leck, vor P2 aufräumen |
+| Zwei Wege, die Welt zu ändern: Ansichten über `onSelect` (richtig), `ui/list.ts` direkt `world.selectedId = …` | gering | Einheitlich Command/Input oder `Readonly<World>` |
+| Einfacher Bot-Lotse ordnet Anflüge nicht, viel Abzug | nur Test | Geprüft wird Mechanik, keine Punktzahl |
+| `npm run dev` weicht bei belegtem 5173 auf 5174 aus | gering | Port in der Ausgabe beachten |
 
 ---
 
-## 11. 运行方式
+## 11. Starten
 
 ```bash
 cd atc-sim
-npm install        # 已完成
-npm run typecheck  # 类型检查
-npm run dev        # 开发服务器（默认 5173，被占用时自动顺延）
-npm run build      # 生产构建（tsc --noEmit && vite build）
+npm install        # erledigt
+npm run typecheck  # Typprüfung
+npm run dev        # Entwicklungsserver (5173, weicht bei Belegung aus)
+npm run build      # Build (tsc --noEmit && vite build)
 ```
 
-Sim Core 无头测试（不需要浏览器，50 项断言：部件级验证运动学/指令/进近/冲突，链路级验证航路推进、交通生成与"按指令条门控判据能完成一次落地"，以及冲突分域与罚则）：
+Test des Kerns ohne Browser (50 Prüfungen: Teile wie Bewegung/Befehle/Anflug/Konflikt, der Ablauf mit Wegpunkten, Verkehr und einer Landung nach Regeln der Leiste sowie Bereiche und Strafen):
 
 ```bash
 cd atc-sim
 npm run sim:test
 ```
 
-> 页面快捷键：`空格` 暂停 · `1`/`2`/`4` 时间倍速 · `F1` 雷达全屏 / `F2` 塔台（默认）/ `F3` 跟机 · `M` 在 3D 主视图下开关雷达小窗 · `Tab` 循环选机 · `Esc` 取消选中 · `R` 复位视图（雷达归中、塔台机位归位）· URL 加 `?view=radar|tower|follow` 直达视角。主舞台恒定 16:9，窗口比例不同只会留黑边。
-> **雷暴目前没有开关**（`createWorld({storm})` 是占位数据，见 §10）。
-> 玩法：进场机沿 STAR 自动进场，需要下高度、雷达引导、清 ILS 进近；离场机给「可以起飞」后沿 SID 爬升，出扇区即移交加分。
+> Tasten: `Leertaste` Pause · `1`/`2`/`4` Tempo · `F1` Radar groß / `F2` Turm (Standard) / `F3` Verfolger · `M` Radarfenster in 3D · `Tab` Flugzeug wechseln · `Esc` Auswahl aufheben · `R` Ansicht zurücksetzen (Radar zentriert, Turm auf Ausgangsplatz) · `?view=radar|tower|follow` öffnet eine Ansicht direkt. Die Bühne bleibt 16:9, andere Fenster zeigen schwarze Ränder.
+> **Gewitter hat noch keinen Schalter** (`createWorld({storm})` ist Platzhalter, §10).
+> Spiel: Anflüge kommen automatisch über die STAR und brauchen Sinken, Führung und ILS-Freigabe. Abflüge steigen nach „Start frei“ über die SID, beim Verlassen des Sektors zählt die Übergabe.

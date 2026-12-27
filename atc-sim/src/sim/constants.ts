@@ -1,4 +1,4 @@
-/** 仿真时间常量。放在独立模块，避免 safety/world 互相 import。 */
+/** Simulation time constants. Kept in their own module so safety and world do not import each other. */
 export const TICK = 0.1;
-/** 1× 即实时。加速只改累积量，不改步长。 */
+/** 1× is real time. Acceleration changes the accumulated time, never the step size. */
 export const TIME_SCALE = 1;

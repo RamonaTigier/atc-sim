@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { T } from "../i18n";
 
 interface Rect { x: number; y: number; width: number; height: number }
 const storageKey = (id: string) => `kestrel.window.v1.${id}`;
@@ -52,6 +53,6 @@ export function WorkspaceWindow({ id, editing, resetToken, children }: { id: str
   }
   function stop() { if (drag.current && latest.current) save(id, latest.current); drag.current = null; }
   return <div ref={element} data-window={id} className={`workspace-window ${floating ? "floating" : ""} ${editing && !compact ? "editing" : ""}`} style={floating && rect ? { position: "fixed", left: rect.x, top: rect.y, width: rect.width, height: rect.height, zIndex: editing ? 12 : 4 } : undefined} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop}>
-    {children}{editing && floating && <div className="window-resize" data-resize title="拖动调整窗口大小" />}
+    {children}{editing && floating && <div className="window-resize" data-resize title={T.top.resize} />}
   </div>;
 }

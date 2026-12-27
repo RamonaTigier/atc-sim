@@ -5,6 +5,7 @@ import type { Aircraft } from "./types";
 import { ft, kt, nm } from "./units";
 import { dist } from "./vec";
 import { lineupRoute } from "./ground";
+import { T } from "../i18n";
 
 export interface RunwayUse { callsign: string; typeId: string; at: number }
 
@@ -36,8 +37,8 @@ export interface DepartureWindowEstimate extends DepartureWindow {
 }
 
 /**
- * 空速 → 跑道方向上的地速。`Aircraft.gs` 已经是地速（含风），
- * 所以任何拿"真空速/进近速度"做下限的地方都必须先做这一步转换，不能直接在结果上再加一次风。
+ * Airspeed → ground speed along the runway. `Aircraft.gs` already is ground speed (wind included),
+ * so airspeeds used as a lower bound must be converted first. Never add wind to the result again.
  */
 export function groundSpeedFor(env: SimEnv, airspeedMps: number, headingDeg = env.idx.runway.hdg): number {
   const wind = kt(env.windKt) * Math.cos((env.windDirDeg + 180 - headingDeg) * Math.PI / 180);
@@ -70,7 +71,7 @@ export function departurePreparationSec(env: SimEnv, ac: Aircraft): number {
   return lineup + rotation + (ac.pendingClearance ? Math.max(0, ac.pendingClearance.commitAt - env.time) : 7);
 }
 
-/** Earliest plausible threshold arrival: 当前地速与该机型进近速度（换算成地速）取大。 */
+/** Earliest plausible threshold arrival: the larger of current ground speed and the type's approach speed converted to ground speed. */
 export function approachRunwayETA(env: SimEnv, ac: Aircraft): number {
   const speed = Math.max(ac.gs, groundSpeedFor(env, kt(getType(ac.typeId).vappKt)));
   return distanceToThreshold(env.idx, ac.pos) / Math.max(1, speed);
@@ -101,11 +102,11 @@ export function runwayWarning(env: SimEnv, ac: Aircraft): string | undefined {
   const traffic = runwayTraffic(env);
   const other = env.aircraftList().find((a) => a.id !== ac.id &&
     (traffic.includes(a) || a.phase === "approach" && a.landCleared));
-  if (other) return `跑道 ${env.idx.runway.id} 已由 ${other.callsign} 占用或获准落地`;
+  if (other) return T.runway.occupied(env.idx.runway.id, other.callsign);
   const wake = wakeRemaining(env, ac);
-  if (wake > 0) return `前机 ${env.lastRunwayUse!.callsign} 的尾流间隔还需 ${Math.ceil(wake)} 游戏秒`;
+  if (wake > 0) return T.runway.wake(env.lastRunwayUse!.callsign, Math.ceil(wake));
   const window = departureWindow(env, ac);
-  if (window) return `${window.callsign} 约 ${Math.ceil(window.arrivalInSec)} 游戏秒到达；起飞窗口需 ${Math.ceil(window.requiredSec)} 秒，${ac.phase === "lineup" ? "请先引导来机等待或复飞" : "请先安排其落地"}`;
+  if (window) return T.runway.window(window.callsign, Math.ceil(window.arrivalInSec), Math.ceil(window.requiredSec), ac.phase === "lineup");
   return env.runwayPlan?.blockReason(env, ac);
 }
 
@@ -117,10 +118,10 @@ export function runwayErrorReason(env: SimEnv, ac: Aircraft): string | undefined
     : ac.phase === "hold_short" ? env.idx.nodes.get(env.idx.lineupNode)!.pos : ac.pos;
   const other = runwayTraffic(env).find((a) => a.id !== ac.id &&
     (!landing || eta < 18) && dist(origin, a.pos) < Math.max(250, (ac.lengthM + a.lengthM) / 2 + (landing ? ac.gs : Math.max(kt(8), ac.gs)) * 8));
-  if (other) return `危险：与 ${other.callsign} 的跑道距离过近，等待实际间隔扩大`;
+  if (other) return T.runway.dangerClose(other.callsign);
   if (!landing) {
     const final = env.aircraftList().find((a) => a.id !== ac.id && a.phase === "approach" && approachRunwayETA(env, a) < 18);
-    if (final) return `危险：${final.callsign} 已进入短五边，距跑道不足 18 秒`;
+    if (final) return T.runway.dangerFinal(final.callsign);
   }
   return undefined;
 }

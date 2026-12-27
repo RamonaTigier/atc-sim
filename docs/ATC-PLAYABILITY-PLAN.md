@@ -1,315 +1,315 @@
-# Kestrel Approach：差距分析与可玩性改造计划
+# Kestrel Approach: Lückenanalyse und Plan zur Spielbarkeit
 
-2026-10-18。用户要求：对照 refs 两段视频分析整个游戏、改善建模质量，并开始修改代码。本文区分现状证据、设计目标与后续扩展；后文的验收指标是目标，不能当作已经实现的功能。
+2026-10-18. Wunsch des Nutzers: das ganze Spiel an den zwei Videos in refs messen, Modelle verbessern und mit dem Code beginnen. Der Text trennt Belege, Entwurfsziele und spätere Erweiterungen. Abnahmewerte sind Ziele und nicht schon umgesetzt.
 
-## 1. 当前判断
+## 1. Heutiges Urteil
 
-开始本轮时，已有实现能够演示起降流程，也通过 29 项仿真测试。但普通玩家主要是在正确时刻点击许可，缺少提前计划、空间调度、选择代价与错误恢复。提高流量会暴露地面死锁，无法直接把“演示”变成“高峰调度游戏”。
+Zu Beginn dieser Runde konnte das Spiel Starts und Landungen zeigen und bestand 29 Simulationstests. Normale Spieler klickten aber vor allem im richtigen Moment auf Freigaben. Vorausplanung, räumliche Steuerung, Preis der Wahl und Erholung nach Fehlern fehlten. Mehr Verkehr deckt Stillstand am Boden auf. Aus der Vorführung wird so noch kein Spiel zur Stoßzeit.
 
-保留 TypeScript / React / Three.js 和纯逻辑仿真分层，逐步重构。先把一座机场的全流程做扎实，再增加双跑道和更多机场。建模与玩法同时推进：3D 必须准确表达机位、路线、等待点、跑道和飞机状态。
+TypeScript / React / Three.js und die reine Simulationsschicht bleiben, umgebaut wird schrittweise. Erst ein Flughafen mit solidem Gesamtablauf, dann zwei Pisten und weitere Flughäfen. Modelle und Spiel wachsen gemeinsam: 3D muss Positionen, Routen, Rollhalte, Piste und Zustände richtig zeigen.
 
-## 2. 证据来源
+## 2. Belege
 
-- `refs/37151313493-1-192.mp4`，144.999 秒：功能字幕与画面能确认跑道调配、滑行路线规划和无线电演出。
-- `refs/41972336480-1-192.mp4`，75.476 秒：本次重新抽帧检查。00:20 可见联系地面/选择出口、飞机时刻与机位信息；00:29 可见滑行等待、穿越跑道和席位列表；00:55 可见地图路径编辑、确认/取消与航路显示。
-- 用户的三张当前游戏截图；当前 `atc-sim/src` 代码；完整班次与加密交通的无头实验。
-- 仓库旧方案仅作历史参考。旧文档对现有功能、工程版本和视频时间的描述不能直接视作当前事实。视频也不能证明未展示功能的内部算法。
+- `refs/37151313493-1-192.mp4`, 144,999 s: Texte und Bild belegen Pistenzuteilung, Rollrouten und Funk.
+- `refs/41972336480-1-192.mp4`, 75,476 s, neu geprüft: 00:20 Boden rufen/Abrollweg, Zeiten und Position; 00:29 Warten beim Rollen, Piste kreuzen, Listen je Platz; 00:55 Weg auf der Karte bearbeiten, bestätigen/abbrechen, Route.
+- Drei aktuelle Screenshots des Nutzers, der Code in `atc-sim/src`, Versuche ohne Browser mit ganzen Schichten und dichtem Verkehr.
+- Alte Pläne nur als Geschichte. Ihre Angaben zu Funktionen, Versionen und Videozeiten gelten nicht als aktuell. Videos belegen auch keine Algorithmen hinter nicht gezeigten Funktionen.
 
-## 3. 本轮改造前的量化基线
+## 3. Messwerte vor dem Umbau
 
-以下均为同一确定性测试机器人结果，不代表真人体验测试。
+Alle Werte vom selben deterministischen Test-Bot, kein Spieltest mit Menschen.
 
-| 指标 | 结果 | 含义 |
+| Größe | Ergebnis | Bedeutung |
 | --- | --- | --- |
-| 晨间高峰时长 | 45 游戏分钟 = 7.5 现实分钟（1×） | 应能形成起伏和多轮调度决策 |
-| 完成架次 | 6 落地、5 起飞，0 违规、0 复飞 | 正常低密度路径可以跑通 |
-| 成功指令 | 34 条；离场每架约 2 条，进场每架约 4 条 | 地面路线、移交和完整服务流程大多由系统代劳 |
-| 两架以上进场机同时存在 | 219 游戏秒，约占班次 8.1% | 正常班次几乎不要求进近排序 |
-| 教学关首次落地 | 391 游戏秒，约 65 现实秒 | 等待时间需要明确目的和引导 |
-| 教学关无飞机时段 | 约 77 现实秒，占 200 秒班次的 38.5% | 完成后还在等时钟，缺少及时反馈 |
-| 加密交通实验 | 航班间隔乘 0.55、上限 12；5 落地、3 起飞、1 违规、1 复飞 | 不能靠加飞机解决可玩性 |
-| 加密实验末段 | 6 架地面机在最后 10 游戏分钟位移均为 0 | 当前避碰只能停车，无法解决互等 |
-| 机库屋顶实际尺寸 | 世界包围盒约 2×45×720 米 | 局部缩放叠加旋转导致模型穿过跑道，属于几何错误 |
+| Morgenverkehr | 45 Spielminuten = 7,5 reale (1×) | Sollte Wellen und mehrere Planungsrunden bieten |
+| Bewegungen | 6 Landungen, 5 Starts, 0 Verstöße, 0-mal durchgestartet | Bei wenig Verkehr läuft es |
+| Erfolgreiche Befehle | 34; Abflug etwa 2, Anflug etwa 4 je Flug | Route, Übergabe und Service erledigt meist das System |
+| Zwei oder mehr Anflüge zugleich | 219 Spielsekunden, etwa 8,1 % der Schicht | Ordnen ist fast nie nötig |
+| Erste Landung in der Übung | 391 Spielsekunden, etwa 65 reale | Warten braucht Zweck und Anleitung |
+| Übung ohne Flugzeug | etwa 77 reale Sekunden, 38,5 % von 200 | Nach dem Ziel wird nur auf die Uhr gewartet |
+| Dichter Verkehr | Abstände × 0,55, Grenze 12; 5 Landungen, 3 Starts, 1 Verstoß, 1-mal durchgestartet | Mehr Flugzeuge allein machen kein Spiel |
+| Ende des dichten Versuchs | 6 Flugzeuge am Boden bewegen sich 10 Spielminuten nicht | Ausweichen kann nur anhalten, gegenseitiges Warten bleibt ungelöst |
+| Echte Größe des Hangardachs | Hülle etwa 2×45×720 m | Skalierung + Drehung ließ das Modell durch die Piste ragen, ein Geometriefehler |
 
-## 4. 与参考游戏的主要差距
+## 4. Wichtigste Unterschiede zum Vorbild
 
-| 领域 | 现状 | 玩家影响 | 改造方向 |
+| Bereich | Stand | Folge für Spieler | Richtung |
 | --- | --- | --- | --- |
-| 地面管制 | 推出后自动沿唯一最短路滑出；落地后自动找机位 | 不能通过路线与放行顺序提升效率 | 推出结束、等待滑行许可、路线预览与确认、拥堵原因、改道/让行 |
-| 机场拓扑 | 一条双向共用主滑行道，没有边预约和交叉口控制 | 加密后迎头互堵，玩家缺少解法 | 进出场分流、可选路径、路段方向、冲突点与通行预约 |
-| 跑道共享 | 单占用 ID + 一张落地许可就长期预留 | 安全但容量粗糙，缺少未来窗口信息 | 分开实际占用、许可与排序意图；先展示可解释窗口，继续保留执行时互锁 |
-| 进近排序 | 单入口/单 STAR；列表按距场排序；无等待程序 | 缺少快慢机、合流、插入离场的取舍 | ETA/序号、等待/恢复、重飞恢复、速度及尾流差异 |
-| 冲突 | 当前距离判定，没有未来 CPA 警示 | 等到距离不足才知道，难以提前处理 | 预测提示与实际违规分开；显示冲突对象、预计时刻和原因 |
-| 席位 | GND/TWR/APP 只是无线电文字标签 | 全流程缺乏职责与移交反馈 | 飞机所属席位、合法移交、席位筛选与待移交提示；辅助模式减少重复操作 |
-| 指令反馈 | 指令立即执行，2.5 游戏秒后才播放复诵 | “复诵延迟”并不是执行队列；约 0.42 现实秒，几乎无感 | 明确状态“已下达/执行中/等待条件”；应急指令优先，不把无线电演出变成操作惩罚 |
-| 机型与机位 | 有尾流分类、机位尺寸字段，但未用于调度 | 大机小机的决策差别不够 | 性能包线、机位兼容、跟随间隔和占用时间差异 |
-| 评分 | 只用架次和违规；`points` 参数被丢弃，复飞不参与评级 | 玩家不知道为何值得重玩 | 安全/完成/延误分项，事件复盘；主动安全复飞不等同操作失败 |
-| 教学与节奏 | 静态说明、两个关卡、默认高峰；教学一架落地后等到结束 | 初学者错过关键时机，熟练者缺目标 | 分阶段任务、教学暂停、完成即结算、交通波次与挑战规则 |
-| 工作台 | 固定小面板；雷达标签约 7–8px；没有防重叠 | 信息很多却不易判断先处理谁 | 可读雷达、标签避让、状态分层、待办队列、可调整窗口 |
-| 3D | 几何拼装模型、屋顶变换错误、贴地/遮挡和机场尺度薄弱 | 场景不可信，也无法帮助理解调度 | 机场结构与尺寸校正、飞机轮廓/材质/起落架、道面标记、导航灯与稳定镜头 |
-| 重玩与调试 | 固定表，没有成绩保存、种子入口与指令回放 | 难以挑战更优方案，也难定位偶现堵塞 | 同种子可复现、事件日志、成绩保存；完整回放作为后续独立模块 |
+| Boden | Nach Pushback automatisch auf dem einzigen kürzesten Weg, nach der Landung automatisch zur Position | Kein Gewinn durch Route und Reihenfolge | Halt nach Pushback, Rollfreigabe, Vorschau und Bestätigung, Grund für Stau, Umleiten/Vorrang |
+| Netz | Ein Hauptrollweg für beide Richtungen, ohne Reservierung und Kreuzungslogik | Bei Dichte Kopf an Kopf, ohne Lösung | Ankunft und Abflug trennen, Alternativen, Richtungen, Konfliktpunkte und Reservierung |
+| Gemeinsame Piste | Eine Belegungs-ID + eine Landefreigabe reserviert lange | Sicher, aber grob und ohne Blick in die Zukunft | Belegung, Freigabe und geplante Reihenfolge trennen; erst erklärbare Fenster, Sperre beim Ausführen bleibt |
+| Ordnen im Anflug | Ein Einflug/eine STAR; Liste nach Entfernung; kein Warten | Kein Abwägen von schnell/langsam, Einfädeln, Zwischenstart | Ankunftszeit/Nummer, Warten/Fortsetzen, Erholung nach Durchstarten, Tempo und Wirbelschleppen |
+| Konflikte | Nur aktueller Abstand, keine Vorhersage | Erst erkennbar, wenn es zu spät ist | Vorhersage und Verstoß trennen; Partner, Zeit und Grund zeigen |
+| Plätze | GND/TWR/APP nur als Funktext | Ablauf ohne Zuständigkeit | Zugehörigkeit, gültige Übergabe, Filter und Hinweise; mit Hilfe weniger Wiederholung |
+| Rückmeldung | Befehl wirkt sofort, Rückmeldung nach 2,5 Spielsekunden | Die Verzögerung ist keine Warteschlange; 0,42 reale Sekunden spürt niemand | Zustände „gesendet/läuft/wartet“, Dringendes zuerst, Funk nicht als Strafe |
+| Typen und Positionen | Kategorie und Größe vorhanden, aber ungenutzt | Groß und klein unterscheiden sich kaum | Leistungsgrenzen, passende Positionen, Abstände, Belegungszeit |
+| Wertung | Nur Bewegungen und Verstöße; `points` wird verworfen, Durchstarten zählt nicht | Unklar, warum man noch einmal spielen sollte | Sicherheit/Umfang/Verspätung, Rückblick; sicheres Durchstarten ist kein Fehler |
+| Lernen und Rhythmus | Fester Text, zwei Schichten, Start mit Stoßzeit; Übung wartet nach der Landung auf das Ende | Neulinge verpassen Schlüsselmomente, Könner haben kein Ziel | Aufgaben in Stufen, Pausen, Ende bei Ziel; Wellen und Regeln |
+| Arbeitsplatz | Kleine feste Bereiche, Radartext etwa 7–8 px, Überlappung | Viel Information, unklare Priorität | Lesbares Radar, ausweichende Schilder, Zustandsebenen, Warteschlange, anpassbare Fenster |
+| 3D | Zusammengesetzte Körper, falsches Dach, schwacher Boden und Maßstab | Unglaubwürdig, hilft nicht beim Verstehen | Aufbau und Maße, Silhouette/Material/Fahrwerk, Markierungen, Lichter, ruhige Kamera |
+| Wiederspielen und Debuggen | Fester Plan, keine Ergebnisse, kein Seed, keine Wiederholung | Schwer zu verbessern, seltene Staus nicht auffindbar | Gleicher Seed wiederholbar, Protokoll, Ergebnisse; vollständige Wiederholung später als eigenes Modul |
 
-## 5. 产品目标与玩法原则
+## 5. Produktziel und Grundsätze
 
-定位：中文桌面浏览器里的全流程 ATC 调度游戏。玩家负责顺序、许可和冲突处置，飞行员负责飞行、滑行与常规避碰。
+Lotsenspiel für den ganzen Ablauf im Desktop-Browser. Spieler verantworten Reihenfolge, Freigaben und Konflikte, Piloten fliegen, rollen und weichen im Normalfall aus.
 
-每局 8–15 现实分钟作为标准班次的起步目标，教学拆为短任务。暂停始终可用，倍速是节奏工具。高峰目标是同时面对 2–4 个有意义的事项，避免通过几十个重复点击制造忙碌。
+Als Startwert dauert eine Schicht 8–15 reale Minuten, Übungen sind kurze Aufgaben. Pause geht immer, Zeitraffer steuert den Rhythmus. In der Spitze stehen 2–4 sinnvolle Dinge gleichzeitig an, keine Dutzende gleicher Klicks.
 
-应持续出现三类取舍：
+Drei Abwägungen kehren immer wieder:
 
-1. 进场快机跟着慢机：减速、等待还是改变顺序？
-2. 一架进场即将落地、两架离场排队：是否存在足够安全的起飞窗口？
-3. 近出口节省跑道占用但滑行路线拥堵：选更远出口还是等待地面疏通？
+1. Schnell hinter langsam: reduzieren, warten oder umordnen?
+2. Eine Landung naht, zwei warten am Rollhalt: Reicht ein Fenster sicher?
+3. Naher Abrollweg spart Pistenzeit, der Rollweg ist voll: weiter ausrollen oder auf Entlastung warten?
 
-所有被拒指令必须解释原因；所有等待都要说明等待谁或等待什么条件。系统不通过瞬移和暗中移除飞机“修复”调度失败。
+Jede Ablehnung wird begründet, jedes Warten nennt wen oder was. Das System „repariert“ schlechte Planung nicht durch Versetzen oder heimliches Entfernen.
 
-## 6. 具体玩法设计
+## 6. Spielentwurf im Detail
 
-### 6.1 完整离场链
+### 6.1 Abflug
 
-机位请求 → 批准推出 → 机坪等待滑行许可 → 选择/预览路线 → 批准滑行 → 跑道外等待 → 联系塔台 → 进跑道/起飞许可 → 起飞 → 移交离场。
+Anfrage an der Position → Pushback → Warten auf Rollfreigabe → Route wählen/ansehen → Freigabe → Rollhalt → Turm rufen → Aufrollen/Start → Start → Übergabe.
 
-路线推荐可以降低操作成本，但玩家必须能看清路线、阻塞位置和替代路径。改变推出朝向应匹配机场几何与后续出口，不提供四个效果几乎相同的装饰性按钮。
+Eine empfohlene Route senkt den Aufwand, Weg, Stau und Alternative müssen aber sichtbar sein. Die Pushback-Richtung soll zu Geometrie und Abrollweg passen, vier fast gleiche Zierknöpfe helfen nicht.
 
-### 6.2 完整进场链
+### 6.2 Anflug
 
-出现进场请求 → 判断顺序 → 速度/高度/等待 → 截获进近 → 联系塔台 → 落地 → 指定脱离口 → 清空跑道 → 联系地面 → 获得机位与滑入路线 → 到达机位，完成服务。
+Anfrage → Reihenfolge → Tempo/Höhe/Warten → Leitstrahl → Turm rufen → Landung → Abrollweg → Piste frei → Boden rufen → Position und Route → angekommen, Service beendet.
 
-“落地架次”与“服务完成”分开显示。满机位时先脱离跑道至安全等待位，不能因没有机位永久阻塞跑道。复飞要有明确可恢复路径和提示。
+„Gelandet“ und „abgefertigt“ getrennt zeigen. Sind alle Positionen voll, zuerst von der Piste an einen sicheren Platz. Die Piste darf nie dauerhaft blockiert sein. Durchstarten braucht einen klaren Rückweg und Hinweise.
 
-### 6.3 地面安全模型
+### 6.3 Sicherheit am Boden
 
-- 机场图包含道路方向、限速、可通行机型、冲突点和安全等待点。进出场优先分流，保留可形成决策的汇合区。
-- 只预约接下来的一段/冲突区，避免一架机锁住整条路线；确定性优先级防饥饿，不依赖 Map 更新顺序。
-- 区分主动等待、前机阻塞、路段占用、机位等待和许可未下达。
-- 推出冲突在机位区检查；转弯不切过草地，机型尺度参与净空判断。
-- 死锁监测产生可执行的改道/让行建议。主动指令未处理可以等待，算法互等不可永久持续。
+- Der Plan enthält Richtungen, Tempo, erlaubte Typen, Konfliktpunkte und sichere Halte. Ankunft und Abflug möglichst trennen, Zusammenführungen für Entscheidungen behalten.
+- Nur das nächste Stück oder den Konfliktbereich reservieren, nicht die ganze Route. Feste Vorfahrt gegen Verhungern, unabhängig von der Map-Reihenfolge.
+- Bewusstes Halten, Vordermann, belegte Strecke, fehlende Position und fehlende Freigabe unterscheiden.
+- Pushback-Konflikte an der Position prüfen, Kurven nicht durch Gras, Größe in den Freiraum einrechnen.
+- Überwachung auf Stillstand macht ausführbare Vorschläge. Warten auf dich ist erlaubt, endloses gegenseitiges Warten nicht.
 
-### 6.4 空中与跑道排序
+### 6.4 Reihenfolge in Luft und auf der Piste
 
-- 雷达显示进场序号、ETA、短五边、许可状态和下一步需求；列表支持距离与紧急程度排序。
-- 先实现等待与恢复、直飞航路点、复飞恢复和不同机型速度边界，再加入更复杂的程序。
-- 跑道面板分开“物理占用”“已许可”“计划顺序”。排序拖动只调整意图，不自动越过安全校验。
-- 未来窗口用预计进入时间、占用时长与不确定性余量表示。首轮仍保留严格互锁；窗口调度经过压力测试后才允许更复杂的条件许可。
-- 游戏间隔是可调参数，不声称等同真实空管规定；预测告警不扣分，实际间隔不足才形成安全事件。
+- Radar zeigt Nummer, Ankunftszeit, Endteil, Freigabe und nächsten Bedarf. Liste nach Entfernung und Dringlichkeit.
+- Zuerst Warten/Fortsetzen, Direkt, Erholung nach Durchstarten und Tempogrenzen, danach komplexere Verfahren.
+- „Belegt“, „freigegeben“ und „geplant“ trennen. Ziehen ändert nur die Absicht und umgeht keine Prüfung.
+- Fenster aus Eintritt, Dauer und Unsicherheit. Zuerst strenge Sperre, komplexere bedingte Freigaben erst nach Belastungstests.
+- Abstände sind Spielwerte und keine echten Vorschriften. Warnungen kosten nichts, erst zu wenig Abstand ist ein Ereignis.
 
-### 6.5 教学、模式与内容
+### 6.5 Lernen, Modi, Inhalte
 
-辅助模式自动处理常规移交和推荐滑行；标准模式让玩家下达许可与决定路线。二者共用运动学与安全规则。
+Mit Hilfe laufen übliche Übergaben und empfohlenes Rollen automatisch, im Standard gibst du frei und wählst Routen. Bewegung und Sicherheit sind gleich.
 
-建议关卡：
+Vorschlag:
 
-| 关卡 | 新增决策 | 初始验收目标 |
+| Schicht | Neue Entscheidung | Erstes Ziel |
 | --- | --- | --- |
-| 迎接首航 | 选机、进近、落地 | 新手 3 分钟内首次落地，完成即反馈 |
-| 第一架离场 | 推出、滑行、起飞 | 不看说明书完成一架进出场链 |
-| 交汇时刻 | 一进一出争用跑道 | 至少两种安全解法，结果可比较 |
-| 晨间高峰 | 快慢机、地面排队、出口选择 | 8–15 分钟形成多轮决策；无算法死锁 |
-| 重型机波次 | 尾流、大机机位和慢机 | 不同排序造成可解释的延误差异 |
-| 黄昏值守 | 灯光、低能见度和保守窗口 | 信息仍可读，视觉环境对操作有明确意义 |
+| Erster Empfang | Auswählen, Anflug, Landung | Neulinge landen in 3 Minuten, sofortige Rückmeldung |
+| Erster Abflug | Pushback, Rollen, Start | Ohne Anleitung beide Ketten schaffen |
+| Kreuzungsmoment | Einer rein, einer raus | Mindestens zwei sichere, vergleichbare Lösungen |
+| Morgenverkehr | Schnell/langsam, Schlange, Abrollweg | 8–15 Minuten mit mehreren Runden, kein Stillstand durch den Algorithmus |
+| Schwere Welle | Wirbelschleppen, große Positionen, Langsame | Reihenfolge erzeugt erklärbare Unterschiede |
+| Abenddienst | Licht, schlechte Sicht, vorsichtige Fenster | Lesbar, Umgebung hat Bedeutung für die Bedienung |
 
-种子挑战和自由练习用于重玩。风变换向、跑道关闭、双跑道机场需等反向程序、占用模型和回归齐备后加入。
+Seeds und freies Spiel dienen der Wiederholung. Windwechsel, Sperrung und zwei Pisten erst nach Verfahren für die Gegenrichtung, Belegungsmodell und Tests.
 
-### 6.6 评分与复盘
+### 6.6 Wertung und Rückblick
 
-- 安全事件分级；完成量、全流程完成、平均延误和总延误分开统计。
-- 选择安全复飞属于处置结果；不能为了刷零复飞评价而鼓励冒险落地。
-- 班末列出关键事件、等待原因、未完成航班与损失时间。事件可以定位飞机及相应时刻。
-- 同关卡同种子保存最好成绩，玩家能比较排序方案。教学以完成任务为主，不用复杂分数干扰。
+- Ereignisse nach Schwere; Umfang, voller Ablauf, mittlere und gesamte Verspätung getrennt.
+- Sicheres Durchstarten ist eine Lösung. Eine Note „ohne Durchstarten“ darf nicht zu riskanten Landungen verleiten.
+- Am Ende wichtige Ereignisse, Wartegründe, offene Flüge und verlorene Zeit, mit Sprung zu Flug und Zeitpunkt.
+- Bestwert je Schicht und Seed für den Vergleich. In Übungen zählt das Ziel, keine komplizierten Punkte.
 
-## 7. 建模与视觉改造
+## 7. Modelle und Bild
 
-### 7.1 机场
+### 7.1 Flughafen
 
-优先修正实际几何：机库屋顶使用明确宽/高/长的屋顶截面；建筑包围盒不得侵入跑道和滑行道安全区。航站楼拆分主体、玻璃幕墙、屋顶与廊桥；廊桥连接到合理位置，停机位有引导线和编号。
+Zuerst echte Geometrie: Hangardächer mit klarer Breite/Höhe/Länge, Gebäude nicht in Sicherheitsflächen. Terminal in Körper, Glas, Dach und Brücken gliedern, Brücken sinnvoll anschließen, Positionen mit Leitlinien und Nummern.
 
-道面区分跑道、主滑行道、联络道、机坪。补齐中心线、边线、等待线、脱离口名称和必要灯光。所有路线与 3D 使用同一机场数据，禁止在渲染层另写一套滑行路径。
+Beläge für Piste, Hauptrollweg, Verbindungen und Vorfeld unterscheiden. Mittellinien, Ränder, Haltelinien, Namen der Abrollwege und nötige Lichter ergänzen. Routen und 3D nutzen dieselben Daten, keine zweite Fassung in der Darstellung.
 
-### 7.2 飞机
+### 7.2 Flugzeuge
 
-按窄体、宽体、涡桨构建三个参数化轮廓：变截面机身、后掠机翼、垂尾/平尾、发动机、驾驶舱窗、起落架与轮胎。用比例与轮廓提升识别度，避免堆无意义小零件。
+Drei parametrische Silhouetten für Schmalrumpf, Großraum und Turboprop: veränderlicher Rumpfquerschnitt, gepfeilte Flügel, Leitwerk, Triebwerke, Cockpitfenster, Fahrwerk und Reifen. Erkennbar durch Proportion, nicht durch bedeutungslose Kleinteile.
 
-机身、玻璃、金属和尾翼材质分开。地面高度包含起落架与轮胎尺寸，禁止机身穿地。空中收轮、地面放轮；涡桨有螺旋桨动画；航灯采用少量共享材质或实例化，避免每灯一个动态光源。
+Rumpf, Glas, Metall und Leitwerk mit eigenem Material. Bodenhöhe berücksichtigt Fahrwerk und Reifen, kein Rumpf im Boden. Fahrwerk in der Luft ein, am Boden aus; Propeller drehen sich; Lichter mit geteiltem Material oder Instanzen statt je einer Lichtquelle.
 
-### 7.3 镜头与环境
+### 7.3 Kamera und Umgebung
 
-塔台视角看清跑道和机坪，俯瞰一键覆盖机场，跟机避免钻进建筑。拖动镜头不触发取消选机，跟机目标消失有明确回退。增加昼/黄昏预设、可读道面光照、阴影与曝光；先保证识别，不用强雾或过曝遮盖建模问题。
+Der Turm zeigt Piste und Vorfeld, von oben sieht man auf Knopfdruck alles, der Verfolger dringt nicht in Gebäude ein. Ziehen hebt die Auswahl nicht auf, verschwundene Ziele haben einen klaren Rückfall. Tag und Dämmerung, lesbares Licht, Schatten, Belichtung. Modellfehler nicht hinter Nebel oder Überstrahlung verstecken.
 
-质量档与低性能模式保留，先测普通笔记本/集显和多飞机场景，再决定细节级别。
+Qualitätsstufen und Sparmodus bleiben. Erst auf normalen Notebooks mit integrierter Grafik und vielen Flugzeugen messen, dann über Detailstufen entscheiden.
 
-## 8. 技术实施与依赖
+## 8. Technik und Abhängigkeiten
 
-继续保留纯 sim 与渲染分离。建议拆分：
+Simulation und Darstellung bleiben getrennt. Vorgeschlagene Aufteilung:
 
-- `sim/ground.ts`：地面运动、路段通行、阻塞原因。
-- `sim/runway.ts`：物理占用、许可、安全校验与时间窗口。
-- `sim/sequencing.ts`：ETA、顺序、未来冲突提示。
-- `sim/traffic.ts`：航班波次、种子与安全投放。
-- `sim/scoring.ts`：结构化事件、延误与结算。
-- `views/aircraft-model.ts` / `airport-model.ts`：参数化飞机和机场建模。
-- `ui/` 独立地图、雷达、指令栏、航班条、教学和结算组件；避免继续扩大单个 App 文件。
+- `sim/ground.ts`: Bewegung am Boden, Durchfahrt, Gründe für Stau.
+- `sim/runway.ts`: Belegung, Freigabe, Prüfung und Zeitfenster.
+- `sim/sequencing.ts`: Ankunftszeit, Reihenfolge, künftige Konflikte.
+- `sim/traffic.ts`: Wellen, Seed und sicheres Einsetzen.
+- `sim/scoring.ts`: strukturierte Ereignisse, Verspätung, Auswertung.
+- `views/aircraft-model.ts` / `airport-model.ts`: parametrische Modelle.
+- `ui/`: eigene Komponenten für Karte, Radar, Befehle, Flüge, Übungen, Auswertung, damit App nicht weiter wächst.
 
-依赖顺序：机场拓扑 → 地面通行 → 手动路线 → 席位/完整流程 → 排序与流量 → 评分/复盘。建模几何修复从第一阶段开始，视觉细化贯穿各阶段。
+Reihenfolge: Netz → Durchfahrt → Routen von Hand → Plätze/ganzer Ablauf → Reihenfolge und Verkehr → Wertung/Rückblick. Geometrie ab Phase 1 korrigieren, Bilddetails durchgehend.
 
-## 9. 交付阶段与验收
+## 9. Lieferphasen und Abnahme
 
-| 阶段 | 可交付内容 | 验收门槛 |
+| Phase | Lieferung | Schwelle |
 | --- | --- | --- |
-| A：可信机场 | 修复屋顶与尺度、改善飞机/机场模型、稳定三个镜头 | 建筑不侵入运行道面；飞机无穿地；所有机位与出口可辨认 |
-| B：可调度地面 | 新拓扑、推出/滑行许可、路线预览、阻塞解释和通行预约 | 普通与密集进出场完整服务；连续拥堵实验无不可恢复互等、无重叠/瞬移 |
-| C：全流程工作台 | 席位移交、分组航班条、可读雷达、待办与教学 | 真人不读文档完成进离场；任务与飞机信息一致，关键窗口无遮挡 |
-| D：排序与挑战 | ETA、等待/恢复、复飞恢复、波次、机型差异 | 同一场景存在不同安全策略，并产生延误差异；预测提示不会误扣分 |
-| E：成局与重玩 | 多关卡、成绩、事件复盘、昼夜与音效选项 | 所有关卡可完成，成绩可复核，重开/暂停/倍速不损坏状态 |
-| F：扩展 | 反向跑道、风变切换、关闭、双跑道、完整回放 | 各自具备专门的安全与程序回归后再开放 |
+| A: glaubwürdiger Flughafen | Dach und Maße, bessere Modelle, drei ruhige Ansichten | Keine Gebäude auf Betriebsflächen, kein Flugzeug im Boden, Positionen und Abrollwege erkennbar |
+| B: steuerbarer Boden | Neues Netz, Pushback- und Rollfreigabe, Vorschau, Gründe, Reservierung | Normaler und dichter Verkehr komplett; Dauerstau ohne endgültigen Stillstand, Überlappung oder Sprünge |
+| C: Arbeitsplatz für alles | Übergaben, Flugstreifen, lesbares Radar, Aufgaben und Übungen | Menschen schaffen beide Ketten ohne Doku; Aufgaben und Daten stimmen, wichtige Fenster frei |
+| D: Reihenfolge und Herausforderung | Ankunftszeit, Warten/Fortsetzen, Durchstarten, Wellen, Typunterschiede | Mehrere sichere Strategien mit verschiedener Verspätung; Vorhersagen kosten keine Punkte |
+| E: runde Partien | Mehr Schichten, Ergebnisse, Rückblick, Tageszeit und Ton | Alles schaffbar, Ergebnis nachprüfbar, Neustart/Pause/Zeitraffer stabil |
+| F: Erweiterung | Gegenrichtung, Windwechsel, Sperrung, zwei Pisten, volle Wiederholung | Erst nach eigenen Tests zu Sicherheit und Verfahren öffnen |
 
-每阶段都要保持可运行版本。先交付单机场完整调度版，不以一轮代码修改宣称已达到参考视频的最终成品品质。
+Jede Phase bleibt spielbar. Zuerst ein Flughafen mit voller Planung. Eine Runde Code erreicht nicht die Endqualität der Videos.
 
-## 10. 验证方法
+## 10. Prüfung
 
-1. 保留现有 29 项回归，并为许可/移交、道路占用、满机位、复飞恢复、路线替换和机型尺寸增加测试。
-2. 构造会车、交叉、队尾堵出口、满位、重型机跟随、取消许可和中途改道等对抗场景。程序死锁与玩家主动等待分别统计。
-3. 多种子完整班次压力测试；检查有限坐标、资源最终释放、无永久互等、无机位重复分配、无跑道双重进入。
-4. 浏览器验证真实点击流程，而不只用 `fast&bot` 截图。覆盖推荐路线、手动路线、等待/恢复、移交、暂停、重开、结算和历史成绩。
-5. 1280×720、1440×900、1920×1080 三档视觉检查；对塔台/俯瞰/跟机、机坪/起飞/落地分别截图。
-6. 性能测量明确硬件、画质与飞机数。自动测试无法证明好玩，最终需要至少三名新手试玩和熟练玩家同种子重复挑战，记录首次完成时间、困惑点、无意义等待与重玩意愿。
+1. Die 29 Tests behalten, dazu Freigabe/Übergabe, Belegung, volle Positionen, Durchstarten, neue Routen, Typgrößen.
+2. Gegenverkehr, Kreuzung, Rückstau vor Abrollwegen, volle Positionen, Schwere, Rücknahme, Umleitung. Stillstand des Programms und bewusstes Warten getrennt zählen.
+3. Ganze Schichten mit vielen Seeds: endliche Koordinaten, freigegebene Ressourcen, kein ewiges Warten, keine doppelte Position, keine doppelte Piste.
+4. Echte Klicks im Browser, nicht nur `fast&bot`-Bilder: empfohlene und eigene Route, Warten/Fortsetzen, Übergabe, Pause, Neustart, Auswertung, Ergebnisse.
+5. Bild bei 1280×720, 1440×900, 1920×1080, für jede Ansicht und Vorfeld/Start/Landung.
+6. Leistung mit genannter Hardware, Qualität und Flugzeugzahl. Tests beweisen keinen Spaß. Mindestens drei Neulinge und erfahrene Spieler mit gleichem Seed, gemessen werden erste Dauer, Unklarheiten, sinnloses Warten, Lust auf mehr.
 
-## 11. 范围与风险控制
+## 11. Umfang und Risiken
 
-先不追真实机场 1:1、真实涂装授权、多语 TTS、多人和完整飞行力学。优先全流程决策与空间可信度。
+Vorerst kein echter Flughafen 1:1, keine Lizenzen für Lackierungen, keine mehrsprachige Sprachausgabe, kein Mehrspieler, keine volle Flugdynamik. Zuerst Entscheidungen im ganzen Ablauf und räumliche Glaubwürdigkeit.
 
-主要风险是地面系统和机场拓扑相互制约，增加流量会掩盖而非解决这类问题。第二个风险是把移交与指令数量误当可玩性。第三个风险是过早追画面细节，仍留下无法恢复的调度状态。
+Hauptrisiko: Boden und Netz bedingen einander, mehr Verkehr verdeckt das nur. Zweitens: viele Übergaben und Befehle mit Spielspaß verwechseln. Drittens: zu früh Bilddetails, während festgefahrene Zustände bleiben.
 
-本计划的成功标准是：玩家看得懂、能够提前计划、不同选择有不同结果、错误有恢复路径，并愿意用更好的方案再玩一次。它需要实现和试玩共同验证。
+Erfolg heißt: Spieler verstehen es, planen voraus, verschiedene Entscheidungen haben verschiedene Folgen, Fehler lassen sich heilen, und sie wollen es besser noch einmal versuchen. Das zeigen nur Umsetzung und Spieltests zusammen.
 
-## 12. 本轮实施进展
+## 12. Fortschritt dieser Runde
 
-已完成第一轮单机场调度改造，代码与本文件中的最终目标仍有区别。
+Die erste Runde für die Planung an einem Flughafen ist fertig. Zu den Endzielen dieses Dokuments bleibt Abstand.
 
-| 领域 | 本轮已落地 |
+| Bereich | Umgesetzt |
 | --- | --- |
-| 建模 | 三类机型参数化轮廓、变截面机身、机翼/尾翼/发动机/舷窗、收放起落架、涡桨动画；机库屋顶尺寸修复；航站楼、廊桥、道面线与灯、白天/黄昏预设 |
-| 性能 | 静态机场按材质合批、灯光实例化、材质复用；对数深度修复远景道面闪烁；场景销毁清理几何、纹理与标签。没有以软件渲染测试结果宣称集显 60fps |
-| 地面 | 进出场方向分流、B/C 路线选择、路段/交汇点预约、阻塞原因、标准模式下推出后/脱离后的滑行许可、地图节点规划与确认 |
-| 全流程 | APP/TWR/GND/DEP 状态及合法移交；辅助/标准两种管制方式；大机兼容机位、满位等待时先脱离跑道 |
-| 空域与跑道 | 进场 ETA 与顺序、空中等待与直飞恢复、复飞恢复路径、未来冲突提示、游戏尾流间隔与许可互锁 |
-| 工作台 | 雷达标签避让、优先事项航班条、席位筛选、未来航班表、放大路线图；四类窗口可拖动/缩放/保存/恢复布局 |
-| 内容与结算 | 六个班次、全部航班处理完成即可提前收班、延误/完整滑入/安全评级、事件复盘、各模式最好成绩保存 |
-| 验证 | 29 项原有逻辑回归 + 12 项玩法/建模回归；覆盖六个完整班次、18 组密集波次/旁通道组合；另有浏览器手动流程与窗口/模型检查 |
+| Modelle | Drei parametrische Silhouetten, veränderlicher Rumpf, Flügel/Leitwerk/Triebwerke/Fenster, einziehbares Fahrwerk, Propeller; Hangardach korrigiert; Terminal, Brücken, Linien und Lichter, Tag und Dämmerung |
+| Leistung | Statisches nach Material gebündelt, Lichter instanziiert, Material wiederverwendet; logarithmische Tiefe gegen Flimmern; Aufräumen von Geometrie, Texturen und Schildern. Keine Aussage „60 fps auf integrierter Grafik“ aus Software-Rendering |
+| Boden | Getrennte Richtungen, Wahl B/C, Reservierung von Strecken und Kreuzungen, Gründe für Stau, Rollfreigabe nach Pushback/Abrollen im Standard, Planung über Kartenpunkte |
+| Ganzer Ablauf | APP/TWR/GND/DEP mit gültiger Übergabe; zwei Modi; passende Positionen für Große, bei voller Belegung zuerst von der Piste |
+| Luft und Piste | Ankunftszeit und Reihenfolge, Warteschleife und Direkt, Erholung nach Durchstarten, Konfliktwarnung, Wirbelschleppen und Sperre |
+| Arbeitsplatz | Ausweichende Radarschilder, Flüge nach Dringlichkeit, Filter, kommende Flüge, große Karte; vier Fensterarten ziehen/skalieren/speichern/zurücksetzen |
+| Inhalt und Auswertung | Sechs Schichten, vorzeitiges Ende, Noten aus Verspätung/Position/Sicherheit, Rückblick, Bestwerte je Modus |
+| Prüfung | 29 alte + 12 Tests zu Spiel und Modellen; sechs ganze Schichten, 18 dichte Wellen/Umfahrungen; Browsertests von Hand und zu Fenstern/Modellen |
 
-第二轮实现多入口合流、跑道计划队列与种子挑战，第三轮补充延误归因、指令回放、界面与观感，详见后续章节。仍待实现条件许可、通用死锁诊断与恢复、反向程序与风变换向、双跑道、更丰富的无线电节奏，以及真人试玩调参。
+Runde zwei brachte mehrere Einflüge, Pistenplan und Seeds, Runde drei Verspätungsgründe, Wiederholung, Oberfläche und Bild, siehe unten. Offen: bedingte Freigaben, allgemeine Erkennung und Lösung von Stillstand, Gegenrichtung und Windwechsel, zwei Pisten, lebendigerer Funk, Abstimmung mit Spielern.
 
-首轮建模是代码生成的低多边形资产，重点解决轮廓、比例、净空与信息表达。进一步接近参考视频的材质、建筑细节和环境丰富度，应在玩法试玩后继续迭代，并在目标硬件上测量质量/性能取舍。
+Die ersten Modelle sind im Code erzeugte einfache Formen und lösen vor allem Silhouette, Proportion, Freiraum und Information. Material, Gebäudedetails und Umgebung nähern sich den Videos erst nach Spieltests weiter an, mit Messung von Qualität und Leistung auf Zielgeräten.
 
-## 13. 第二轮：计划、合流与边界修复
+## 13. Runde zwei: Plan, Zusammenführen, Grenzfälle
 
-已实现可实际约束放行顺序的跑道计划：主动加入、移出、拖动或箭头调整，显示预计进入跑道、起降、释放和延误。计划为空时保留自由放行；非空时只有队首可获许可。已获落地许可或进跑道的飞机固定在首项，复飞会取消原时隙，重新引导后可再加入。计划本身不改变飞机航路或自动下达许可，仍需玩家协调速度、等待和地面通行。
+Der Pistenplan bestimmt nun wirklich die Reihenfolge: hinzufügen, entfernen, ziehen oder Pfeile, Anzeige von Eintritt, Start/Landung, Freigabe und Verspätung. Ohne Plan freie Freigabe, mit Plan nur der erste. Flüge mit Landefreigabe oder auf der Piste stehen fest vorn, Durchstarten löscht den Platz, danach können sie neu hinzu. Der Plan ändert keine Route und erteilt nichts, Tempo, Warten und Boden bleiben deine Aufgabe.
 
-新增三向合流挑战：35 游戏分钟、6 进场 + 6 离场。北 ORVIN、东 ESTRA、南 SOVIN 使用分层高度与不同合流航路。种子决定机型、波次微调、入口顺序、离场机位、风和时段；同种子与规则版本可重现，重开保留该种子，成绩按种子和模式独立保存。最慢涡桨安排收尾，避免生成器制造默认不可避免的快追慢。
+Neu ist der Härtetest mit drei Strömen: 35 Spielminuten, 6 Anflüge + 6 Abflüge. Nord ORVIN, Ost ESTRA, Süd SOVIN auf verschiedenen Höhen und Wegen. Der Seed bestimmt Typen, kleine Verschiebungen, Einflugfolge, Positionen, Wind und Tageszeit. Gleicher Seed und gleiche Regeln sind wiederholbar, Neustart behält ihn, Ergebnisse je Seed und Modus. Der langsamste Turboprop kommt zuletzt, damit der Generator kein unvermeidbares Auflaufen erzeugt.
 
-本轮压力试验揭示并修复了以下原有漏洞：
+Belastungstests deckten auf und behoben:
 
-- 空跑道放行未考虑进跑道与滑跑所需时间：真实指令层加入短五边时间窗口守卫，基于当前进跑道剩余长度、机型抬轮速度与爬升、来机最早到达和 2 NM 游戏缓冲判断。物理占用、尾流仍优先，未获落地许可的来机也受到保护。
-- 到达机在脱离后等待滑入时丢失机位预留；离场机在 AP 等待滑行时过早释放机位，可能与到达机在 B/AP 通道相向互堵。预留现持续到到达完成或离场机尾清空整个共享走廊。
-- C 旁通道东端折返 B1090 与主路南行冲突，改为 B1090 → C1090 → P1090 同向汇合，并覆盖两种先后步进顺序。
-- 离场机自动飞出 SID 可绕过 DEP 移交；漏交接离场会计事件，截止时未完成移交也不能获得流程完整评级。移交后执行层拒绝本席继续引导。
-- 机位占用推迟生成会覆盖目标起飞时间，掩盖延误；现以原航班计划请求时刻计算目标。
-- 重型离场不兼容机位在初始化时拒绝；辅助模式待办提示与可用许可保持一致。
+- Bei freier Piste fehlte die Zeit für Aufrollen und Startlauf. Die Befehlsprüfung kennt jetzt ein Fenster zum kurzen Endteil aus Restweg, Abhebetempo, Steigen, frühester Ankunft und 2 NM Puffer. Belegung und Wirbelschleppen gehen vor, auch Anflüge ohne Landefreigabe sind geschützt.
+- Ankünfte verloren nach dem Abrollen ihre reservierte Position, Abflüge gaben sie am Vorfeldpunkt zu früh frei. In B/AP drohte Gegenverkehr. Reserviert bleibt nun bis zur Ankunft oder bis das Heck den gemeinsamen Weg verlassen hat.
+- Die Umfahrung C traf am Ostende gegen den Hauptweg auf B1090. Jetzt B1090 → C1090 → P1090 in gleicher Richtung, für beide Verarbeitungsreihenfolgen getestet.
+- Abflüge konnten über die SID ohne Übergabe an DEP entkommen. Das zählt jetzt als Verstoß, ohne Übergabe gibt es keine Bestnote. Danach nimmt der Flug hier nichts mehr an.
+- Verspätetes Erscheinen wegen belegter Position überschrieb die Sollzeit und verdeckte Verspätung. Nun zählt die ursprüngliche Anfrage.
+- Schwere Abflüge auf unpassender Position werden beim Start abgelehnt. Hinweise mit Hilfe passen zu den möglichen Freigaben.
 
-逻辑验收扩为 71 项：原 29 + 玩法/建模 12 + 排序/窗口 18 + 挑战 4 + 边界 8。挑战回归检查 128 个合法班表与 28 个完整班次，另行压力试跑 128 个完整种子均完成 12 架、6 次滑入，零违规/复飞且资源释放。已有 18 组密集交通与旁通组合也重新通过。浏览器回归覆盖原完整手动进离场，以及新计划编辑、锁定、种子与窗口布局。
+71 Logiktests: 29 alte + 12 Spiel/Modelle + 18 Reihenfolge/Fenster + 4 Seeds + 8 Grenzfälle. Geprüft werden 128 gültige Flugpläne und 28 ganze Schichten. Ein zusätzlicher Lauf mit 128 Seeds schaffte überall 12 Flüge und 6 Positionen ohne Verstoß und Durchstarten, mit freigegebenen Ressourcen. Die 18 dichten Varianten bestehen weiter. Browsertests decken beide Abläufe von Hand, Planänderung, Sperren, Seeds und Layout ab.
 
-这些结果证明当前仿真和流程可完成，不等同于真人可玩性结论。下一轮补延误归因和指令回放，详见下一节；之后仍需真人同种子多策略试玩校准难度，再扩展风变与跑道程序。
+Das belegt, dass Simulation und Ablauf funktionieren, nicht den Spielspaß. Danach folgen Verspätungsgründe und Wiederholung, später Tests mit Menschen und mehreren Strategien, dann Windwechsel und Pistenverfahren.
 
-## 14. 第三轮：游玩节奏、界面与观感
+## 14. Runde drei: Rhythmus, Oberfläche, Bild
 
-本轮围绕“看得见当前任务、减少空等、能复盘改进”重新组织体验。
+Leitfaden: Aufgabe sehen, weniger warten, aus der Auswertung besser werden.
 
-| 领域 | 已实现行为 |
+| Bereich | Verhalten |
 | --- | --- |
-| 许可操作 | 待办汇总、N 选下个待办、E 执行高亮许可、航班阶段进度。航向/高度/速度和其他推出方向按需展开；不可用许可的具体原因直接显示 |
-| 游玩节奏 | 无待办时可推进至下个许可请求或安全决定，最多 5 游戏分钟。保持所有飞机的真实运动、资源和计时；不调用机器人，不自动下许可。主动地面/空中等待不会反复制造虚假待办 |
-| 复盘 | 逐航班记录目标与实际起降时刻、滑入、离场移交，以及超目标时间中的地面/容量、许可、跑道/排序、飞行、滑行状态；按主要耗时给出建议。归因明确标为状态估计 |
-| 回放 | 接受的指令和计划编辑按 tick 记录，重建同一关卡与模式；播放、暂停、拖动时间轴、前后一分钟、逐条操作查看与 JSON 导出。回放只读，成绩不被覆盖；不提供外部文件导入或跨引擎版本兼容承诺 |
-| 桌面界面 | 重整顶部控制组、场景框、工作台、主操作和目标卡；关键文字和反馈增强，成功许可与拒绝使用不同颜色；指令区动态占高，释放剩余场景空间 |
-| 窄屏界面 | 航班/雷达/地面/无线电一次显示一个面板，选机后自动让出场景；导航与许可按钮分区。桌面浮窗坐标暂不应用到窄屏，并保留原记录 |
-| 机场观感 | 程序化草地、较柔和的修剪带、林地、服务车辆、机坪接缝、道路/停车区、航站楼标识与机库屋顶细节；保持静态合批和实例化 |
-| 飞机观感 | 发动机风扇/锥体、材质与航灯，根据仿真转弯率和升降率显示倾斜/俯仰；地面保持轮胎接地与水平姿态 |
-| 稳定性 | 修复超大单面地形在低角度镜头中的深度插值错误：飞机在真实道面上，画面却被草地覆盖。采用细分地形，并用实际道面像素检查避免回归；切换画质销毁旧渲染器与 GPU 上下文 |
+| Freigaben | Sammelanzeige, N für die nächste Anfrage, E für die hervorgehobene Freigabe, Fortschritt je Flug. Kurs/Höhe/Tempo und andere Pushback-Richtungen bei Bedarf; Gründe für Sperren direkt sichtbar |
+| Rhythmus | Ohne offene Anfrage Sprung zur nächsten Freigabe oder Sicherheitsentscheidung, höchstens 5 Spielminuten. Bewegung, Ressourcen und Zeit bleiben echt, kein Bot, keine automatische Freigabe. Bewusstes Warten erzeugt keine falschen Aufgaben |
+| Rückblick | Soll und Ist, Position, Übergabe und Zeit über Soll je Zustand (Boden/Kapazität, Freigabe, Piste/Reihenfolge, Flug, Rollen), Tipps zum größten Posten. Ausdrücklich als Schätzung |
+| Wiederholung | Angenommene Befehle und Planänderungen je Tick bauen Schicht und Modus nach; Abspielen, Pause, Zeitleiste, ±1 Minute, Einzelschritte, JSON. Nur lesend, Ergebnis bleibt; kein Import, keine Zusage über Versionen hinweg |
+| Desktop | Kopfzeile, Szene, Arbeitsplatz, Hauptaktion und Ziele neu geordnet; klarere Texte; Erfolg und Ablehnung in verschiedenen Farben; Befehlsbereich mit dynamischer Höhe |
+| Schmal | Ein Bereich von vieren zugleich, nach Auswahl Platz für die Szene; Navigation und Freigabe getrennt. Fensterkoordinaten ruhen und bleiben gespeichert |
+| Flughafen | Prozedurales Gras, weichere Mähstreifen, Wald, Servicefahrzeuge, Fugen, Straßen/Parkplätze, Terminalschild, Dachdetails; weiter gebündelt und instanziiert |
+| Flugzeuge | Fan und Konus, Material und Lichter, Neigung aus Kurven- und Steigrate; am Boden waagerecht mit Reifenkontakt |
+| Stabilität | Tiefenfehler sehr großer Flächen bei flachem Blick behoben: Das Flugzeug stand auf dem Belag, das Bild zeigte Gras. Unterteiltes Gelände und Pixelprüfung; Wechsel der Qualität räumt Renderer und GPU auf |
 
-俯瞰镜头统一为北朝上、东朝右，与地面图和雷达一致；拖动平移、滚轮缩放。飞机静态细节按材质合批，保留起落架、螺旋桨与航灯动画。喷气机绘制对象从 57–65 个降到 12 个，涡桨从 45 个降到 14 个；机场静态对象保持在 50 个以内。以上为对象预算，不是帧率结论。
+Von oben ist Norden oben und Osten rechts wie auf Karte und Radar. Ziehen verschiebt, Rad zoomt. Feste Flugzeugteile sind gebündelt, Fahrwerk, Propeller und Lichter bleiben beweglich. Jets sinken von 57–65 auf 12 Zeichenobjekte, Turboprops von 45 auf 14, der Flughafen bleibt unter 50. Das sind Objektbudgets und keine Bildraten.
 
-原 71 项逻辑回归继续保留，新增 11 项体验/模型回归，合计 82 项。覆盖全部七关的完整回放一致性、计划改序、拒绝指令不入记录、任意跳转与小帧时间累积、请求推进的停止边界、真实延误归因、已结束世界保护、飞机姿态、退出航班的归因关闭、主动等待分类与合批后的拾取/渲染预算。
+Die 71 Tests bleiben, dazu 11 zu Erlebnis und Modellen, zusammen 82: Wiederholung aller sieben Schichten, Planänderung, abgelehnte Befehle nicht im Protokoll, beliebige Sprünge und kleine Zeitschritte, Haltegrenzen, echte Verspätungsgründe, Schutz beendeter Welten, Lage, abgeschlossene Flüge, bewusstes Warten, Auswahl nach Bündelung und Budgets.
 
-浏览器验证同时覆盖常规手动流程、新的快捷操作/请求推进、回放端点与往返、记录导出、成绩保护、画质/音效开关、1280×720 / 1024×768 / 390×844 界面，以及低角度道面的真实绘制。不会把软件渲染器的耗时当作用户设备的帧率结论。
+Browsertests decken Abläufe von Hand, Kürzel, Vorspulen, Enden der Wiederholung, Export, Schutz der Ergebnisse, Grafik/Ton, 1280×720 / 1024×768 / 390×844 und Beläge aus flachem Winkel ab. Zeiten des Software-Renderers gelten nicht als Bildrate auf Geräten.
 
-仍待真人完成同种子多策略比较，量化首次理解时间、重复点击、空等比例和重玩意愿。后续扩展方向是更丰富的天气/运行事件、反向程序、双跑道与完整内容平衡，而非继续增加无反馈的操作步骤。
+Offen sind Vergleiche mit Menschen bei gleichem Seed: erstes Verständnis, wiederholte Klicks, Leerlauf, Lust auf mehr. Danach Wetter und Ereignisse, Gegenrichtung, zwei Pisten und Balance statt weiterer Schritte ohne Rückmeldung.
 
-## 15. 第四轮：让运行窗口改变策略
+## 15. Runde vier: Betriebsfenster ändern die Strategie
 
-新增第八关「运行窗口」，32 游戏分钟、8 架航班。前七关保留原有班表与流程，新事件集中在明确标识的挑战关。
+Neue achte Schicht „Betriebslage“, 32 Spielminuten, 8 Flüge. Die ersten sieben bleiben, Ereignisse gibt es nur in dieser klar benannten Herausforderung.
 
-- 跑道检查在第 1 分钟预告，第 5 分钟暂停新起降许可，实际检查持续 150 游戏秒。玩家可利用空档提前开始；若已有落地许可或飞机已经进入跑道，则保留这次承诺，待实际清空后检查。到时自动停止发放新许可，避免持续放行令检查永远不能开始。完成后自动恢复。
-- 西南阵风在第 7 分钟预告，第 9–13 分钟生效，210° / 18G26kt。使用阵风侧风分量与轻 / 中 / 重型游戏限制 15 / 24 / 28kt，顺风限制 10kt 校验新的跑道许可。AT72 可等待；可用喷气机仍能使用窗口。玩家仍可引导、等待、安排地面通行、调整跑道计划或安全复飞。已承诺航班继续执行。
-- 跑道计划预测绕开已知检查和超限天气窗口。待检查估时包括已许可航班的预计脱离时间，再加完整检查时长；不把每个排队航班都误算为再次推迟检查。计划与许可守卫共享事件状态。
-- 新的运行面板持续显示预告、生效、等待清空、恢复倒计时和整班时间表，可收起。菜单预览事件时刻，结算列出实际检查时刻与提前量；「下一请求」会在运行事件变化时停止。
-- 三维风袋跟随模拟风向、风速及时间；检查时才显示关闭叉标和巡查车，地面图同步显示关闭。暂停与回放使用同一模拟时间。
-- 提前检查是显式操作，写入已有调度日志。固定事件和天气由关卡数据重建，支持完整回放、倒退与任意跳转；回放界面不能再次开始检查。
+- Kontrolle: Ankündigung in Minute 1, ab Minute 5 keine neuen Starts und Landungen, Dauer 150 Spielsekunden. Vorziehen in eine Lücke ist möglich. Erteilte Landefreigaben und Flugzeuge auf der Piste bleiben gültig, kontrolliert wird, wenn sie wirklich frei ist. Ab dem Termin gibt es keine neuen Freigaben, sonst finge die Kontrolle nie an. Danach geht es automatisch weiter.
+- Böen aus Südwest: Ankündigung Minute 7, wirksam 9–13, 210° / 18G26kt. Geprüft werden neue Freigaben gegen Seitenwind leicht / mittel / schwer 15 / 24 / 28 kt und Rückenwind 10 kt. Die AT72 kann warten, Jets nutzen das Fenster. Führen, warten, rollen, umplanen und durchstarten bleiben möglich. Erteiltes gilt weiter.
+- Der Plan umgeht bekannte Kontrollen und Wetterfenster. Bei anstehender Kontrolle zählt die Räumzeit freigegebener Flüge plus volle Dauer, ohne jeden Wartenden als neue Verschiebung zu rechnen. Plan und Prüfung teilen den Ereigniszustand.
+- Eine einklappbare Anzeige führt Ankündigung, Beginn, Räumen, Countdown und Zeitplan. Das Menü zeigt Zeiten, die Auswertung echten Beginn und Vorsprung, „Nächste Anfrage“ hält bei Änderungen.
+- Der Windsack folgt Richtung, Stärke und Zeit. Sperrkreuze und Fahrzeug nur während der Kontrolle, auch auf der Karte. Pause und Wiederholung nutzen dieselbe Zeit.
+- Vorziehen ist eine ausdrückliche Aktion im Protokoll. Ereignisse und Wetter entstehen aus den Daten, Wiederholung vor und zurück möglich, dort lässt sich keine Kontrolle starten.
 
-固定班表与相同测试管制策略比较：等待计划检查的累计延误约 1,849 秒、1 次安全复飞；第 1 分钟提前检查约 1,057 秒、0 次复飞，减少约 792 秒累计延误。两者都完成 3 次落地、5 次起飞、3 次入位和 5 次离场移交，零间隔违规，资源释放。此结果验证「提前安排」会改变实际结果；不代表所有玩家都能达到相同表现，也不意味着检查越早越好。
+Vergleich mit gleichem Plan und Bot: Warten auf den Termin ergibt etwa 1.849 Sekunden Verspätung und 1-mal Durchstarten, Vorziehen in Minute 1 etwa 1.057 und 0, also rund 792 weniger. Beide schaffen 3 Landungen, 5 Starts, 3 Positionen und 5 Übergaben ohne Staffelungsverstoß. Vorausplanung ändert also das Ergebnis. Das gilt nicht für alle Spieler gleich und heißt nicht „je früher, desto besser“.
 
-新增 16 项逻辑回归，合计 98 项，覆盖事件数据校验、提前检查、已承诺航班保护、三种跑道许可守卫、阵风机型差异、恢复、计划估时和改序、推进停止边界、快照隔离、完整回放、场景时间一致性及两策略完整班次。浏览器验证八关菜单、提前检查/恢复、天气受限许可、计划原因、事件复盘/回放和桌面/平板/窄屏布局。
+16 neue Logiktests, zusammen 98: Datenprüfung, Vorziehen, Schutz erteilter Freigaben, drei Pistenfreigaben, Typen bei Böen, Ende, Planschätzung und Umordnen, Haltegrenzen, getrennte Snapshots, Wiederholung, gleiche Zeit in der Szene, zwei ganze Strategien. Im Browser: Menü mit acht Schichten, Vorziehen/Ende, wetterbedingte Freigaben, Gründe, Rückblick/Wiederholung, drei Bildschirmgrößen.
 
-用户指定 GPT-6.1 Sol、中等推理的独立子 agent 审查，确认三项 P2：尚未许可的计划前机跨检查时刻导致后机预测过早；占跑道的脱离飞机主动等待时仍显示确定时间；手机默认航班面板挡住事件卡。现以每次快照独立的检查预测上下文传递队列占用，无法估计释放时返回待定；手机增加始终可达的「运行」入口及预告数量，点击即可隐藏其他面板并展开事件。新增两条逻辑回归和手机真实点击回归，全部通过；同一子 agent 已复查三项修复，未发现新的明确回归。详细记录见 `ATC-FIX-REVIEW.md`。
+Ein vom Nutzer gewünschter Unteragent mit GPT-6.1 Sol und mittlerer Denktiefe bestätigte drei P2: zu frühe Prognose hinter einem Vordermann über den Kontrollbeginn; feste Zeit trotz angehaltenem Flugzeug auf der Piste; verdeckte Ereigniskarte am Handy. Nun gibt es je Snapshot eine eigene Kontrollprognose, „offen“ bei unbekannter Freigabe und den Zugang „Lage“ mit Zahl. Zwei Logiktests und echte Klicks am Handy kamen dazu, alles besteht, die Nachprüfung fand nichts Neues. Details in `ATC-FIX-REVIEW.md`.
 
-当前天气影响沿航向风分量与新许可限制，尚未模拟横风漂移、雨雪摩擦或低能见度程序。所有限制是可调的游戏规则。后续优先通过真人试玩校准运行关的密度与等待长度，再扩展新事件、反向跑道程序和双跑道内容。
+Wetter wirkt derzeit nur über Windanteile und neue Freigaben, ohne Abdrift, Nässe oder Verfahren bei schlechter Sicht. Alle Grenzen sind einstellbare Spielregeln. Als Nächstes Dichte und Wartezeit mit Menschen abstimmen, dann neue Ereignisse, Gegenrichtung und zwei Pisten.
 
-## 16. 第五轮：让玩家预判并比较调度选择
+## 16. Runde fünf: Entscheidungen vorhersehen und vergleichen
 
-按用户要求，由 GPT-6.1 Sol、中等推理的同一子 agent 独立分析值得改进的方向。优先实施两项：相邻改序的结果比较，以及充足时也可见的完整起飞窗口。主道/旁通道的路线用时和阻塞比较列为后续项，本轮集中完成前两项及验证。
+Auf Wunsch untersuchte derselbe Unteragent (GPT-6.1 Sol, mittlere Denktiefe) lohnende Richtungen. Umgesetzt wurden zwei: Vergleich benachbarter Reihenfolgen und das volle Startfenster auch bei Reserve. Zeit und Stau zwischen Hauptweg und Umfahrung folgen später.
 
-### 试排比较
+### Vergleich
 
-当前计划中未承诺且不跨越已许可前机的航班，可点击「试排 ↑」。使用独立的规划器副本、同一模拟时刻和同一预测器计算交换后的顺序，不修改真实世界、航路、事件或操作日志。
+Noch nicht freigegebene Flüge, die keinen freigegebenen Vordermann überspringen, haben „Vergleich ↑“. Eine Kopie des Planers rechnet zur selben Zeit mit derselben Prognose und ändert weder Welt noch Routen, Ereignisse oder Protokoll.
 
-- 并列显示「累计预计延误变化」与「末架释放时间变化」，分别着色，避免一项改善另一项恶化时笼统宣称更优。
-- 列出每架航班预计提前/推迟的时间，说明快了谁、慢了谁。只包含当前计划内航班，新增流量和玩家尚未下达的指令反应时间未计入。
-- 任一方案含等待、窗口不足或无法估计释放的航班时，总量显示「暂不可比较」，保留具体等待原因及可估计数量，未知不当作零延误。
-- 点击采用才调用既有的一次改序，并写入原调度日志；取消或反复预览都不写记录。界面使用独立完整预览面板，避免手机把采用按钮嵌在航班列表的滚动区下方。
+- Gesamtverspätung und „Piste frei nach letztem Flug“ stehen nebeneinander mit eigener Farbe, damit keine Verbesserung eine Verschlechterung verdeckt.
+- Je Flug steht, wer früher und wer später drankommt. Nur Flüge im Plan, ohne neue Flüge und Reaktionszeit.
+- Enthält eine Variante Warten, zu kurze Fenster oder unbekannte Räumzeit, heißt es „noch nicht vergleichbar“, mit Grund und Zahl berechenbarer Flüge. Unbekannt zählt nie als null.
+- Erst Übernehmen verschiebt einmal und schreibt ins Protokoll. Abbrechen und wiederholtes Ansehen nicht. Ein eigener Bereich hält den Knopf am Handy erreichbar.
 
-固定诊断场景中，两架已到等待点的重型机/轻型机：B77W→AT72 的末架释放约 291.6 秒，AT72→B77W 约 182.0 秒，差约 109.6 秒。界面可显示这一估计及逐航班得失。这是规划器对照场景，不能视为实际完整班次必然获得同等收益。
+Festes Beispiel, schwer und leicht warten am Rollhalt: B77W→AT72 ergibt für die Räumung etwa 291,6 Sekunden, AT72→B77W etwa 182,0, Unterschied rund 109,6. Die Anzeige zeigt Schätzung und Wirkung je Flug. Das ist ein Vergleich des Planers und kein garantierter Gewinn in jeder Schicht.
 
-### 正向起飞窗口
+### Positives Startfenster
 
-离场在跑道外等待或进跑道阶段，显示所有进近来机中的最小余量：来机保守 ETA − 进跑道与滑跑时间 − 爬升释放时间 − 2 NM/进近速度缓冲 − 5 游戏秒。选取最小余量的约束来机，不能只取 ETA 最短者；慢机的缓冲占时可能更长。
+Am Rollhalt oder beim Aufrollen erscheint die kleinste Reserve aller Anflüge: vorsichtige Ankunft − Aufrollen und Startlauf − Steigen − 2 NM/Anflugtempo − 5 Spielsekunden. Maßgeblich ist die kleinste Reserve, nicht die früheste Ankunft. Bei Langsamen kann der Puffer länger dauern.
 
-默认显示余量与约束航班，可展开计算分项。正余量旁仍明确显示占用、尾流、风况、检查、计划或席位移交等真实阻挡；许可继续使用原守卫，无自动放行。无进近来机时显示明确状态，已获起飞许可时显示执行中。计算详情在独立可滚动区域内展开，保留许可按钮可见。
+Reserve und maßgeblicher Flug sind immer sichtbar, die Rechnung lässt sich öffnen. Daneben stehen weiter echte Hindernisse wie Belegung, Wirbelschleppen, Wind, Kontrolle, Plan oder Übergabe. Die Freigabe nutzt dieselbe Prüfung, nichts geschieht automatisch. Ohne Anflug und bei erteilter Startfreigabe gibt es klare Zustände. Die Rechnung öffnet in einem eigenen Scrollbereich, die Freigabe bleibt sichtbar.
 
-新增 10 项决策逻辑回归，累计 108 项，覆盖正负余量、慢机约束、完整释放/缓冲、正余量下的所有守卫、剩余进跑道路程、试排纯度、锁定/待定/事件边界、采用后日志与回放。独立子 agent 复查未发现新的明确逻辑问题。浏览器验收覆盖真实班次原生试排和采用、回放一致性、固定重轻型对比、待定与锁定、正负余量、侧风阻挡以及桌面/平板/手机直接操作。
+10 neue Logiktests, zusammen 108: positive und negative Reserve, Langsame, voller Puffer, alle Prüfungen trotz Reserve, Restweg, folgenlose Vorschau, Sperren/offen/Ereignisse, Protokoll und Wiederholung. Der Unteragent fand keine neuen klaren Fehler. Browser: echter Vergleich und Übernahme, gleiche Wiederholung, fester Vergleich schwer/leicht, offen und gesperrt, Reserve, Seitenwind, drei Bildschirmgrößen.
 
-原有完整手动进离场、原生拖动排序、计划锁定、种子成绩保存回归，以及 TypeScript 与生产构建也全部通过。预测仍是游戏模型估计，真人决策体验和难度平衡需要后续试玩校准。
+Alle älteren Tests zu Abläufen von Hand, Ziehen, Sperren und Seed-Ergebnissen sowie TypeScript und Build bestehen. Prognosen bleiben Schätzungen des Modells, Gefühl und Schwierigkeit müssen Spieler beurteilen.
 
-## 17. 第六轮：首批视觉样板
+## 17. Runde sechs: erstes Bildmuster
 
-按成品试玩版路线图，先落实机场、飞机、镜头与界面的统一样板。本轮不增加关卡或新的许可规则。
+Nach dem Fahrplan zuerst ein einheitliches Muster für Flughafen, Flugzeuge, Kamera und Oberfläche. Keine neuen Schichten oder Freigaberegeln.
 
-| 领域 | 实际修改 |
+| Bereich | Änderung |
 | --- | --- |
-| 场景空间 | 新增桌面「专注视图」与 V 快捷键，保留航班待办和底部许可；地面、雷达、无线电可单独打开。1440×900 选机样图中，三维区域从约 45.3% 增至 59.6% |
-| 布局兼容 | 专注偏好保存；专注模式临时将已保存的航班浮窗放回右侧，退出后恢复，避免改写用户布局。窄屏继续使用原单面板导航 |
-| 镜头与标签 | 跟机距离按机身长度调整；选中环变薄、缩小；标签优先展示选中/冲突飞机，其他标签避让，简化次要信息 |
-| 飞机 | 更细的机身剖面、贴合机身曲面的座舱玻璃/涂装/舱门、圆角客舱窗、翼面厚度与上反角、翼梢、发动机唇口与尾喷、轮毂和连接正确的起落架；涡桨补主起落架整流罩，保留六种轮廓 |
-| 道面 | 混凝土/滑行道/跑道材质分开，以世界坐标统一纹理尺度；8 m 混凝土板、细微粗糙度/凹凸、低对比磨损、修补条与落地区轮迹 |
-| 航站楼 | 分格玻璃与环境反射、屋面边缘/入口体块/细肋、登机桥细节、机位和滑行道标牌；共享图集与材质合批 |
-| 环境 | 草地微纹理与大尺度明暗变化、林木颜色/形态差异、近远景建筑和低丘层次 |
-| 光照 | 天空参与预过滤环境反射，校准曝光与昼/暮/夜色阶；选中地面飞机周围使用更细的阴影覆盖；机坪灯与模型位置一致，照向操作区，避免把航站楼屋顶照得发白 |
-| 夜间引导 | 补齐旁通道蓝灯、27 入口绿灯与末端红灯；远景灯晕采用一次绘制，保证俯瞰可辨认；点精灵纹理、天空和环境反射在销毁场景时释放 |
-| 节能档 | 关闭环境反射、道面凹凸/粗糙度贴图及阴影，保留基础材质、标线和必要灯光；调试 lite 同样使用这条轻量路径 |
+| Szene | „Fokus“ am Desktop mit Taste V, Anfragen und Freigaben bleiben; Boden, Radar, Funk einzeln öffnen. Bei 1440×900 mit Auswahl steigt die 3D-Fläche von etwa 45,3 % auf 59,6 % |
+| Layout | Fokus wird gespeichert; bewegliche Flugliste steht dabei rechts und kehrt danach zurück, das eigene Layout bleibt. Schmal weiter mit Einzelbereichen |
+| Kamera und Schilder | Abstand nach Flugzeuglänge; dünnerer, kleinerer Ring; Auswahl und Konflikte zuerst, andere weichen aus, weniger Nebensachen |
+| Flugzeuge | Feineres Rumpfprofil, gewölbte Scheiben/Farbe/Türen, runde Fenster, Flügeldicke und V-Stellung, Spitzen, Triebwerke, Räder, korrektes Fahrwerk; Verkleidung beim Turboprop, sechs Silhouetten bleiben |
+| Beläge | Beton/Rollweg/Piste getrennt, Maßstab in Weltkoordinaten; 8-m-Platten, feine Rauheit, dezente Abnutzung, Flicken, Reifenspuren in der Aufsetzzone |
+| Terminal | Gegliedertes Glas mit Spiegelung, Dachkanten/Eingänge/Rippen, Brückendetails, Schilder für Positionen und Rollwege; gemeinsamer Atlas und Bündelung |
+| Umgebung | Feines Gras und großflächige Helligkeit, verschiedene Bäume, Gebäude nah und fern, flache Hügel |
+| Licht | Himmel als vorgefilterte Spiegelung, abgestimmte Belichtung und Töne für Tag/Dämmerung/Nacht; feinere Schatten um das gewählte Flugzeug; Vorfeldlichter passen zum Modell und strahlen auf die Arbeitsfläche statt aufs Dach |
+| Nacht | Blaue Lichter an der Umfahrung, grüne Schwelle 27, rotes Ende; Lichtschein in einem Zeichenvorgang; Texturen, Himmel und Spiegelung werden beim Beenden frei |
+| Sparsam | Ohne Spiegelung, Relief/Rauheit und Schatten, mit Grundmaterial, Linien und nötigen Lichtern; `lite` nutzt denselben Weg |
 
-机场静态对象：白昼 47 个，黄昏/夜间含灯晕 48 个，继续低于 50 的预算。喷气机 13、涡桨机 15 个绘制对象，继续满足每机不超过 16 的回归约束。这些是绘制对象预算，不是目标设备帧率结论。
+Statische Objekte: tags 47, bei Dämmerung/Nacht mit Lichtschein 48, weiter unter 50. Jets 13, Turboprops 15, Grenze 16 je Flugzeug. Objektbudgets, keine Bildraten.
 
-照明根据创建场景时的游戏时刻选取，本轮没有跨时段连续过渡。夜间截图来自隔离照明样板，尚未新增正式夜间班次。音效、互动教学、活动班次存档及主题关重做仍按 `ATC-RELEASE-ROADMAP.md` 后续阶段推进。
+Das Licht folgt der Spielzeit beim Erzeugen der Szene, ohne fließende Übergänge. Nachtbilder stammen aus einer eigenen Lichtszene, eine reguläre Nachtschicht gibt es noch nicht. Ton, interaktive Übungen, Spielstand und neue Themen folgen `ATC-RELEASE-ROADMAP.md`.
 
-验证：现有 108 项逻辑回归通过，模型最终调整后再次通过 23 项玩法/体验回归；类型检查和生产构建通过。新增视觉浏览器验收覆盖实际场景占比、三个工具/许可的真实点击、V 切换、偏好保存、原浮窗恢复、窄屏导航、多时段/俯瞰截图、节能细节禁用及旧天空/反射释放。既有体验回归覆盖完整手动进场、延误复盘、记录导出/回放往返、画质/音效和三种尺寸；实际道面像素保持正常，未复发草地遮挡。
+Prüfung: 108 Logiktests bestehen, nach der letzten Modelländerung erneut 23 zu Spiel und Erlebnis, dazu Typprüfung und Build. Der neue Bildtest prüft Szenenanteil, echte Klicks auf Werkzeuge und Freigaben, V, gespeicherte Wahl, zurückkehrende Fenster, schmale Navigation, Bilder zu Tageszeiten/von oben, abgeschaltete Details und freigegebenen Himmel. Ältere Tests decken Anflug von Hand, Rückblick, Export/Wiederholung, Grafik/Ton und drei Größen ab. Beläge zeigen weiter die richtigen Pixel.
 
-原手动流程回归在真实倍速下曾因自动化点击耗时产生额外许可延误，使预期 S 变为 A。现改为实际 UI 暂停调度、利用「下一请求」推进到操作点，保留路线节点、移交、许可和 S 级断言，不修改评分规则；基础布局检查与完整手动流程可分段执行。
+Der alte Test von Hand bekam bei echtem Zeitraffer durch langsame Klicks zusätzliche Verspätung und fiel von S auf A. Er pausiert jetzt über die Oberfläche und springt mit „Nächste Anfrage“ weiter. Routenpunkte, Übergaben, Freigaben und die Prüfung auf S bleiben, die Wertung ist unverändert. Layouttests und Abläufe von Hand lassen sich getrennt ausführen.
 
-分段验证均已通过：原基础交互/浮窗/几何预算/结算恢复检查，以及最终完整手动离场（含 C 旁通节点规划、TWR/DEP 移交和成绩保存）与进场（含 ILS、落地、地面移交、滑入与 S 级结算）。
+Die Teile bestehen einzeln: Bedienung/Fenster/Geometriebudget/Auswertung sowie der komplette Abflug (mit Umfahrung C, Übergabe TWR/DEP, gespeichertem Ergebnis) und Anflug (ILS, Landung, Boden, Position, Note S).

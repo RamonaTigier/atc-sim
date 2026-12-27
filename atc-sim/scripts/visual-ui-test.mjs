@@ -10,7 +10,7 @@ const page = await browser.newPage(), errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
 const settle = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-async function clickText(selector, text) { for (const button of await page.$$(selector)) if ((await button.evaluate((el) => el.textContent)).includes(text)) { await button.click(); return; } throw new Error(`找不到 ${text}`); }
+async function clickText(selector, text) { for (const button of await page.$$(selector)) if ((await button.evaluate((el) => el.textContent)).includes(text)) { await button.click(); return; } throw new Error(`Nicht gefunden: ${text}`); }
 const area = () => page.$eval(".stage", (el) => { const r = el.getBoundingClientRect(); return r.width * r.height / (innerWidth * innerHeight); });
 mkdirSync(".tmp", { recursive: true });
 try {
@@ -23,7 +23,7 @@ try {
     Scene3D.prototype.update = function (...args) { const result = original.apply(this, args); window.visualScene = this; return result; };
   });
   await page.waitForFunction(() => !!window.visualScene);
-  const focused = await area(); assert(focused > .56, `专注场景占比不足：${focused}`);
+  const focused = await area(); assert(focused > .56, `Szene im Fokus zu klein: ${focused}`);
   await page.screenshot({ path: ".tmp/visual-day-focus.png" });
   await page.$eval(".stage", (el) => el.scrollIntoView());
   await (await page.$(".stage")).screenshot({ path: ".tmp/visual-day-scene.png" });
@@ -31,7 +31,7 @@ try {
   await page.screenshot({ path: ".tmp/visual-day-workbench.png" });
   await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press("v"); await settle();
   assert.equal(await page.$eval(".focus-button", (el) => el.getAttribute("aria-pressed")), "true");
-  for (const [label, selector] of [["地面", ".ground-panel"], ["雷达", ".radar"], ["无线电", ".radio"]]) {
+  for (const [label, selector] of [["Boden", ".ground-panel"], ["Radar", ".radar"], ["Funk", ".radio"]]) {
     await clickText(".scene-tools button", label); await settle();
     assert(await page.$eval(selector, (el) => { const r = el.getBoundingClientRect(); return r.width > 100 && r.height > 100 && r.bottom < document.querySelector(".strip").getBoundingClientRect().top; }));
     await clickText(".scene-tools button", label);
@@ -42,7 +42,7 @@ try {
     return { staticObjects: airport.children.length, drawCalls: s.renderer.info.render.calls, triangles: s.renderer.info.render.triangles, textures: s.renderer.info.memory.textures, sceneArea: document.querySelector(".stage").getBoundingClientRect().toJSON() };
   });
   assert(audit.staticObjects < 50, JSON.stringify(audit));
-  console.log(`✓ 专注视图 ${(focused * 100).toFixed(1)}%，工作台 ${(normal * 100).toFixed(1)}%；三个工具与许可可用；机场 ${audit.staticObjects} 个静态对象`);
+  console.log(`✓ Fokus ${(focused * 100).toFixed(1)} %, Arbeitsplatz ${(normal * 100).toFixed(1)} %; Werkzeuge und Freigaben nutzbar; ${audit.staticObjects} statische Objekte`);
   await page.evaluate(async () => {
     const source = performance.getEntriesByType("resource").find((e) => e.name.includes("/src/views/scene3d.ts"));
     const { Scene3D } = await import(source.name), dispose = Scene3D.prototype.dispose; window.lightDisposals = [];
@@ -60,7 +60,7 @@ try {
     return s.quality === "low" && s.scene.environment === null && bumps === 0 && window.lightDisposals.length === 2 && window.lightDisposals.every((record) => record.sky && record.reflection);
   }));
   await page.click(".quality-button"); await settle();
-  console.log("✓ 节能档关闭环境反射与道面凹凸，旧天空/反射资源被释放，恢复均衡画质正常");
+  console.log("✓ Sparsam schaltet Spiegelung und Relief ab, alte Daten werden frei, zurück auf Mittel klappt");
   await page.evaluate(() => localStorage.setItem("kestrel.window.v1.flights", JSON.stringify({ x: 330, y: 160, width: 315, height: 270 })));
   await page.reload(); await page.waitForSelector(".focus-mode .topbar");
   assert(await page.$eval(".flights", (el) => { const r = el.getBoundingClientRect(); return r.right > innerWidth - 20 && r.width === 224; }));
@@ -68,15 +68,15 @@ try {
   assert(await page.$eval(".flights", (el) => { const r = el.getBoundingClientRect(); return r.x === 330 && r.width === 315; }));
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("kestrel.window.v1.flights")).x), 330);
   await page.click(".focus-button"); await settle();
-  console.log("✓ 已保存的浮动航班窗在专注模式临时归位，退出后恢复且不覆盖布局记录");
+  console.log("✓ Bewegliche Flugliste steht im Fokus an ihrem Platz und kehrt danach zurück");
   await page.setViewport({ width: 390, height: 844 }); await settle();
-  if (!(await page.$eval(".flights", (el) => el.getBoundingClientRect().width > 0))) await clickText(".mobile-navigation button", "航班");
+  if (!(await page.$eval(".flights", (el) => el.getBoundingClientRect().width > 0))) await clickText(".mobile-navigation button", "Flüge");
   await settle(); await page.click(".flights .row");
-  await clickText(".mobile-navigation button", "地面"); await settle();
+  await clickText(".mobile-navigation button", "Boden"); await settle();
   assert(await page.$eval(".ground-panel", (el) => el.getBoundingClientRect().height > 100));
-  await clickText(".mobile-navigation button", "地面");
+  await clickText(".mobile-navigation button", "Boden");
   await page.screenshot({ path: ".tmp/visual-mobile.png" });
-  console.log("✓ 专注偏好保存，切到窄屏后原面板导航与许可正常");
+  console.log("✓ Fokus wird gespeichert, schmale Ansicht funktioniert");
   }
 
   await page.setViewport({ width: 1440, height: 900 });
@@ -94,6 +94,6 @@ try {
   await page.keyboard.press("F3"); await settle(); await page.screenshot({ path: ".tmp/visual-night-top.png" });
   assert.equal(await page.$$eval(".stage canvas", (els) => els.length), 1);
   assert.equal(await page.$("vite-error-overlay"), null); assert.deepEqual(errors, []);
-  console.log("✓ 白昼/黄昏/夜间样板及俯瞰渲染正常，切换画质无重复画布或浏览器错误");
+  console.log("✓ Tag, Dämmerung, Nacht und Ansicht von oben korrekt, keine doppelten Flächen oder Browserfehler");
 } catch (e) { await page.screenshot({ path: ".tmp/visual-failure.png" }); throw e; }
 finally { await browser.close(); }

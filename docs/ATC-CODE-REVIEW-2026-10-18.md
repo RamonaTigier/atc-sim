@@ -1,66 +1,66 @@
-# 代码审查：2026-10-18 工作区快照
+# Code-Review: Arbeitsstand vom 2026-10-18
 
-> 审查时间窗 19:22–19:36。HEAD = `49329b8`，未提交 36 个文件（+607 / −347）。
-> **重要前提：审查期间工作区一直在被另一个会话写入**（`world.ts` 19:25→19:29、`operations-test.ts` 19:26、`ground.ts` 19:29 连续变化），所以下面的结论只对"我取样时的文件内容"成立，不是对最终版的判决。
-
----
-
-## 0. 结论
-
-1. **方向是对的。** 这一轮把游戏从"在正确时刻点许可"改成了"排序、许可、恢复"，新增的计划/试排/运行窗口/回放/安全模式都是真实的机制增量，不是装修。
-2. **当前快照是绿的**：`npm run accept`（typecheck + 10 个逻辑套件）全通过；sim 层仍然零渲染依赖。测试从 108 项扩到 131 项（新增 control 套件 23 项）。
-3. **但有 2 个玩家可见的硬伤和 3 个结构性隐患**，其中"菜单显示的时长"和"1× 已是实时"是同一个改动的两半，只改了一半。下面按严重度列。
+> Prüfzeitraum 19:22–19:36. HEAD = `49329b8`, 36 Dateien nicht eingecheckt (+607 / −347).
+> **Wichtig: Während der Prüfung schrieb eine andere Sitzung ständig in den Arbeitsstand** (`world.ts` 19:25→19:29, `operations-test.ts` 19:26, `ground.ts` 19:29). Die Ergebnisse gelten also nur für den Inhalt zum Zeitpunkt der Stichprobe und sind kein Urteil über die Endfassung.
 
 ---
 
-## 1. 这批改动在做什么
+## 0. Fazit
 
-| 主题 | 关键改动 | 判断 |
+1. **Die Richtung stimmt.** Aus „im richtigen Moment Freigabe klicken“ wurde „ordnen, freigeben, erholen“. Plan, Vergleich, Betriebsfenster, Wiederholung und Schutzmodus sind echte neue Mechaniken und keine Dekoration.
+2. **Dieser Stand ist grün**: `npm run accept` (Typprüfung + 10 Logikgruppen) läuft komplett durch, die Simulation hat weiterhin keine Abhängigkeit zur Darstellung. Statt 108 gibt es 131 Prüfungen (neue Gruppe control mit 23).
+3. **Es gibt aber 2 sichtbare Fehler und 3 strukturelle Risiken.** „Angezeigte Dauer im Menü“ und „1× ist Echtzeit“ sind zwei Hälften derselben Änderung, umgesetzt wurde nur eine. Liste unten nach Schwere.
+
+---
+
+## 1. Was diese Änderungen tun
+
+| Thema | Wichtigste Änderung | Urteil |
 |---|---|---|
-| **时间与通话** | `TIME_SCALE` 6 → 1（1× = 实时）；指令不再立即生效，改为"发话时长 + 完整复诵"后才提交（`pendingClearance`）；同一席位频道串行（`channelAvailable`） | 拟真度大幅提升；但把节奏的决定权交给了关卡时长，而关卡时长没跟着改（见 P1-1） |
-| **安全模式** | `guarded`（危险许可直接拒绝）/ `consequence`（照发，撞了判负）；`runwayTraffic` 区分"许可"与"实际占用"；碰撞即 `status: failed` | **这一轮最正确的建模决定**：许可 ≠ 占用。默认值有问题（见 P1-2） |
-| **地面** | 滑行道单向化（B 出、A 进）、删掉 C 旁通道、新增 A4 出口；路口租约 + 跟车 + 推出/脱离用贝塞尔曲线 | 结构更清楚；但删 C 让"旁通道"这条玩法彻底消失，`bypass` 成了死符号 |
-| **调度与复盘** | `planning`（跑道计划/试排）、`operations`（跑道检查/阵风窗口）、`journal` + `replay`、`decisions` UI、浮动窗口工作台 | 这是把游戏做深的主要投资，方向对 |
+| **Zeit und Funk** | `TIME_SCALE` 6 → 1 (1× = Echtzeit); Anweisungen gelten erst nach Funkspruch und vollständiger Rückmeldung (`pendingClearance`); eine Frequenz arbeitet nacheinander (`channelAvailable`) | Deutlich realistischer. Damit bestimmt aber die Schichtdauer das Tempo, und die wurde nicht angepasst (siehe P1-1) |
+| **Schutzmodus** | `guarded` (gefährliche Freigaben abgelehnt) / `consequence` (erlaubt, Kollision heißt verloren); `runwayTraffic` trennt „Freigabe“ und „tatsächliche Belegung“; Kollision setzt `status: failed` | **Die beste Modellentscheidung dieser Runde**: Freigabe ≠ Belegung. Der Standardwert ist problematisch (siehe P1-2) |
+| **Boden** | Rollwege als Einbahn (B hinaus, A hinein), Umfahrung C entfernt, neuer Abrollweg A4; Kreuzungen reservieren + Folgen; Pushback und Abrollen auf Bézierkurven | Klarere Struktur. Ohne C verschwindet das Spielelement „Umfahrung“ ganz, `bypass` ist nun tot |
+| **Planung und Auswertung** | `planning` (Pistenplan/Vergleich), `operations` (Kontrolle/Böen), `journal` + `replay`, Oberfläche `decisions`, bewegliche Fenster | Die wichtigste Investition in Spieltiefe, richtige Richtung |
 
 ---
 
-## 2. 已验证的正面事实
+## 2. Bestätigte Stärken
 
-- `npm run typecheck` 通过；`npm run accept` 10 个套件全绿。
-- 断言数核对：29（sim）+ 12（gameplay）+ 18（planning）+ 4（challenge，内部覆盖 128 个班表 / 28 个完整班次）+ 8（edge）+ 11（experience）+ 16（operations）+ 10（decisions）= 108，与文档一致；再加新增 `control` 23 项 = **131 项**。
-- 分层红线守住：`src/sim` 里没有任何 `three` / `react` / `ui` / `views` 的 import。
-- 浏览器实测（headless Chrome + 本机 5173）：开局、工作台、雷达、地面图、无线电、航班工作台都能正常渲染，无控制台报错。
+- `npm run typecheck` besteht, alle 10 Gruppen von `npm run accept` grün.
+- Zahl der Prüfungen: 29 (sim) + 12 (gameplay) + 18 (planning) + 4 (challenge, deckt 128 Flugpläne / 28 komplette Schichten ab) + 8 (edge) + 11 (experience) + 16 (operations) + 10 (decisions) = 108, passend zur Doku. Dazu 23 aus `control` = **131**.
+- Die Schichtentrennung hält: kein Import von `three` / `react` / `ui` / `views` in `src/sim`.
+- Im Browser geprüft (Chrome ohne Fenster + lokal 5173): Start, Arbeitsplatz, Radar, Bodenkarte, Funk und Flugliste erscheinen korrekt, keine Fehler in der Konsole.
 
 ---
 
-## 3. 问题清单
+## 3. Befunde
 
-### P1-1 菜单显示的时长是错的（玩家第一眼就会看到）
+### P1-1 Das Menü zeigt eine falsche Dauer (fällt sofort auf)
 
-- `src/ui/session.tsx:28`：`Math.round(level.durationMin / 6)` 分钟。
-- 但 `src/sim/world.ts:24` 已改成 `TIME_SCALE = 1`，`App.start()` 又固定 `setSpeed(1)`。
-- 结果：晨间高峰 45 游戏分钟，菜单写"8 分钟左右"，实际 **45 分钟**；即使玩家手动 4× 也要 11 分钟。
-- 同一处根因还牵出产品问题：`docs/ATC-RELEASE-ROADMAP.md` 写的目标是"每局 6–10 分钟现实时间"，当前配置下 **1× 是 45 分钟**。要么把关卡缩到 10 分钟，要么默认 4×，要么承认这是"实时值班"。
+- `src/ui/session.tsx:28`: `Math.round(level.durationMin / 6)` Minuten.
+- `src/sim/world.ts:24` steht aber schon auf `TIME_SCALE = 1`, und `App.start()` setzt fest `setSpeed(1)`.
+- Folge: Morgenverkehr mit 45 Spielminuten steht als „etwa 8 Minuten“ im Menü, dauert aber **45 Minuten**. Selbst mit 4× sind es 11.
+- Dahinter steckt eine Produktfrage: `docs/ATC-RELEASE-ROADMAP.md` nennt 6–10 reale Minuten je Runde, tatsächlich sind es **45 Minuten bei 1×**. Entweder Schichten auf 10 Minuten kürzen, 4× als Standard oder offen „Dienst in Echtzeit“ sagen.
 
-| 位置 | 现在写的 | 实际 |
+| Ort | Steht dort | Tatsächlich |
 |---|---|---|
-| 菜单卡片 | 8 分钟左右 | 45 分钟（1×） |
-| 结算说明 | 推出请求后 6 分钟 | 代码用 8 分钟（`world.ts` 目标时刻） |
+| Karte im Menü | etwa 8 Minuten | 45 Minuten (1×) |
+| Hinweis in der Auswertung | 6 Minuten nach Pushback-Anfrage | im Code 8 Minuten (Sollzeit in `world.ts`) |
 
-### P1-2 默认安全模式是"后果自负"，教学关也是
+### P1-2 Voreingestellt ist „auf eigene Gefahr“, auch in den Übungen
 
-- `world.ts:65` `options.safetyMode ?? "consequence"`；`App.tsx:40` localStorage 没值时同样回落到 `consequence`。
-- `consequence` 下 `permissionError()` 恒为 `undefined`，所有危险许可都能发；碰撞一次直接 `status: "failed"`（本班失败）。
-- 第三课"交汇时刻"就是两架离场 + 一架进场共用跑道 —— 这是最容易让新玩家在 3 分钟内吃到"本班失败"的地方。
-- 建议：`level.lesson === true` 强制 `guarded`；`consequence` 作为"真实模式"在进入时显式勾选并写进 localStorage。
+- `world.ts:65` `options.safetyMode ?? "consequence"`; `App.tsx:40` fällt ohne gespeicherten Wert ebenfalls auf `consequence` zurück.
+- In `consequence` ist `permissionError()` immer `undefined`, jede gefährliche Freigabe geht durch. Eine Kollision setzt sofort `status: "failed"`.
+- Übung 3 hat zwei Abflüge und einen Anflug auf derselben Piste. Genau dort scheitern Neulinge am ehesten in den ersten 3 Minuten.
+- Vorschlag: `level.lesson === true` erzwingt `guarded`. `consequence` als „Realistischer Modus“ beim Start ausdrücklich ankreuzen lassen und in localStorage speichern.
 
-### P2-1 风速被算了两次（预计窗口偏保守）
+### P2-1 Wind zählt doppelt (Fensterschätzung zu vorsichtig)
 
-- `gs` 语义已改成**地速**：`integrate()` 不再加风，`speedTo()` 把风加到目标空速上（这是对的，已有 control 测试"风不会在积分时重复叠加"覆盖）。
-- 但 `src/sim/runway.ts:46` 和 `:66` 仍然是 `Math.max(ac.gs, vapp) + kt(env.windKt)` —— 地速再加一次风。
-- 影响：`approachRunwayETA` / `departureWindowEstimates` 在 8–18 kt 风下偏差 3–8%，起飞窗口的"余量 X 秒"会系统性偏乐观/悲观（取决于风向）。
+- `gs` bedeutet jetzt **Geschwindigkeit über Grund**: `integrate()` addiert keinen Wind mehr, `speedTo()` rechnet ihn ins Zieltempo ein (richtig, abgedeckt durch den control-Test „Wind wird beim Integrieren nicht doppelt addiert“).
+- `src/sim/runway.ts:46` und `:66` rechnen aber weiter `Math.max(ac.gs, vapp) + kt(env.windKt)`, addieren also noch einmal Wind.
+- Wirkung: `approachRunwayETA` / `departureWindowEstimates` liegen bei 8–18 kt Wind um 3–8 % daneben, die „Reserve X Sekunden“ ist je nach Windrichtung systematisch zu optimistisch oder zu pessimistisch.
 
-### P2-2 `previewCommand` 用"影子环境"，属于易碎设计
+### P2-2 `previewCommand` nutzt eine „Schattenumgebung“, das ist zerbrechlich
 
 ```ts
 // commands.ts:141
@@ -68,140 +68,138 @@ const preview = Object.assign(Object.create(env) as SimEnv, { say: noop, ..., gr
 return executeCommand(preview, { ...ac, ... }, cmd);
 ```
 
-- 靠"原型继承真实 World + 白名单 no-op"来模拟纯校验。
-- 现在有测试"预览复飞和移交不改变世界"，但这只覆盖当前这两个指令；**以后给 `SimEnv` 加任何带副作用的方法，忘了加进 no-op 名单，就会在"预览"时改真实世界**，而且不会报错。
-- 建议：把校验抽成显式的 `validate(env, ac, cmd)`（只读、返回 `CommandResult`），`executeCommand` 只负责改状态；或者至少加一条泛化断言：任意指令预览前后 `JSON.stringify(snapshot())` 完全相同。
+- Die reine Prüfung wird durch „Vererbung von der echten Welt + Liste leerer Funktionen“ nachgestellt.
+- Ein Test sichert, dass Durchstarten und Übergabe in der Vorschau die Welt nicht ändern, aber nur für diese beiden Befehle. **Bekommt `SimEnv` später eine Methode mit Nebenwirkung und fehlt sie in der Liste, ändert die „Vorschau“ die echte Welt**, ohne Fehlermeldung.
+- Vorschlag: Prüfung als eigenes, nur lesendes `validate(env, ac, cmd)` mit `CommandResult`, `executeCommand` ändert nur Zustand. Oder mindestens eine allgemeine Prüfung: `JSON.stringify(snapshot())` ist vor und nach der Vorschau jedes Befehls gleich.
 
-### P2-3 测试助手 `confirmed()` 会推进模拟时间
+### P2-3 Testhilfe `confirmed()` lässt Simulationszeit vergehen
 
-- `scripts/test-radio.ts`：发指令后一直 `step()` 到复诵提交（约 5 秒）。
-- 于是测试里 `to(world, 301)` 这种绝对时刻断言不再受控 —— 我 19:28 那次运行就撞到 `operations-test.ts:69` 因为这一点失败（几分钟后该文件被改，才变绿）。
-- 建议：让 `confirmed()` 返回"提交时刻"，测试改用 `to(world, commitAt + x)`；或在断言里用相对时间。
+- `scripts/test-radio.ts` ruft nach dem Befehl `step()` auf, bis die Rückmeldung wirkt (etwa 5 Sekunden).
+- Dadurch sind Prüfungen mit absoluten Zeiten wie `to(world, 301)` nicht mehr kontrolliert. Mein Lauf um 19:28 scheiterte genau deshalb an `operations-test.ts:69` (wenige Minuten später wurde die Datei geändert und war grün).
+- Vorschlag: `confirmed()` gibt den Wirkzeitpunkt zurück, Tests nutzen `to(world, commitAt + x)` oder relative Zeiten.
 
-### P3-1 死符号与别名
+### P3-1 Tote Symbole und doppelte Namen
 
-- `types.ts:255` 仍有 `{ kind: "taxi"; route: "main" | "bypass" }`，但 C 旁通道已从机场数据删除（edge 测试也改成了"两条主滑行道没有 C 节点"）。`bypass` 现在只剩类型和一个 CSS 类。
-- `runway.ts:124` 的 `runwayBlockReason` 只是 `runwayWarning` 的别名，两个名字同时出现在 `world.ts` 和 `decisions-test.ts` 里，读代码时容易误以为是两个不同判据。
+- `types.ts:255` enthält noch `{ kind: "taxi"; route: "main" | "bypass" }`, die Umfahrung C ist aber aus den Daten entfernt (auch der edge-Test prüft „zwei Hauptrollwege ohne C-Knoten“). `bypass` lebt nur noch als Typ und CSS-Klasse.
+- `runwayBlockReason` in `runway.ts:124` ist nur ein anderer Name für `runwayWarning`. Beide tauchen in `world.ts` und `decisions-test.ts` auf und wirken wie zwei verschiedene Kriterien.
 
-### P3-2 `world.ts` 已经是上帝对象
+### P3-2 `world.ts` ist bereits ein Alleskönner
 
-485 行，同时管：航班生成、无线电队列、碰撞判定、评分、跑道占用、扇区、计划、运行事件、回放、计分快照。`aircraft.ts` 458、`commands.ts` 397 也贴近 400 行红线。
-现在还能忍，但**下一步加双跑道或跑道穿越时，这里会最先崩**。建议把"无线电/频道"和"评分/报告"各拆出去（它们已经有独立类型，边界清楚）。
+485 Zeilen verwalten Flüge erzeugen, Funkwarteschlange, Kollision, Wertung, Pistenbelegung, Sektor, Plan, Ereignisse, Wiederholung und Snapshot. `aircraft.ts` (458) und `commands.ts` (397) liegen ebenfalls an der Grenze von 400.
+Noch geht das, aber **mit zwei Pisten oder dem Kreuzen von Pisten bricht es hier zuerst**. Vorschlag: „Funk/Frequenz“ und „Wertung/Bericht“ auslagern. Beide haben eigene Typen und klare Grenzen.
 
-### P3-3 3D 表面有条纹状伪影，机场占比偏小
+### P3-3 Streifen auf 3D-Flächen, Flughafen zu klein im Bild
 
-见 `docs/review-3d-2026-10-18.png`（19:32 快照，1280×720，非 lite）：跑道与滑行道表面出现规律性横向条纹，像贴图重复或 z-fighting；机场在画面中占比小、透视很平。
-不是功能性 bug，但与"3D 是主视图"的定位不符。建议单独列一张视觉验收清单（截图对比），不要混在逻辑回归里。
-
----
-
-## 4. 建议动作（按顺序）
-
-1. **先把未提交的 36 个文件切批提交**（无线电队列 / 安全模式 / 地面单向化 / UI 与计划），现在一次误操作能带走一整天的改动。
-2. **修三个数字**：菜单时长、结算说明的 6 分钟、`runway.ts` 的两处 `+ wind`。半小时内可完成，都是玩家可见或预测正确性问题。
-3. **教学关默认 `guarded`**，`consequence` 变成显式选择。
-4. **给 `previewCommand` 加泛化断言**（任意指令预览不改快照），把 P2-2 从"靠自觉"变成"靠测试"。
-5. **单独排一轮 3D 视觉验收**：跑道/滑行道表面、默认机位构图、昼夜与阴影。
+Siehe `docs/review-3d-2026-10-18.png` (Stand 19:32, 1280×720, nicht lite): Auf Piste und Rollwegen erscheinen regelmäßige Querstreifen wie Texturwiederholung oder Z-Fighting. Der Flughafen füllt wenig Bild, die Perspektive wirkt flach.
+Kein Funktionsfehler, passt aber nicht zu „3D ist die Hauptansicht“. Am besten als eigene Liste zur Bildabnahme mit Screenshot-Vergleich führen und nicht in Logiktests mischen.
 
 ---
 
-## 5. 这次没验证的部分
+## 4. Empfohlene Schritte (der Reihe nach)
 
-- 6 个 UI 套件（`ui-test`、`planning-ui-test`、`decisions-ui-test`、`operations-ui-test`、`experience-ui-test`、`control-ui-test`、`visual-ui-test`）需要浏览器交互，未逐一跑。
-- 真人手感：通话串行 + 实时节奏下的操作压力，只能靠试玩判断。
-- 我审查期间文件在变，任何一条结论在最终版里都可能已被修掉 —— 修复前请先按文件行号复核。
+1. **Zuerst die 36 offenen Dateien in Paketen einchecken** (Funkwarteschlange / Schutzmodus / Einbahnen / Oberfläche und Plan). Ein Fehlgriff kostet sonst einen ganzen Tag.
+2. **Drei Zahlen korrigieren**: Dauer im Menü, die 6 Minuten in der Auswertung, beide `+ wind` in `runway.ts`. In einer halben Stunde machbar, alle sichtbar oder für Prognosen wichtig.
+3. **Übungen standardmäßig `guarded`**, `consequence` wird zur bewussten Wahl.
+4. **Allgemeine Prüfung für `previewCommand`** (Vorschau beliebiger Befehle ändert keinen Snapshot), damit P2-2 von Tests statt Disziplin abhängt.
+5. **Eigene Runde für die 3D-Abnahme**: Oberflächen, Standardkamera, Tag/Nacht und Schatten.
 
 ---
 
-# 第二轮复核（20:50，针对"改造说明"那一版）
+## 5. Nicht geprüft
 
-> 这一轮工作区已稳定（20:40 后无写入），HEAD 仍是 `49329b8`，**43 个文件、+683/−386 未提交**。
+- Die Browsertests (`ui-test`, `planning-ui-test`, `decisions-ui-test`, `operations-ui-test`, `experience-ui-test`, `control-ui-test`, `visual-ui-test`) wurden nicht einzeln ausgeführt.
+- Spielgefühl: Den Druck durch Funk nacheinander in Echtzeit kann nur ein Mensch beurteilen.
+- Dateien änderten sich während der Prüfung, jeder Befund kann in der Endfassung schon behoben sein. Vor Korrekturen anhand der Zeilennummern neu prüfen.
 
-## 已核实为真
+---
 
-| 声明 | 核实方式 | 结果 |
+# Zweite Runde (20:50, zur Fassung mit der „Umbaubeschreibung“)
+
+> Der Arbeitsstand ist jetzt stabil (keine Schreibzugriffe nach 20:40), HEAD weiterhin `49329b8`, **43 Dateien, +683/−386 nicht eingecheckt**.
+
+## Bestätigt
+
+| Aussage | Prüfung | Ergebnis |
 |---|---|---|
-| 133 项逻辑验收 | `npm run accept` 实跑 | ✅ EXIT=0；29+12+18+4+8+11+16+10+25 = 133 |
-| 生产构建通过 | `npm run build` | ✅ 1,012 kB / gzip 285 kB |
-| 界面回归通过 | `control-ui-test.mjs http://localhost:5173` | ✅ 5 项全过（但见问题 4） |
-| 1× 实时 | `TIME_SCALE = 1` | ✅ |
-| 复诵后才执行 | `pendingClearance{startsAt,readbackAt,commitAt}` | ✅ |
-| 提前移交 | `pendingHandoff` + `completeHandoff` 条件生效 | ✅ |
-| 接地/拉平/渐进制动 | `aircraft.ts` landing 分支：0.4→2.2 m/s² 斜坡、保留接地速度、横向偏差指数收敛 | ✅ |
-| 双滑行道 + A4 | `kestrel.ts` 无 C 节点，A4 atM=2100 接 x=-900 | ✅ |
-| 自动跟车 | 同向共享路段 + 速度控制器 + 仅路口预约 | ✅（跟机截图可见） |
+| 133 Logikprüfungen | `npm run accept` ausgeführt | ✅ EXIT=0; 29+12+18+4+8+11+16+10+25 = 133 |
+| Build erfolgreich | `npm run build` | ✅ 1.012 kB / gzip 285 kB |
+| Browsertest erfolgreich | `control-ui-test.mjs http://localhost:5173` | ✅ alle 5 (siehe aber Problem 4) |
+| 1× ist Echtzeit | `TIME_SCALE = 1` | ✅ |
+| Ausführung erst nach Rückmeldung | `pendingClearance{startsAt,readbackAt,commitAt}` | ✅ |
+| Frühe Übergabe | `pendingHandoff` + Bedingung in `completeHandoff` | ✅ |
+| Aufsetzen/Abfangen/ansteigendes Bremsen | Zweig landing in `aircraft.ts`: Rampe 0,4→2,2 m/s², Aufsetztempo bleibt, Querablage klingt exponentiell ab | ✅ |
+| Zwei Rollwege + A4 | `kestrel.ts` ohne C-Knoten, A4 bei atM=2100 an x=-900 | ✅ |
+| Automatisches Folgen | gleiche Richtung teilt Strecke + Tempo-Regler + Reservierung nur an Kreuzungen | ✅ (im Verfolger-Screenshot sichtbar) |
 
-跟机视角的飞机模型（机身/机翼/尾翼/发动机/起落架 + 航司尾色）和姿态明显好于上一版，工作台的信息层级也完整了。
+Flugzeugmodell in der Verfolgeransicht (Rumpf/Flügel/Leitwerk/Triebwerke/Fahrwerk + Farben) und Fluglage sind deutlich besser als zuvor, der Arbeitsplatz ist klar gegliedert.
 
-## 仍未解决
+## Weiterhin offen
 
-**1. 菜单时长仍然是错的（唯一还留在玩家眼前的硬伤）**
-`src/ui/session.tsx:28` 依旧 `Math.round(level.durationMin / 6)`。1× 已改实时、`start()` 又固定 `setSpeed(1)`：45 分钟的晨间高峰在菜单上写"8 分钟左右"，实际 45 分钟，4× 也要 11 分钟。改 TIME_SCALE 时漏了这一处。
+**1. Die Dauer im Menü ist noch falsch (der einzige grobe Fehler, den Spieler sehen)**
+`src/ui/session.tsx:28` rechnet weiter `Math.round(level.durationMin / 6)`. 1× ist Echtzeit, `start()` setzt fest `setSpeed(1)`: 45 Minuten Morgenverkehr stehen als „etwa 8 Minuten“ da. Diese Stelle wurde bei der Änderung von TIME_SCALE vergessen.
 
-**2. 教学关默认"风险保护关"**
-`world.ts:65` 默认 `consequence`，`App.tsx:40` 也从 localStorage 回落 `consequence`，`start()` 没有对 `level.lesson` 做例外。第三课是两架离场 + 一架进场共用跑道，保护关掉时新手可能三分钟内吃"本班失败"。建议 lesson 强制 `guarded`（机制不动，只改默认）。
+**2. Übungen starten mit „Schutz aus“**
+`world.ts:65` nutzt `consequence`, `App.tsx:40` fällt darauf zurück, `start()` macht keine Ausnahme für `level.lesson`. In Übung 3 teilen sich zwei Abflüge und ein Anflug die Piste, ohne Schutz kann ein Neuling in drei Minuten scheitern. Vorschlag: Übungen erzwingen `guarded` (nur Standardwert ändern).
 
-**3. `runway.ts` 的地速/空速混用**
-`:46` 与 `:67` 仍是 `Math.max(ac.gs, kt(vappKt)) + kt(env.windKt)`。`gs` 已是地速、`vapp` 是空速，两者被塞进同一个 `max` 后再统一加风：当 `gs ≥ vapp` 时风被算了两次。修法：`Math.max(ac.gs, kt(vappKt) + 风分量)`。
+**3. `runway.ts` mischt Geschwindigkeit über Grund und Eigengeschwindigkeit**
+`:46` und `:67` rechnen weiter `Math.max(ac.gs, kt(vappKt)) + kt(env.windKt)`. `gs` gilt über Grund, `vapp` in der Luft. Beide landen im selben `max` und bekommen Wind addiert. Ist `gs ≥ vapp`, zählt er doppelt. Lösung: `Math.max(ac.gs, kt(vappKt) + Windanteil)`.
 
-**4. 6 个 UI 回归脚本硬编码 `localhost:5174`**
-`control/decisions/experience/operations/planning/visual` 六个脚本的默认 base 是 5174，而 `ui-test.mjs` 与 `dev` 是 5173。只有"5173 恰好被占用、vite 顺延到 5174"时它们才通过；换台机器就是 `ERR_CONNECTION_REFUSED`——我这次先撞上的就是这个。属于典型的假绿：建议从 `process.env.BASE_URL` 取，或脚本内自己起 preview。
+**4. Sechs Browsertests nutzen fest `localhost:5174`**
+`control/decisions/experience/operations/planning/visual` haben 5174 als Standard, `ui-test.mjs` und `dev` dagegen 5173. Sie laufen nur, wenn 5173 zufällig belegt ist und Vite ausweicht. Auf einem anderen Rechner gibt es `ERR_CONNECTION_REFUSED`, genau das passierte mir zuerst. Ein typisches falsches Grün: Adresse aus `process.env.BASE_URL` lesen oder im Skript selbst preview starten.
 
-**5. 43 个文件仍未提交**
-"已完成"但 HEAD 还停在 `49329b8`，+683/−386 全在工作区。这个仓库有一次"代码整体被删掉"的前科，先把这批切 3–4 个提交落库，再谈下一轮。
+**5. 43 Dateien weiterhin nicht eingecheckt**
+„Fertig“, aber HEAD steht auf `49329b8`, +683/−386 liegen nur im Arbeitsverzeichnis. In diesem Repository wurde schon einmal der gesamte Code gelöscht. Erst in 3–4 Commits sichern, dann die nächste Runde besprechen.
 
-**6. 结构性**
-`world.ts` 497 行（生成/通话/碰撞/评分/跑道/计划/回放/快照全在一个类里）；`previewCommand` 的原型影子环境仍在（有测试兜底，但新增 `SimEnv` 方法时仍是静默风险）。
+**6. Struktur**
+`world.ts` hat 497 Zeilen (Erzeugen/Funk/Kollision/Wertung/Piste/Plan/Wiederholung/Snapshot in einer Klasse). Die Schattenumgebung von `previewCommand` besteht weiter (durch Tests abgesichert, neue Methoden in `SimEnv` bleiben aber ein stilles Risiko).
 
-## 3D 意见
+## Zur 3D-Ansicht
 
-跟机视角合格；**宽视角还有两个问题**（截图 `docs/review-3d-wide-2046.png` 宽视角、`docs/review-3d-follow-2046.png` 跟机）：
+Verfolgeransicht in Ordnung. **Die Weitansicht hat noch zwei Probleme** (Screenshots `docs/review-3d-wide-2046.png` weit, `docs/review-3d-follow-2046.png` Verfolger):
 
-- 跑道/滑行道在远距离呈"梯子状"条纹：道面贴图缺 mipmap/anisotropy，掠射角下混叠。开 `anisotropy=8` + mipmap 就能解决大半。
-- 机场占画面比例偏小，宽视角下 37 m 的飞机基本不可见。建议默认机位再拉近 25–30%，或在宽视角把"飞机 + 标牌"做得更醒目。
+- Piste und Rollwege zeigen in der Ferne „Leitersprossen“: Den Texturen fehlen Mipmaps und Anisotropie, bei flachem Blick entsteht Aliasing. `anisotropy=8` + Mipmaps sollten das meiste lösen.
+- Der Flughafen ist zu klein im Bild, ein 37 m langes Flugzeug in der Weitansicht praktisch unsichtbar. Standardkamera 25–30 % näher oder „Flugzeug + Schild“ deutlicher machen.
 
-## 产品意见（三条都是默认值，不动机制）
+## Zum Produkt (drei Standardwerte, keine Mechanik)
 
-1. **默认倍速 1× → 4×**：实时是拟真，但 45 分钟一局对"好奇但没入门"的玩家太长；4× 仍保留真实的通话与惯性。
-2. **教学关默认开保护**：教学的目标是学会流程，不是承担后果。
-3. **consequence 改名"真实模式"并在进关时显式勾选**：现在它叫"风险保护关"，语义是"关掉保护"，玩家会以为这是默认推荐状态。
+1. **Standardtempo 1× → 4×**: Echtzeit ist realistisch, aber 45 Minuten je Runde sind für neugierige Einsteiger zu lang. Auch 4× behält Funk und Trägheit.
+2. **Übungen mit Schutz**: Dort soll man den Ablauf lernen und nicht die Folgen tragen.
+3. **consequence in „Realistischer Modus“ umbenennen und beim Start ankreuzen**: „Schutz aus“ klingt, als hätte man etwas abgeschaltet, das Spieler für die Empfehlung halten.
 
-## 结论
+## Fazit
 
-机制层面这一轮是净收益，验收数字也对得上。剩下的是三件收尾：**菜单时长、教学默认值、UI 测试端口**，再加一次提交。这三件都不到一小时，但不做的话，"133 项通过"只是在开发机上通过。
+Die Mechanik hat klar gewonnen, die Zahlen stimmen. Offen sind drei Restarbeiten: **Dauer im Menü, Standard der Übungen, Port der Browsertests**, dazu ein Commit. Zusammen unter einer Stunde. Ohne sie heißt „133 Prüfungen bestanden“ nur „auf dem Entwicklungsrechner bestanden“.
 
 ---
 
-# 第三轮：处理结果（21:10）
+# Dritte Runde: Ergebnis (21:10)
 
-按 zz 的要求处理了「1 和 3、次要、3D」，逐条交代。
+Auf Wunsch von zz wurden „1 und 3, Nebensachen, 3D“ bearbeitet.
 
-## 已修
+## Behoben
 
-| 项 | 改动 | 证据 |
+| Punkt | Änderung | Beleg |
 |---|---|---|
-| 选关页时长 | `format.ts` 新增 `DEFAULT_SPEED` / `realMinutes()`，选关页显示「45 分钟左右（1× 实时）」，起始倍速读同一常量 | `ab5085b`/`f3cf954` |
-| UI 回归端口 | 七个 UI 脚本统一走 `scripts/test-base.mjs`（命令行 > `BASE_URL` > 5173） | `cf60439`；`control-ui-test` 在默认端口跑通 5 项 |
-| 风重复计入 | 抽出 `groundSpeedFor()`，进近 ETA、离场窗口、抬轮三处共用；不再对地速再加一次风 | `ab5085b` |
-| 预览影子环境 | no-op 白名单改成类型分类 + `AssertNever`：给 `SimEnv` 加方法不登记分类，`tsc` 直接报方法名（已实测会报 `dummyWrite`）；另加泛化断言，对运行中世界逐条指令比对预览前后快照 | `32922d3`/`cf60439` |
-| world 过大 | 冲突/碰撞/出界/停靠移除移到 `safety.ts` 纯函数，`TICK/TIME_SCALE` 移到 `constants.ts`（避免循环 import）；497 → 471 行 | `32922d3` |
-| 3D 远视角 | 中线 0.65→1.5 m、跑道虚线 1.6 m、道面 anisotropy 4→8 + 显式 mipmap；全场机位拉近约三成；航站楼屋顶降反光（金属度 .55→.08） | `ce1c252`/`4e4e54c` |
+| Dauer im Menü | `format.ts` erhält `DEFAULT_SPEED` / `realMinutes()`, das Menü zeigt „etwa 45 Minuten (1× Echtzeit)“, das Starttempo nutzt dieselbe Konstante | `ab5085b`/`f3cf954` |
+| Port der Browsertests | Alle sieben Skripte nutzen `scripts/test-base.mjs` (Kommandozeile > `BASE_URL` > 5173) | `cf60439`; `control-ui-test` läuft am Standardport mit 5 Punkten |
+| Doppelter Wind | `groundSpeedFor()` ausgelagert und in Anflugzeit, Startfenster und Abheben genutzt; kein zusätzlicher Wind mehr | `ab5085b` |
+| Schattenumgebung der Vorschau | Die Liste leerer Funktionen ist nun eine Typeinteilung mit `AssertNever`: Eine nicht eingeordnete neue Methode in `SimEnv` meldet `tsc` mit Namen (getestet mit `dummyWrite`). Dazu eine allgemeine Prüfung, die Snapshots vor und nach der Vorschau jedes Befehls in einer laufenden Welt vergleicht | `32922d3`/`cf60439` |
+| world zu groß | Konflikt, Kollision, Sektorgrenze und Entfernen geparkter Flugzeuge als reine Funktionen in `safety.ts`, `TICK/TIME_SCALE` in `constants.ts` (verhindert zirkuläre Importe); 497 → 471 Zeilen | `32922d3` |
+| 3D aus der Ferne | Mittellinie 0,65→1,5 m, gestrichelte Pistenlinie 1,6 m, Anisotropie 4→8 + ausdrückliche Mipmaps; Übersichtskamera rund ein Drittel näher; Terminaldach spiegelt weniger (Metallwert .55→.08) | `ce1c252`/`4e4e54c` |
 
-`npm run accept` 仍全绿（控制套件 25 → 26 项，合计 134），`npm run build` 通过。
+`npm run accept` bleibt grün (control 25 → 26, zusammen 134), `npm run build` besteht.
 
-## 关于 3D 条纹的更正
+## Berichtigung zu den 3D-Streifen
 
-上一轮我判断是"道面贴图缺 mipmap 导致混叠"，放大到 2 倍分辨率后确认**主因不是贴图**：
-是 0.65 m 宽的滑行道中线在"1 像素 ≈ 2 m"的远景里比一个像素还细，被采样成虚线。
-已通过加宽中线缓解，但根治要把中线烘进道面贴图（跟着 mipmap 一起模糊），属于后续工作。
+Vorige Runde lautete mein Urteil „fehlende Mipmaps führen zu Aliasing“. Bei doppelter Auflösung zeigte sich: **Die Textur ist nicht die Hauptursache.** Die 0,65 m breite Mittellinie war in der Ferne bei „1 Pixel ≈ 2 m“ dünner als ein Pixel und wurde als gestrichelte Linie abgetastet. Die breitere Linie mildert das. Ganz weg wäre es erst, wenn die Linie in der Belagstextur liegt und mit den Mipmaps weichgezeichnet wird. Das ist Folgearbeit.
 
-## 仍未处理（留给 zz 决定）
+## Noch offen (Entscheidung bei zz)
 
-1. **教学关默认「风险保护关」** —— 这次没动（zz 只点了 1 和 3）。第三课仍是两架离场 + 一架进场共用跑道，建议 `level.lesson` 强制 `guarded`。
-2. **world.ts 471 行** —— 继续拆需要同时搬字段（`score`/`reports`/`radio`），不是纯方法搬迁，风险和收益要单独评估。
-3. **默认 1× / 45 分钟一局** —— 文案已经说实话，但要不要把默认倍速提到 4×，是产品判断。
+1. **Übungen starten mit „Schutz aus“**: diesmal unverändert (zz nannte nur 1 und 3). Übung 3 hat weiter zwei Abflüge und einen Anflug auf einer Piste, Empfehlung: `level.lesson` erzwingt `guarded`.
+2. **world.ts mit 471 Zeilen**: Weiteres Aufteilen müsste auch Felder verschieben (`score`/`reports`/`radio`), nicht nur Methoden. Nutzen und Risiko gesondert abwägen.
+3. **Standard 1× / 45 Minuten je Runde**: Der Text ist jetzt ehrlich. Ob 4× Standard wird, ist eine Produktentscheidung.
 
-## 顺带发现（未改）
+## Nebenbei gefunden (unverändert)
 
-- `commands.ts` 的 `taxi.route: "main" | "bypass"` 仍保留 `bypass`，文档说明是"旧回放兼容"，可以接受，但类型上已无实际路径。
-- `safety.ts` 的 `findCollision` 每个 tick 做 O(n²) 粗筛 + 扫掠，8–12 架无压力，上百架时需要空间网格。
+- `taxi.route: "main" | "bypass"` in `commands.ts` behält `bypass`, laut Doku für alte Wiederholungen. Vertretbar, aber ohne echten Pfad im Typ.
+- `findCollision` in `safety.ts` prüft jeden Tick O(n²) grob + Bewegungsvolumen. Bei 8–12 Flugzeugen kein Problem, ab etwa hundert braucht es ein räumliches Raster.

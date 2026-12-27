@@ -1,7 +1,7 @@
 import type { Aircraft, MovementReport, SimState } from "./types";
+import { T } from "../i18n";
 
-export const DELAY_LABELS = { traffic: "地面 / 容量等待", permission: "许可等待", runway: "跑道 / 排序等待", flight: "空中引导", taxi: "滑行执行" } as const;
-export type DelayReason = keyof typeof DELAY_LABELS;
+export type DelayReason = keyof MovementReport["delays"];
 export const emptyDelays = () => ({ traffic: 0, permission: 0, runway: 0, flight: 0, taxi: 0 });
 export function delayReason(ac: Aircraft | undefined, runwayBlocked: boolean): DelayReason {
   if (!ac) return "traffic";
@@ -18,9 +18,9 @@ export function delayReason(ac: Aircraft | undefined, runwayBlocked: boolean): D
 export function shiftObjectives(snap: SimState, arrivals: number) {
   const movements = snap.score.landings + snap.score.takeoffs;
   return [
-    { label: "安全值班", value: snap.score.violations ? `${snap.score.violations} 次事件` : "保持零违规", progress: snap.score.violations ? 0 : 1, good: snap.score.violations === 0 },
-    { label: "完成起降", value: `${movements} / ${snap.movementsTarget}`, progress: Math.min(1, movements / Math.max(1, snap.movementsTarget)), good: movements >= snap.movementsTarget },
-    { label: "完整服务", value: `${snap.score.serviced} / ${arrivals} 入位`, progress: arrivals ? snap.score.serviced / arrivals : 1, good: snap.score.serviced >= arrivals },
+    { label: T.goals.safety, value: snap.score.violations ? T.goals.incidents(snap.score.violations) : T.goals.clean, progress: snap.score.violations ? 0 : 1, good: snap.score.violations === 0 },
+    { label: T.goals.movements, value: `${movements} / ${snap.movementsTarget}`, progress: Math.min(1, movements / Math.max(1, snap.movementsTarget)), good: movements >= snap.movementsTarget },
+    { label: T.goals.service, value: T.goals.parked(snap.score.serviced, arrivals), progress: arrivals ? snap.score.serviced / arrivals : 1, good: snap.score.serviced >= arrivals },
   ];
 }
 

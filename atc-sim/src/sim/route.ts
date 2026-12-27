@@ -2,8 +2,8 @@ import type { Route } from "./types";
 import { add, dist, len, scale, sub, type Vec2 } from "./vec";
 
 /**
- * 折线航路，按弧长参数化。
- * 用「最近点投影 + 前视点」而不是「到点判定」，从根上避免飞机绕着航路点转圈。
+ * Polyline route, parameterised by arc length.
+ * Uses nearest-point projection plus look-ahead instead of "waypoint reached" checks, so aircraft can never circle a waypoint.
  */
 class PolylineRoute implements Route {
   readonly points: Vec2[];
@@ -108,14 +108,14 @@ export function makeGroundRoute(points: Vec2[]): Route {
   return route;
 }
 
-/** 沿折线取一串等距采样点（3D 画引导线用） */
+/** Evenly spaced samples along the polyline (for the 3D guide line) */
 export function sampleRoute(route: Route, stepM: number): Vec2[] {
   const out: Vec2[] = [];
   for (let s = 0; s <= route.total; s += stepM) out.push(route.pointAt(s));
   return out;
 }
 
-/** 折线总长 */
+/** Total length */
 export function routeLength(points: Vec2[]): number {
   let l = 0;
   for (let i = 1; i < points.length; i++) l += len(sub(points[i] as Vec2, points[i - 1] as Vec2));

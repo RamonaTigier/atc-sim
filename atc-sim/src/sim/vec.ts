@@ -1,4 +1,4 @@
-/** 平面向量（ENU 的水平分量：x 东，y 北）。 */
+/** Planar vector (horizontal ENU components: x east, y north). */
 export interface Vec2 {
   x: number;
   y: number;
@@ -17,7 +17,7 @@ export function norm(a: Vec2): Vec2 {
   return l < 1e-9 ? { x: 0, y: 0 } : { x: a.x / l, y: a.y / l };
 }
 
-/** 从 a 指向 b 的罗盘方位（0=北，顺时针） */
+/** Compass bearing from a to b (0 = north, clockwise) */
 export function bearing(a: Vec2, b: Vec2): number {
   const d = sub(b, a);
   const deg = Math.atan2(d.x, d.y) * (180 / Math.PI);

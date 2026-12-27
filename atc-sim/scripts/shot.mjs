@@ -1,16 +1,16 @@
 import puppeteer from "puppeteer-core";
 
 /**
- * 无头截图（用于 3D 视觉回归）。
- * 用法：node scripts/shot.mjs "<url>" <out.png> [waitMs]
- * 例：  node scripts/shot.mjs "http://localhost:5173/?level=tutorial&fast=330&bot=1&lite=1" shot.png 3500
+ * Headless screenshot (for checking the 3D view).
+ * Usage: node scripts/shot.mjs "<url>" <out.png> [waitMs]
+ * Example: node scripts/shot.mjs "http://localhost:5173/?level=tutorial&fast=330&bot=1&lite=1" shot.png 3500
  */
 const url = process.argv[2];
 const out = process.argv[3] ?? "shot.png";
 const wait = Number(process.argv[4] ?? 3000);
 
 if (!url) {
-  console.error("缺少 URL");
+  console.error("URL fehlt");
   process.exit(1);
 }
 
@@ -23,7 +23,7 @@ const candidates = [
 const { existsSync } = await import("node:fs");
 const executablePath = candidates.find((p) => existsSync(p));
 if (!executablePath) {
-  console.error("找不到 Chrome/Edge");
+  console.error("Chrome/Edge nicht gefunden");
   process.exit(1);
 }
 

@@ -1,51 +1,51 @@
-# 游戏问题与本轮修复
+# Probleme im Spiel und Korrekturen dieser Runde
 
-2026-10-18。本轮检查了仿真状态机、指令校验、资源清理，并运行浏览器交互回归。保留现有机场、关卡和操作方式。
+2026-10-18. Geprüft wurden Zustandsautomat, Prüfung der Anweisungen und Freigabe von Ressourcen, dazu Tests im Browser. Flughafen, Schichten und Bedienung blieben erhalten.
 
-## 发现并修复
+## Gefunden und behoben
 
-| 问题 | 原因与修复 |
+| Problem | Ursache und Korrektur |
 | --- | --- |
-| 选择朝北/朝西推出后一直远离机场 | 原代码把机头朝向当作推出运动方向，航路进度无法增加。牵引运动现在沿推出路线，四种朝向都能完成离场。 |
-| 退出可能触发 DOM 删除异常，重开保留标签与 GPU 资源 | 删除手动与 effect 的重复销毁路径，使销毁可重复调用；清理标签、几何、材质、纹理及监听。移除无实际工作的第二个动画循环。 |
-| 高度或横向偏差很大也直接算落地 | 跑道入口处检查高度、横向偏差和航向；不稳定进近复飞并计入统计。 |
-| 下达落地许可后还可以批准其他飞机进跑道 | 落地许可预留跑道，落地、进跑道和起飞共用互锁校验；增加取消落地许可。脱离时机尾清空道面后再释放跑道。 |
-| 进跑道途中追加起飞许可，在滑行道上就开始加速 | 先记录许可，完成进跑道及对正后才开始起飞滑跑。 |
-| 滑跑减速停在出口前，或选择已错过的出口后位置倒退 | 统一实际减速度与出口距离计算，减速后保持滑行速度；仅允许选择前方能安全减速到达的出口。 |
-| 进近和离场速度指令不生效，取消进近后状态不一致 | 自动速度控制考虑玩家目标速度；航向/直飞取消进近时恢复引导阶段。 |
-| 飞过跑道后无法重新直飞 IAF | 原自动逻辑每帧覆盖玩家路线。改为一次提示，保留玩家的重新引导指令。 |
-| 机位被占阻塞后续所有航班，满位时重复分配 | 分别检查每个到期航班，不让等待机位的离场航班阻塞进场；满位返回等待状态；滑入期间预留机位。 |
-| 无效 URL 参数白屏或极大快进参数长时间阻塞 | 未知关卡回到可操作的选关页，快进限于班次长度，排除非有限数值。 |
-| 无线电达到 60 条后不再自动滚动 | 使用最后一条消息 ID 触发滚动。补充日志容量限制、提示过期和快照嵌套对象隔离。 |
+| Nach Pushback mit Nase nach Norden oder Westen entfernte sich das Flugzeug immer weiter | Die Richtung der Nase diente als Bewegungsrichtung, die Route kam nicht voran. Geschoben wird jetzt entlang des Pushback-Wegs, alle vier Richtungen führen zum Start. |
+| Beenden konnte DOM-Fehler auslösen, nach dem Neustart blieben Schilder und GPU-Daten übrig | Doppeltes Aufräumen von Hand und durch den Effect entfernt, Aufräumen ist wiederholbar. Schilder, Geometrien, Materialien, Texturen und Listener werden entfernt. Eine zweite, nutzlose Animationsschleife ist weg. |
+| Landungen zählten auch bei großer Höhe oder Querablage | An der Schwelle werden Höhe, Querablage und Kurs geprüft. Instabile Anflüge starten durch und werden gezählt. |
+| Trotz Landefreigabe durften andere auf die Piste | Eine Landefreigabe reserviert die Piste. Landung, Aufrollen und Start teilen sich eine Sperrprüfung. Landefreigaben lassen sich zurücknehmen. Beim Abrollen wird die Piste erst frei, wenn das Heck sie verlassen hat. |
+| Startfreigabe beim Aufrollen ließ das Flugzeug schon auf dem Rollweg beschleunigen | Die Freigabe wird vorgemerkt, der Startlauf beginnt erst nach Aufrollen und Ausrichten. |
+| Flugzeuge hielten beim Ausrollen vor dem Abrollweg oder sprangen zurück, wenn ein verpasster gewählt wurde | Bremsung und Abstand werden einheitlich berechnet, danach bleibt Rolltempo. Wählbar sind nur Abrollwege, die sicher erreichbar sind. |
+| Tempoanweisungen in Anflug und Abflug wirkten nicht, Zustand nach Abbruch des Anflugs widersprüchlich | Die automatische Tempowahl beachtet deine Vorgabe. Kurs- oder Direktanweisung im Anflug führt zurück in die Führungsphase. |
+| Nach dem Überfliegen der Piste ging kein Direktflug zum IAF mehr | Die Automatik überschrieb die Route in jedem Bild. Jetzt gibt es einen einmaligen Hinweis, deine neue Führung bleibt gültig. |
+| Belegte Positionen blockierten alle späteren Flüge, bei voller Belegung wurden Positionen doppelt vergeben | Jeder fällige Flug wird einzeln geprüft, wartende Abflüge blockieren keine Anflüge. Bei voller Belegung wird gewartet, während des Hineinrollens ist die Position reserviert. |
+| Ungültige URL-Parameter führten zu weißem Bildschirm, extreme Vorspulwerte blockierten lange | Unbekannte Schichten führen zur Auswahl zurück. Vorspulen endet spätestens mit der Schicht, nur endliche Zahlen sind erlaubt. |
+| Ab 60 Funkzeilen kein automatisches Scrollen mehr | Auslöser ist die ID der letzten Zeile. Dazu begrenzte Protokollgröße, ablaufende Hinweise und getrennte Kopien verschachtelter Objekte im Snapshot. |
 
-## 体验优化
+## Verbesserte Bedienung
 
-- 增加可点击及键盘选择的空域雷达，显示飞机、呼号、高度、航路点与选中航路。
-- 地面图可点击选机；航班卡改为两行，减少长状态文本挤压。
-- 显示跑道空闲/占用/落地预留、风向风速、班次剩余时间与最近事件。
-- 指令栏显示阶段性操作提示；未建立进近或跑道被占时禁用相应许可按钮，并提供原因。
-- 调整左右窗口与底部指令栏，验证 1280×720 和 1024×768 下不重叠；保留视角及倍速快捷键，避免干扰有焦点的按钮。
-- 修正跑道两端标号，正常落地不再误标红色冲突；结算增加复飞次数。
+- Neues Radar mit Auswahl per Klick und Tastatur, zeigt Flugzeuge, Rufzeichen, Höhe, Wegpunkte und gewählte Route.
+- Auswahl per Klick auf der Bodenkarte. Flugkarten haben zwei Zeilen, damit lange Zustände nicht gequetscht werden.
+- Anzeige von Piste (frei / belegt / reserviert), Wind, Restzeit und letzten Ereignissen.
+- Die Befehlsleiste zeigt Hinweise zur Phase. Ohne Leitstrahl oder bei belegter Piste sind Knöpfe gesperrt und nennen den Grund.
+- Seitenfenster und Befehlsleiste überlappen bei 1280×720 und 1024×768 nicht mehr. Kürzel für Ansicht und Tempo bleiben und stören fokussierte Knöpfe nicht.
+- Pistennummern an beiden Enden korrigiert. Normale Landungen werden nicht mehr als roter Konflikt markiert. Die Auswertung zählt Durchstarten.
 
-## 验证
+## Prüfung
 
-- 仿真回归从 13 项扩展为 29 项，包括四种推出方向、跑道预留/取消、稳定进近、复飞恢复、滑跑脱离、机位满员及快照隔离。
-- 晨间高峰自动管制完整班次：6 次落地、5 次起飞、0 违规、0 复飞。
-- 浏览器回归：未知关卡恢复、连续三次退出/重开、雷达选机、暂停与倍速、三个视角、快捷键、两种桌面尺寸、结算重开。检查浏览器运行错误与场景/标签残留。
-- TypeScript 检查与生产构建通过。
+- Simulationstests von 13 auf 29 erweitert, darunter vier Pushback-Richtungen, Reservieren und Freigeben der Piste, stabiler Anflug, Erholung nach dem Durchstarten, Abrollen, volle Positionen und getrennte Snapshots.
+- Morgenverkehr komplett automatisch gesteuert: 6 Landungen, 5 Starts, 0 Verstöße, 0-mal durchgestartet.
+- Browsertests: unbekannte Schicht, dreimal Beenden und Neustart, Radarauswahl, Pause und Zeitraffer, drei Ansichten, Kürzel, zwei Desktopgrößen, Neustart nach der Auswertung. Geprüft auf Browserfehler und Reste von Szene und Schildern.
+- TypeScript-Prüfung und Build erfolgreich.
 
-## 后续适合继续扩展的方向
+## Gute Richtungen für später
 
-上述为首轮检查。后续轮次已补充标准模式的手动滑行许可、地面预约、地图路线、跑道排序、浮窗布局、种子挑战与调度回放；完整计划及进展见 `ATC-PLAYABILITY-PLAN.md`。反向跑道程序、双跑道与真人难度平衡仍需后续扩展。
+Oben steht die erste Prüfrunde. Spätere Runden ergänzten Rollfreigaben von Hand, Reservierungen am Boden, Routen auf der Karte, Pistenreihenfolge, bewegliche Fenster, Seeds und Wiederholung. Plan und Fortschritt stehen in `ATC-PLAYABILITY-PLAN.md`. Offen bleiben Verfahren für die Gegenrichtung, zwei Pisten und die Balance mit echten Spielern.
 
-## GPT-6.1 Sol 独立审查与复查
+## Unabhängige Prüfung und Nachprüfung durch GPT-6.1 Sol
 
-2026-10-18，按用户要求使用 GPT-6.1 Sol、中等推理，独立审查当前未提交版本。子 agent 只读取代码、创建临时复现脚本并报告；主代理完成修复，同一子 agent 再做针对性复查。
+2026-10-18, auf Nutzerwunsch mit GPT-6.1 Sol und mittlerer Denktiefe, geprüft wurde der noch nicht eingecheckte Stand. Der Unteragent las nur Code, schrieb temporäre Skripte zur Reproduktion und berichtete. Der Hauptagent korrigierte, danach prüfte derselbe Unteragent gezielt nach.
 
-| 优先级 | 已确认问题 | 修复与复查 |
+| Priorität | Bestätigtes Problem | Korrektur und Nachprüfung |
 | --- | --- | --- |
-| P2 | 尚未许可的计划前机预计跨过检查开始时刻，后机却仍按原检查结束时刻估时，约早 36 秒。 | `sim/operations.ts` 和 `sim/planning.ts` 为每次快照建立独立的检查窗口上下文，队列前机跨过检查开始时把完整检查顺延给后机。复现中后机预计开放由 450 秒修正为 488.3 秒，实际约 486.2 秒；约 2 秒余差属于占用模型的估算误差。检查完成后的后机不会重复增加同一检查时间。 |
-| P2 | 落地机尚占跑道、刚进入脱离阶段时下达原地等待，检查无法开始，计划却仍显示不断后移的有限时间。 | 主动等待或地面阻塞的占用者返回未知释放时间，后机预计占用、起飞、释放和延误均显示待定，明确提示等待该机继续脱离或解除阻塞；恢复后重新估时。子 agent 等待 200 秒后复查仍正确。 |
-| P2 | 390×844 默认航班面板挡住运行预告和提前检查按钮，新玩家可能错过策略窗口。 | 手机底部新增固定「运行」入口与预告/限制数量。点击隐藏其他面板并展开事件卡；子 agent 已实测入口命中、提前检查实际执行，以及卡片收起后重新展开。 |
+| P2 | Ein geplanter, noch nicht freigegebener Vordermann reichte über den Beginn der Kontrolle hinaus. Der Nachfolgende wurde trotzdem mit dem ursprünglichen Ende geschätzt, etwa 36 Sekunden zu früh. | `sim/operations.ts` und `sim/planning.ts` legen für jeden Snapshot einen eigenen Kontext für Kontrollfenster an. Überschreitet ein Vordermann den Beginn, verschiebt sich die ganze Kontrolle für alle dahinter. In der Reproduktion änderte sich die Schätzung von 450 auf 488,3 Sekunden, tatsächlich waren es etwa 486,2. Die gut 2 Sekunden sind Schätzfehler des Modells. Nach der Kontrolle wird sie nicht doppelt addiert. |
+| P2 | Wurde ein gelandetes Flugzeug beim Abrollen noch auf der Piste angehalten, konnte die Kontrolle nicht beginnen. Der Plan zeigte trotzdem eine immer weiter rückende feste Zeit. | Bei bewusstem Halt oder Blockade am Boden gilt die Freigabezeit als unbekannt. Belegung, Start, Freigabe und Verspätung der Nachfolgenden stehen auf „offen“, der Hinweis nennt das Flugzeug, das weiter muss. Danach wird neu geschätzt. Auch nach 200 Sekunden Wartezeit korrekt. |
+| P2 | Bei 390×844 verdeckte die Flugliste Ankündigung und Knopf zum Vorziehen, neue Spieler konnten das Fenster verpassen. | Unten am Handy gibt es jetzt den festen Zugang „Lage“ mit Anzahl. Antippen blendet andere Bereiche aus und öffnet die Karte. Der Unteragent prüfte Trefferfläche, echte vorgezogene Kontrolle und erneutes Öffnen. |
 
-最新验证：98 项逻辑回归通过；运行事件界面回归包含完整检查/恢复、天气受限许可、计划原因、复盘/回放以及桌面、平板、手机实际点击；TypeScript 与生产构建通过。独立复查未发现这三项修复引入的新明确回归。该结论限于本次代码审查和针对性复现，真人可玩性与难度仍需试玩校准。
+Letzter Stand: 98 Logiktests bestanden. Der Browsertest zu Betriebsereignissen umfasst Kontrolle und Ende, wetterbedingte Grenzen, Gründe im Plan, Auswertung und Wiederholung sowie echte Klicks auf Desktop, Tablet und Handy. TypeScript und Build bestanden. Die Nachprüfung fand keine neuen klaren Fehler durch diese drei Korrekturen. Das gilt nur für diese Codeprüfung und gezielte Reproduktion. Spielspaß und Schwierigkeit müssen echte Spieler beurteilen.

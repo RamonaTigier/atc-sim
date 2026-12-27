@@ -15,26 +15,26 @@ function test(name: string, run: () => void) { run(); passed++; console.log(`✓
 function fixture() {
   const world = new World({ ...getLevel("intersection"), flights: [] }, { mode: "standard", safetyMode: "guarded" });
   const planner = new RunwayPlanner();
-  const arrival = spawnArrival(world, { id: "arr", callsign: "ARR101", airline: "极光航空", typeId: "A320", kind: "arr", standId: null });
-  const departure = spawnDeparture(world, { id: "dep", callsign: "DEP202", airline: "极光航空", typeId: "E190", kind: "dep", standId: "S4" })!;
+  const arrival = spawnArrival(world, { id: "arr", callsign: "ARR101", airline: "Aurora Air", typeId: "A320", kind: "arr", standId: null });
+  const departure = spawnDeparture(world, { id: "dep", callsign: "DEP202", airline: "Aurora Air", typeId: "E190", kind: "dep", standId: "S4" })!;
   world.aircraft.set(arrival.id, arrival); world.aircraft.set(departure.id, departure);
   return { world, planner, arrival, departure };
 }
 
-test("计划默认空，显式加入后约束已入队及未入队飞机", () => {
+test("Der Plan ist anfangs leer, danach gilt er für geplante und ungeplante Flüge", () => {
   const { world, planner, arrival, departure } = fixture();
   assert.equal(planner.blockReason(world, departure), undefined);
   assert(planner.add(world, arrival.id).ok);
   assert.equal(planner.blockReason(world, arrival), undefined);
-  assert.match(planner.blockReason(world, departure)!, /ARR101.*加入/);
+  assert.match(planner.blockReason(world, departure)!, /ARR101.*hinzufügen/);
   assert(planner.add(world, departure.id).ok);
-  assert.match(planner.blockReason(world, departure)!, /ARR101.*等待/);
+  assert.match(planner.blockReason(world, departure)!, /ARR101.*Warten/);
   assert(planner.move(world, departure.id, -1).ok);
   assert.equal(planner.blockReason(world, departure), undefined);
   assert.match(planner.blockReason(world, arrival)!, /DEP202/);
 });
 
-test("重复、失效飞机和非法移动有明确拒绝原因", () => {
+test("Doppelte, ungültige und unerlaubte Änderungen werden begründet abgelehnt", () => {
   const { world, planner, arrival, departure } = fixture();
   assert(!planner.add(world, "missing").ok);
   assert(planner.add(world, arrival.id).ok);
@@ -46,7 +46,7 @@ test("重复、失效飞机和非法移动有明确拒绝原因", () => {
   assert(!planner.add(world, departure.id).ok);
 });
 
-test("已经许可落地的飞机自动锁定首项，取消许可后可调整", () => {
+test("Landefreigabe sperrt den Flug an erster Stelle, die Rücknahme löst ihn", () => {
   const { world, planner, arrival, departure } = fixture();
   planner.add(world, departure.id);
   arrival.phase = "approach"; arrival.approach = { runwayId: "27", established: true }; arrival.landCleared = true;
@@ -59,7 +59,7 @@ test("已经许可落地的飞机自动锁定首项，取消许可后可调整",
   assert(planner.remove(world, arrival.id).ok);
 });
 
-test("已进跑道的离场飞机固定，计划不会阻碍其继续起飞", () => {
+test("Abflüge auf der Piste stehen fest und dürfen starten", () => {
   const { world, planner, arrival, departure } = fixture();
   planner.add(world, arrival.id); departure.phase = "lineup";
   assert.equal(planner.snapshot(world)[0]!.aircraftId, departure.id);
@@ -67,17 +67,17 @@ test("已进跑道的离场飞机固定，计划不会阻碍其继续起飞", ()
   assert(!planner.remove(world, departure.id).ok);
 });
 
-test("跑道计划不消除物理占用与尾流阻挡", () => {
+test("Der Plan hebt Belegung und Wirbelschleppen nicht auf", () => {
   const { world, planner, arrival, departure } = fixture();
   planner.add(world, departure.id); world.runwayOccupantId = arrival.id; arrival.phase = "landing";
   assert.equal(planner.blockReason(world, departure), undefined);
-  assert.match(runwayBlockReason(world, departure)!, /ARR101.*占用/);
+  assert.match(runwayBlockReason(world, departure)!, /ARR101.*belegt/);
   world.runwayOccupantId = null; departure.typeId = "AT72";
   world.lastRunwayUse = { callsign: "HEAVY1", typeId: "B77W", at: world.time };
-  assert.match(runwayBlockReason(world, departure)!, /尾流/);
+  assert.match(runwayBlockReason(world, departure)!, /Wirbelschleppen/);
 });
 
-test("完成起降和删除飞机立即清理计划，不阻挡后续航班", () => {
+test("Erledigte und entfernte Flüge verschwinden sofort aus dem Plan", () => {
   const { world, planner, arrival, departure } = fixture();
   planner.add(world, arrival.id); planner.add(world, departure.id);
   arrival.scored.landed = true; arrival.phase = "landing";
@@ -87,7 +87,7 @@ test("完成起降和删除飞机立即清理计划，不阻挡后续航班", ()
   assert.equal(planner.blockReason(world, arrival), undefined);
 });
 
-test("复飞取消原到达时隙，恢复后可以重新加入", () => {
+test("Durchstarten löscht den Platz, danach ist neues Einplanen möglich", () => {
   const { world, planner, arrival, departure } = fixture();
   arrival.phase = "approach"; arrival.approach = { runwayId: "27", established: true }; arrival.landCleared = true;
   planner.add(world, arrival.id); planner.add(world, departure.id);
@@ -98,20 +98,20 @@ test("复飞取消原到达时隙，恢复后可以重新加入", () => {
   assert(planner.contains(world, arrival.id));
 });
 
-test("等待航班无法估时；改序可以释放可用离场时隙", () => {
+test("Wartende haben keine Prognose, Umordnen macht Startplätze frei", () => {
   const { world, planner, arrival, departure } = fixture();
   arrival.airHolding = true; departure.phase = "hold_short"; departure.controller = "TWR";
   planner.add(world, arrival.id); planner.add(world, departure.id);
   const waiting = planner.snapshot(world);
   assert.equal(waiting[0]!.useAt, null); assert.equal(waiting[1]!.useAt, null);
-  assert.match(waiting[0]!.waitReason, /解除空中等待/);
+  assert.match(waiting[0]!.waitReason, /Wartet in der Luft/);
   planner.move(world, departure.id, -1);
   const changed = planner.snapshot(world);
   assert(Number.isFinite(changed[0]!.useAt)); assert.equal(changed[1]!.useAt, null);
   assert.equal(planner.blockReason(world, departure), undefined);
 });
 
-test("预测使用时间、脱离时间和延误遵守同一尾流游戏常量", () => {
+test("Prognose nutzt dieselben Wirbelschleppen-Werte", () => {
   const { world, planner, departure } = fixture();
   world.time = 200; departure.phase = "hold_short"; departure.typeId = "AT72"; departure.scheduledMovementAt = 250;
   world.lastRunwayUse = { callsign: "HEAVY1", typeId: "B77W", at: 200 };
@@ -122,23 +122,23 @@ test("预测使用时间、脱离时间和延误遵守同一尾流游戏常量",
   assert.equal(entry.occupyAt, 320);
   assert(entry.useAt! >= 320 && entry.clearAt! > entry.useAt!);
   assert.equal(entry.delaySec, entry.useAt! - 250);
-  assert.match(entry.waitReason, /HEAVY1.*尾流/);
+  assert.match(entry.waitReason, /Wirbelschleppen.*HEAVY1/);
 });
 
-test("进跑道和起飞许可都会拒绝尚未许可落地的短五边窗口", () => {
+test("Aufrollen und Start werden bei nahem Anflug auch ohne Landefreigabe abgelehnt", () => {
   const { world, arrival, departure } = fixture();
   departure.phase = "hold_short"; departure.controller = "TWR"; departure.pos = { ...world.idx.nodes.get(world.idx.holdingNode)!.pos };
   arrival.phase = "approach"; arrival.approach = { runwayId: "27", established: true }; arrival.landCleared = false;
   arrival.pos = { x: world.idx.runway.threshold.x + 9500, y: 0 }; arrival.gs = kt(180);
   for (const kind of ["lineup", "takeoff"] as const) {
     const result = confirmed(world, departure.id, { kind });
-    assert(!result.ok); if (!result.ok) assert.match(result.reason, /ARR101.*起飞窗口/);
-    assert.match(world.commandOptions(departure).find((option) => option.command.kind === kind)!.disabledReason!, /ARR101.*起飞窗口/);
+    assert(!result.ok); if (!result.ok) assert.match(result.reason, /ARR101.*Startfenster/);
+    assert.match(world.commandOptions(departure).find((option) => option.command.kind === kind)!.disabledReason!, /ARR101.*Startfenster/);
   }
   assert.equal(departure.phase, "hold_short"); assert.equal(world.runwayOccupantId, null);
 });
 
-test("足够远的进近留有完整窗口，可真实放行并占用跑道", () => {
+test("Ferner Anflug lässt das volle Fenster, Freigabe und Belegung klappen", () => {
   const { world, arrival, departure } = fixture();
   departure.phase = "hold_short"; departure.controller = "TWR"; departure.pos = { ...world.idx.nodes.get(world.idx.holdingNode)!.pos };
   arrival.phase = "approach"; arrival.approach = { runwayId: "27", established: true };
@@ -148,7 +148,7 @@ test("足够远的进近留有完整窗口，可真实放行并占用跑道", ()
   assert.equal(departure.phase, "lineup"); assert.equal(world.runwayOccupantId, departure.id);
 });
 
-test("窗口检查每架进近来机，并按真实剩余进跑道长度计算", () => {
+test("Das Fenster prüft jeden Anflug und den echten Restweg", () => {
   const { world, arrival, departure } = fixture();
   departure.phase = "hold_short"; departure.controller = "TWR";
   arrival.phase = "approach"; arrival.pos = { x: 30000, y: 0 }; arrival.gs = kt(160);
@@ -162,46 +162,46 @@ test("窗口检查每架进近来机，并按真实剩余进跑道长度计算",
   assert.equal(departureWindow(world, departure), null);
 });
 
-test("真实World计划改序改变起飞许可，已承诺顺序不可撤销", () => {
+test("Umordnen ändert Startfreigaben, Freigegebenes bleibt fest", () => {
   const { world, arrival, departure } = fixture();
   departure.phase = "hold_short"; departure.controller = "TWR";
   assert(world.changeRunwayPlan(arrival.id, "add").ok); assert(world.changeRunwayPlan(departure.id, "add").ok);
   const blocked = confirmed(world, departure.id, { kind: "takeoff" });
-  assert(!blocked.ok); if (!blocked.ok) assert.match(blocked.reason, /跑道计划先安排 ARR101/);
+  assert(!blocked.ok); if (!blocked.ok) assert.match(blocked.reason, /Pistenplan ist erst ARR101/);
   assert(world.changeRunwayPlan(departure.id, "up").ok);
   assert(confirmed(world, departure.id, { kind: "takeoff" }).ok);
   assert(!world.changeRunwayPlan(departure.id, "remove").ok);
   assert.equal(world.snapshot().runwayPlan[0]!.committed, true);
 });
 
-test("窗口关闭时计划预测明确需要调整，安全复飞仍可执行", () => {
+test("Bei geschlossenem Fenster nennt der Plan den Grund, Durchstarten bleibt möglich", () => {
   const { world, arrival, departure } = fixture();
   departure.phase = "hold_short"; departure.controller = "TWR";
   arrival.phase = "approach"; arrival.approach = { runwayId: "27", established: true }; arrival.pos = { x: 9500, y: 0 }; arrival.gs = kt(180);
   world.changeRunwayPlan(departure.id, "add"); world.changeRunwayPlan(arrival.id, "add");
   const entry = world.snapshot().runwayPlan[0]!;
-  assert.equal(entry.useAt, null); assert.equal(entry.occupyAt, null); assert.match(entry.waitReason, /ARR101.*起飞窗口不足/);
+  assert.equal(entry.useAt, null); assert.equal(entry.occupyAt, null); assert.match(entry.waitReason, /ARR101.*Startfenster reicht nicht/);
   assert(confirmed(world, arrival.id, { kind: "goAround" }).ok);
   assert.deepEqual(world.snapshot().runwayPlan.map((item) => item.aircraftId), [departure.id]);
   assert(confirmed(world, departure.id, { kind: "takeoff" }).ok);
 });
 
-test("物理跑道占用与尾流原因优先于窗口与计划原因", () => {
+test("Belegung und Wirbelschleppen gehen als Grund vor Fenster und Plan", () => {
   const { world, arrival, departure } = fixture();
   departure.phase = "hold_short"; departure.controller = "TWR";
   arrival.phase = "approach"; arrival.pos = { x: 8000, y: 0 }; arrival.gs = kt(180); arrival.landCleared = true;
   world.changeRunwayPlan(arrival.id, "add"); world.changeRunwayPlan(departure.id, "add");
   const reserved = confirmed(world, departure.id, { kind: "takeoff" });
-  assert(!reserved.ok); if (!reserved.ok) assert.match(reserved.reason, /占用或获准落地/);
+  assert(!reserved.ok); if (!reserved.ok) assert.match(reserved.reason, /belegt oder zur Landung reserviert/);
   arrival.landCleared = false; departure.typeId = "AT72";
   world.lastRunwayUse = { callsign: "HEAVY1", typeId: "B77W", at: world.time };
   const wake = confirmed(world, departure.id, { kind: "takeoff" });
-  assert(!wake.ok); if (!wake.ok) assert.match(wake.reason, /HEAVY1.*尾流/);
+  assert(!wake.ok); if (!wake.ok) assert.match(wake.reason, /Wirbelschleppen.*HEAVY1/);
 });
 
-test("短五边被守卫保护后真实推进，先落后起且没有间隔违规", () => {
+test("Geschützter Endteil: erst Landung, dann Start, ohne Verstoß", () => {
   const { world, arrival, departure } = fixture();
-  world.level.flights.push({ callsign: "FUTURE", airline: "测试", typeId: "A320", kind: "arr", atMin: 40 });
+  world.level.flights.push({ callsign: "FUTURE", airline: "Test", typeId: "A320", kind: "arr", atMin: 40 });
   departure.phase = "hold_short"; departure.controller = "TWR"; departure.pos = { ...world.idx.nodes.get(world.idx.holdingNode)!.pos };
   arrival.phase = "approach"; arrival.approach = { runwayId: "27", established: true }; arrival.controller = "TWR";
   arrival.pos = { x: 10700, y: 0 }; arrival.hdg = 270; arrival.gs = kt(180); arrival.targetGs = kt(180); arrival.altM = glideAltM(world.idx, arrival.pos); arrival.route = null;
@@ -215,7 +215,7 @@ test("短五边被守卫保护后真实推进，先落后起且没有间隔违�
   assert.deepEqual(movements.map((event) => event.kind), ["landing", "takeoff"]);
 });
 
-test("同一波次重新排序会改变预测延误，快照不会修改飞机航路", () => {
+test("Umordnen ändert die Prognose, Snapshots ändern keine Route", () => {
   const { world, planner, arrival, departure } = fixture();
   arrival.pos = { x: 25000, y: 6000 }; arrival.gs = kt(180);
   arrival.route = makeRoute([arrival.pos, { x: 19000, y: 6000 }]);
@@ -230,7 +230,7 @@ test("同一波次重新排序会改变预测延误，快照不会修改飞机�
   assert.equal(planner.snapshot(world)[0]!.callsign, departure.callsign);
 });
 
-test("推出、滑行和地面停止均给出稳定预测或明确等待状态", () => {
+test("Pushback, Rollen und Halten liefern Prognose oder klaren Wartegrund", () => {
   const { world, planner, departure } = fixture();
   planner.add(world, departure.id);
   assert(Number.isFinite(planner.snapshot(world)[0]!.useAt));
@@ -238,7 +238,7 @@ test("推出、滑行和地面停止均给出稳定预测或明确等待状态",
   assert(Number.isFinite(planner.snapshot(world)[0]!.useAt));
   departure.holding = true;
   assert.equal(planner.snapshot(world)[0]!.useAt, null);
-  assert.match(planner.snapshot(world)[0]!.waitReason, /继续滑行/);
+  assert.match(planner.snapshot(world)[0]!.waitReason, /Weiterrollen/);
 });
 
-console.log(`\n跑道计划回归通过 ${passed} 项`);
+console.log(`\nTests zum Pistenplan bestanden: ${passed}`);

@@ -6,20 +6,20 @@ import { ft, nm } from "./units";
 import { dist } from "./vec";
 
 /**
- * 安全判据抽成纯函数：只回答"发生了什么"，不负责扣分、不改世界。
- * 这样这些判据可以单独测，world 只保留"应用后果"的部分。
+ * Safety criteria as pure functions: they report what happened, but never score or change the world.
+ * That keeps them testable on their own; world only applies the consequences.
  */
 
 export interface AirConflict {
-  /** `idA|idB`，给 UI 高亮用 */
+  /** `idA|idB`, used by the UI for highlighting */
   key: string;
   a: Aircraft;
   b: Aircraft;
-  /** 已经进入失去间隔的距离/高度门限 */
+  /** Separation has been lost */
   severe: boolean;
 }
 
-/** 空中间隔：3 NM / 1000 ft 提示，2 NM / 600 ft 视为失去间隔。 */
+/** Airborne separation: notice below 3 NM / 1000 ft, lost below 2 NM / 600 ft. */
 export function findAirConflicts(aircraft: Aircraft[]): AirConflict[] {
   const air = aircraft.filter((a) => isAirborne(a) && a.altM > 40);
   const out: AirConflict[] = [];
@@ -37,7 +37,7 @@ export function findAirConflicts(aircraft: Aircraft[]): AirConflict[] {
   return out;
 }
 
-/** 机体近似形状相交即碰撞（已包含一帧的扫掠）。 */
+/** Collision when the approximated airframes intersect (including one tick of sweep). */
 export function findCollision(aircraft: Aircraft[]): [Aircraft, Aircraft] | null {
   for (let i = 0; i < aircraft.length; i++) {
     for (let j = i + 1; j < aircraft.length; j++) {

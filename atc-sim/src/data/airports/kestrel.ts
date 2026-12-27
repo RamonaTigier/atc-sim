@@ -6,10 +6,10 @@ const TAXIWAY_Y = 150;
 const APRON_Y = 420;
 const STAND_Y = 500;
 
-/** 平行滑行道上的节点（x 坐标），含两个脱离口、六个机位口与跑道外等待点 */
+/** Nodes on the parallel taxiways (x coordinates): runway exits, six stand entries and the holding point */
 const SPINE_X = [-1150, -900, -700, -500, -400, -300, -100, 0, 100, 300, 400, 700, 1000, 1090];
 
-/** 机位所在 x 坐标（与滑行道节点对齐，便于一眼看懂图） */
+/** Stand x coordinates (aligned with the taxiway nodes to keep the map easy to read) */
 const STAND_X = [-700, -500, -300, -100, 100, 300];
 
 const nodes: TaxiNodeDef[] = [];
@@ -39,7 +39,7 @@ STAND_X.forEach((x, i) => {
   edges.push({ a: `P${x}`, b: `B${x}`, maxKt: 10, oneWay: true, traffic: "arr" });
 });
 
-/** 三个脱离口，落在跑道中线上、再向北接到滑行道 */
+/** Exits start on the runway centreline and connect north to the taxiway */
 const exits = [
   { name: "A1", x: 400, atM: 800, highSpeed: true },
   { name: "A2", x: 0, atM: 1200, highSpeed: false },

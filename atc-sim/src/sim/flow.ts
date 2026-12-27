@@ -1,6 +1,7 @@
 import { distanceToThreshold } from "./airport";
 import type { Aircraft, CommandOption } from "./types";
 import type { World } from "./world";
+import { T } from "../i18n";
 
 /** Only explicit workflow permissions; speed and vectors remain player choices. */
 export function recommendedCommand(world: World, ac: Aircraft): CommandOption | null {
@@ -39,9 +40,9 @@ export function advanceToDecision(world: World, maxSeconds = 300): { advanced: n
 }
 
 export function flightProgress(ac: Aircraft): { labels: string[]; index: number } {
-  if (ac.kind === "dep") return { labels: ["推出", "滑行", "塔台", "起飞", "移交"], index:
+  if (ac.kind === "dep") return { labels: T.steps.dep, index:
     ac.phase === "parked" || ac.phase === "pushback" ? 0 : ac.phase === "taxi_ready" || ac.phase === "taxi_out" ? 1 :
     ac.phase === "hold_short" ? 2 : ac.phase === "lineup" || ac.phase === "takeoff" ? 3 : ac.controller === "DEP" ? 5 : 4 };
-  return { labels: ["进近", "塔台", "落地", "脱离", "入位"], index:
+  return { labels: T.steps.arr, index:
     ac.phase === "arrival" ? 0 : ac.phase === "approach" ? ac.landCleared ? 2 : 1 : ac.phase === "landing" ? 3 : ac.phase === "parked" ? 5 : 4 };
 }

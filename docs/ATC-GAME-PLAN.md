@@ -1,337 +1,336 @@
-# 空管游戏 v1 方案（从零重写）
+# Lotsenspiel v1: Plan für den Neuanfang
 
-> 2026-10-18 · 状态：待 zz 评审
-> 旧实现与其文档（`ATC-SIM-PLAN.md` / `ATC-AC27-BENCHMARK.md` / `ATC-COMPETITOR-SCAN.md`）一律不作为代码基础，只作为**踩坑记录**引用；旧工作区代码已删除，不恢复。
-> 本方案的唯一硬证据是 `refs/` 里两段《机场管制27》视频（145 s 宣传片 + 75 s 实机）；`refs/bluesky`、`refs/vice` 只作算法与领域结构的参考。
+> 2026-10-18 · Status: wartet auf Prüfung durch zz
+> Alte Umsetzung und Dokumente (`ATC-SIM-PLAN.md` / `ATC-AC27-BENCHMARK.md` / `ATC-COMPETITOR-SCAN.md`) dienen nicht als Codebasis, nur als **Protokoll der Fehler**. Der alte Code ist gelöscht und wird nicht wiederhergestellt.
+> Einziger harter Beleg sind die zwei Videos zu „Airport Control 27“ in `refs/` (Trailer 145 s + Spielszenen 75 s). `refs/bluesky` und `refs/vice` sind nur Vorbild für Algorithmen und Fachstruktur.
 
 ---
 
-## 0. 决策摘要
+## 0. Entscheidungen im Überblick
 
-| 项目 | 决定 |
+| Punkt | Entscheidung |
 |---|---|
-| 品类 | 全席位、全流程机场管制（空中 + 地面），中等拟真、操作简化 |
-| 平台 | 浏览器，零安装，桌面优先（≥1280×720） |
-| 技术栈 | TypeScript + Vite；3D 用 three.js；UI 层用 React（理由见 §5.3） |
-| 产品形态 | **浮动窗口工作台**叠在 3D 视景上，不是固定 HUD |
-| 核心资源约束 | 跑道是唯一互斥资源，地面是瓶颈 —— 一切张力来自"排序" |
-| 单局结构 | 关卡制「班次」（60 游戏分钟），班末评级；后续再加无尽模式 |
-| 首个机场 | 虚构机场（数据驱动，可扩展），不追真实机场 1:1 |
-| 明确不做 | 语音识别、多人、真实涂装、完整飞行力学、移动端、1:1 建模 |
-| 交付顺序 | **3D 与玩法一体做**（2026-10-18 决定，推翻原"先 2D 后 3D"）：第一版就是 3D 主视图，2D 只保留一张辅助地面图 |
-| 首个交付 | 一个可完整值守的班次：进场落地 + 离场起飞全链路，含 2 个关卡 |
+| Gattung | Alle Plätze, ganzer Ablauf (Luft + Boden), mittlerer Realismus, einfache Bedienung |
+| Plattform | Browser ohne Installation, Desktop zuerst (≥1280×720) |
+| Technik | TypeScript + Vite; 3D mit three.js; Oberfläche mit React (Begründung §5.3) |
+| Form | **Arbeitsplatz mit beweglichen Fenstern** über der 3D-Ansicht, kein festes HUD |
+| Knappe Ressource | Die Piste ist die einzige exklusive Ressource, der Boden der Engpass. Spannung entsteht aus der Reihenfolge |
+| Aufbau | Schichten von 60 Spielminuten mit Bewertung, Endlosmodus später |
+| Erster Flughafen | Erfunden (datengetrieben, erweiterbar), kein echter 1:1 |
+| Nicht dabei | Spracherkennung, Mehrspieler, echte Lackierungen, volle Flugdynamik, mobil, 1:1-Modelle |
+| Reihenfolge | **3D und Spiel gemeinsam** (Entscheidung vom 2026-10-18, ersetzt „erst 2D, dann 3D“): Hauptansicht von Anfang an 3D, 2D nur als Bodenkarte |
+| Erste Lieferung | Eine vollständig spielbare Schicht mit Landungen und Starts, 2 Schichten insgesamt |
 
 ---
 
-## 1. 从视频里读出的三件事（决定方案走向）
+## 1. Drei Erkenntnisse aus den Videos (bestimmen die Richtung)
 
-我把两段视频逐 3–5 秒抽帧看完了。以下结论都带画面证据，不是推测。
+Beide Videos wurden alle 3–5 Sekunden als Einzelbild geprüft. Alles Folgende ist im Bild belegt und nicht vermutet.
 
-### 1.1 产品本体是工作台，3D 是背景板
+### 1.1 Das Produkt ist der Arbeitsplatz, 3D ist die Kulisse
 
-实机画面里，屏幕上同时存在 6 类浮动窗口，全部可拖动、可缩放，甚至有「进入窗口编辑模式」：
+Im Spiel sind 6 Arten beweglicher Fenster gleichzeitig offen, alle verschieb- und skalierbar, es gibt sogar „Fenster bearbeiten“:
 
-| 窗口 | 内容 | 证据 |
+| Fenster | Inhalt | Beleg |
 |---|---|---|
-| 地面滑行图 | 机场平面图、飞机图标、滑行道编号（H2/H9/H10…）、蓝/红道面标记、拖拽画路线 | 实机 00:15 / 00:20 |
-| 空域雷达 | 黑色底、飞机标签（呼号+高度+趋势）、距离环，缩到很小仍可用 | 实机 00:50 右上 |
-| 无线电记录 | `[09:45:38] [GND] → [UAL8844]` 双向逐条，含频率移交 | 实机 00:55 左下 |
-| 航班列表 | 按席位分组（GND / TWR / APP 三个按钮带计数），每架一张卡，颜色编码 | 实机右下 |
-| 指令条 | 选中飞机后底部弹出 2–4 个**管制用语**选项 | 实机 00:20「执行复飞 / 取消降落许可 / 选择出口」 |
-| 飞机信息卡 | 呼号、机型、计划/实际时刻、机位、跑道、状态、距离、地速、高度 | 实机底部中央 |
+| Bodenkarte | Grundriss, Flugzeugsymbole, Rollwegnamen (H2/H9/H10…), blaue/rote Markierungen, Route ziehen | Spielszene 00:15 / 00:20 |
+| Luftraumradar | Schwarz, Schilder (Rufzeichen+Höhe+Trend), Ringe, auch sehr klein nutzbar | 00:50 oben rechts |
+| Funkprotokoll | `[09:45:38] [GND] → [UAL8844]` in beide Richtungen, mit Frequenzwechsel | 00:55 unten links |
+| Flugliste | Nach Platz (Knöpfe GND / TWR / APP mit Zahl), eine Karte je Flug, farbig | unten rechts |
+| Befehlsleiste | Nach Auswahl 2–4 **Sprechgruppen** | 00:20 „Durchstarten / Landefreigabe zurücknehmen / Abrollweg wählen“ |
+| Flugkarte | Rufzeichen, Typ, Plan/Ist, Position, Piste, Zustand, Entfernung, Tempo, Höhe | unten Mitte |
 
-中间那块 3D 视景里，飞机只是带一个青色标签的剪影。**玩家 90% 的操作发生在窗口里，3D 负责"我在机场"的空间感与情绪。** 这跟我们之前把它当"主视图"的思路正好相反。
+In der 3D-Ansicht dazwischen ist ein Flugzeug nur eine Silhouette mit türkisem Schild. **90 % der Bedienung geschieht in Fenstern, 3D liefert Raumgefühl und Stimmung.** Genau umgekehrt zu unserer früheren Idee der „Hauptansicht“.
 
-### 1.2 一半玩法在地面，且地面才是瓶颈
+### 1.2 Die Hälfte spielt am Boden, und dort ist der Engpass
 
-实机里的完整链路：批准推出（要选机头朝南/朝北）→ 在地面图上**画滑行路线**（卡牌显示路线串 `N_B_A_A14`）→ 跟在前机后 / 暂停滑行 / 等待滑行 / 穿越跑道 → 跑道外等待 → 可以起飞（复诵风向风速）→ 起飞 → 移交离场。落地反向：选脱离口（如 B3 高速口）→ 等前机通过 → 联系地面 → 滑到机位。
+Die ganze Kette: Pushback (Nase nach Süd/Nord) → **Rollroute zeichnen** (Karte zeigt `N_B_A_A14`) → folgen / anhalten / warten / Piste kreuzen → vor der Piste warten → Startfreigabe mit Wind → Start → Übergabe. Umgekehrt nach der Landung: Abrollweg (etwa Schnellabrollweg B3) → Vorbeifahrt abwarten → Boden rufen → zur Position.
 
-地面段之所以好玩，不是"多了个环节"，而是它把**跑道从"空中飞机的落点"变成了"全场唯一的共享资源"**：落地、起飞、穿越三条需求在同一根道面上抢，排序决策才有代价。
+Der Boden macht Spaß, weil er die **Piste vom Landepunkt zur einzigen gemeinsamen Ressource** macht: Landen, Starten und Kreuzen streiten um denselben Belag. Erst dadurch hat Reihenfolge einen Preis.
 
-### 1.3 指令条是"玩家的语言"，不是表单
+### 1.3 Die Befehlsleiste ist die Sprache des Spielers, kein Formular
 
-选项文案本身就是管制用语：`执行复飞`、`可以推出开车，机头朝南`、`B3 脱离`、`跑道外等待`。玩家读选项的过程等于学术语，这是这类游戏"像在管制"的最大来源，且零成本（纯 UI + 状态机映射）。
+Die Optionen sind Sprechgruppen: `Durchstarten`, `Pushback und Anlassen frei, Nase nach Süden`, `Über B3 abrollen`, `Vor der Piste halten`. Lesen heißt lernen. Das ist die wichtigste Quelle des Lotsengefühls und kostet nichts (Oberfläche + Zustandszuordnung).
 
-> **对旧方案的修正**：旧文档把"3D 塔台 + 2D 雷达双视角"当护城河，这是错的（Tower!3、Unmatched ATC 都是标配）。真正难做且构成体验差异的是 **工作台 + 情境化指令 + 地面域**，这三样都不需要高美术投入。
-
----
-
-## 2. 定位与不做什么
-
-**一句话**：打开网页就能管的机场 —— 看得见飞机起降，不用背术语，但机制不打折。
-
-- 目标人群：好奇但没入门的大多数；硬核玩家留给 Endless ATC，不去抢。
-- 差异化：Web 零门槛 × 全流程（含地面）× 工作台式操作。品类里 PC/移动都已被占满，Web 端没有成熟的全流程产品。
-- 品类天花板要认：Endless ATC 97% 好评但 Steam 月活 12–15 人。这是作品集/内部玩具级题材，不是商业项目。
-
-**不做**：语音识别与 TTS 喊话（Tower!3 的死穴）、货币化解锁（UATC 的差评来源）、1:1 设施与真实涂装（AC27 的地盘）、完整飞行力学、多人协同、移动端适配。
+> **Korrektur am alten Plan**: „3D-Turm + 2D-Radar“ galt als Schutzwall, das ist falsch (Tower!3 und Unmatched ATC haben das standardmäßig). Schwer und unterscheidend sind **Arbeitsplatz + situationsabhängige Befehle + Boden**, alle ohne großen Grafikaufwand.
 
 ---
 
-## 3. 玩法设计
+## 2. Positionierung und Grenzen
 
-### 3.1 一局是什么
+**Ein Satz**: Ein Flughafen, den man auf einer Webseite sofort leiten kann: sichtbare Landungen und Starts, keine Vokabeln, aber volle Mechanik.
 
-一局 = **一个班次**，60 游戏分钟，开局给出本班次的航班表（到港/离港各若干，带计划时刻），玩家从早班静场跑到高峰。
+- Zielgruppe: Neugierige ohne Erfahrung. Experten bleiben bei Endless ATC.
+- Unterschied: Web ohne Hürde × ganzer Ablauf mit Boden × Arbeitsplatz. PC und mobil sind besetzt, im Web fehlt ein ausgereiftes Produkt.
+- Obergrenze akzeptieren: Endless ATC hat 97 % Lob, aber 12–15 Spieler auf Steam. Referenz- oder internes Projekt, kein Geschäft.
 
-| 要素 | 设计 |
+**Nicht dabei**: Spracherkennung und gesprochener Funk (Schwachpunkt von Tower!3), Freischalten gegen Geld (Kritik an UATC), Anlagen 1:1 und echte Lackierungen (Gebiet von AC27), volle Flugdynamik, Mehrspieler, mobil.
+
+---
+
+## 3. Spielentwurf
+
+### 3.1 Was ist eine Runde
+
+Eine Runde = **eine Schicht**, 60 Spielminuten. Am Anfang liegt der Flugplan vor (Ankünfte/Abflüge mit Sollzeit), vom ruhigen Morgen bis zur Spitze.
+
+| Element | Entwurf |
 |---|---|
-| 时间 | 1x = 每 10 现实秒走 1 游戏分钟（60 分钟班次 ≈ 10 现实分钟）；可 1/2/4/8 倍速、可暂停 |
-| 结束 | 班次时钟走完，按"处理架次 + 违规"评级 S/A/B/C |
-| 关卡 | 5 个班次逐级加量：① 1 架落地 ② 3 架混合 ③ 地面开始拥堵 ④ 风变→换跑道 ⑤ 双跑道高峰 |
-| 随机性 | 航班表由种子生成，天气/流控扰动小范围随机；同一种子必复现（便于回放与调参） |
-| 失败 | 不设硬失败，只有评级下滑；跑错跑道、间隔丢失、跑道侵入各记违规 |
+| Zeit | 1x = 10 reale Sekunden je Spielminute (60 Minuten ≈ 10 reale); 1/2/4/8-fach, Pause |
+| Ende | Nach Ablauf Bewertung S/A/B/C aus Bewegungen + Verstößen |
+| Schichten | 5 Stufen: ① 1 Landung ② 3 gemischt ③ Boden wird voll ④ Wind → Pistenwechsel ⑤ Spitze mit zwei Pisten |
+| Zufall | Flugplan aus Seed, Wetter und Flusssteuerung leicht zufällig; gleicher Seed = gleiches Ergebnis (für Wiederholung und Abstimmung) |
+| Scheitern | Kein hartes Ende, nur schlechtere Note; falsche Piste, Staffelungsverlust, Eindringen zählen als Verstoß |
 
-> 关卡制而不是无尽模式：班次有开头有结尾，评级有落差，才有人愿意再打一遍。无尽模式作为第 6 关之后的解锁项。
+> Schichten statt Endlosmodus: Anfang, Ende und unterschiedliche Noten geben Anlass zur Wiederholung. Endlos wird nach Schicht 6 freigeschaltet.
 
-### 3.2 核心循环与张力
+### 3.2 Kernschleife und Spannung
 
 ```
-航班表（可预读） → 预排序（谁先落地、谁先走） → 下达指令（无线电复诵有延迟）
-        ↑                                              ↓
-   评级 / 复盘 ←── 事件（落地、起飞、违规、复飞）←── 世界按 10Hz 演进
+Flugplan (vorab lesbar) → Reihenfolge planen (wer landet, wer geht) → Anweisung (Rückmeldung verzögert)
+        ↑                                                              ↓
+   Note / Auswertung ←── Ereignisse (Landung, Start, Verstoß, Durchstarten) ←── Welt läuft mit 10 Hz
 ```
 
-张力只来自三个地方，全部围绕跑道：
+Spannung kommt nur von drei Stellen, alle um die Piste:
 
-1. **进近排序**：两架同时到，谁先？后机拉长还是盘旋等待？
-2. **地面排队**：推出顺序决定谁先到跑道外；前机滑得慢，后机就顶上来
-3. **跑道共享**：起飞、落地、穿越三种许可互斥，给了这个就得拒那个
+1. **Reihenfolge im Anflug**: zwei gleichzeitig, wer zuerst? Der zweite länger führen oder warten lassen?
+2. **Schlange am Boden**: Die Pushback-Reihenfolge bestimmt, wer zuerst an der Piste ist. Ist der Vordermann langsam, staut es sich
+3. **Gemeinsame Piste**: Start, Landung und Kreuzen schließen sich aus. Wer dem einen gibt, muss dem anderen absagen
 
-### 3.3 席位与移交
+### 3.3 Plätze und Übergaben
 
-三个席位 **GND / TWR / APP**，玩家一人全管，席位是**视图切换 + 指令分组**，不是三个玩家。
+Drei Plätze **GND / TWR / APP**, alle von einer Person geführt. Ein Platz ist **Ansicht + Befehlsgruppe**, kein eigener Spieler.
 
-- 移交是玩法不是噪音：进近排序好 → 交塔台 → 塔台给落地 → 落地后交地面 → 地面给脱离口与滑行。移交错了（例如还没落地就交地面）会被飞行员顶回来，扣分但可纠正。
-- 每个席位只显示该席位能下的指令，避免"选项太多不知道点哪个"。
-- 频率移交在无线电里显式出现（`联系塔台 118.1`），这是"像管制"的重要演出，成本极低。
+- Übergaben sind Spiel und kein Rauschen: Anflug geordnet → Turm → Landefreigabe → nach der Landung Boden → Abrollweg und Rollen. Zu frühe Übergaben weist die Crew zurück, Punktabzug, aber korrigierbar.
+- Jeder Platz zeigt nur seine Befehle, damit niemand zwischen zu vielen Knöpfen rätselt.
+- Der Frequenzwechsel erscheint im Funk (`Rufen Sie Turm 118.1`). Wichtige Inszenierung, fast kostenlos.
 
-### 3.4 指令集（按席位）
+### 3.4 Befehle je Platz
 
-| 席位 | 指令 |
+| Platz | Befehle |
 |---|---|
-| **GND** | 可以推出（机头朝 N/S/E/W）· 滑行经（在地面图上画路线，自动补全路点）· 跟随前机 · 暂停滑行 · 继续滑行 · 穿越跑道 · 联系塔台 |
-| **TWR** | 进跑道等待 · 可以起飞 · 可以落地 · 复飞 · 从 X 脱离 · 联系地面 · 联系离场 |
-| **APP** | 下降到 / 爬升至 · 航向 · 直飞（点航路点）· 速度 · ILS 进近 RWY xx · 等待 · 联系塔台 |
-| 通用 | 复诵、驳回（跑道被占时自动说明原因，例如"跑道 18L 上有 XXX"） |
+| **GND** | Pushback (Nase N/S/O/W) · Rollen über (Route auf der Karte, Punkte ergänzt) · Vordermann folgen · anhalten · weiterrollen · Piste kreuzen · Turm rufen |
+| **TWR** | Aufrollen und halten · Start frei · Landung frei · Durchstarten · über X abrollen · Boden rufen · Abflug rufen |
+| **APP** | Sinken / Steigen auf · Kurs · Direkt (Punkt anklicken) · Tempo · ILS-Anflug Piste xx · Warteschleife · Turm rufen |
+| Allgemein | Rückmeldung, Ablehnung (bei belegter Piste mit Grund, etwa „Auf Piste 18L steht XXX“) |
 
-指令模型统一为**纯数据命令 + 校验 + 排队执行**：`{ type, aircraftId, params }` → `validate()` 返回 `ok | reject(reason)` → 进队列 → 2.5 s 后飞行员复诵并生效。这套结构天然支持"驳回要有原因"和"回放重放"。
+Einheitlich als **reine Daten + Prüfung + Warteschlange**: `{ type, aircraftId, params }` → `validate()` liefert `ok | reject(reason)` → Schlange → nach 2,5 s Rückmeldung und Wirkung. Damit sind begründete Ablehnung und Wiederholung von selbst möglich.
 
-### 3.5 计分与评级
+### 3.5 Punkte und Note
 
-- 正向：落地 +12（指定跑道 +6）、起飞 +6、按时移交 +2
-- 违规：间隔丢失 −15、跑道侵入 −20、复飞 −4、落错跑道 −8、出界 −8
-- 评级：按 完成架次 / 违规数 计算，S 需 0 违规且完成率 ≥95%
-- **预测级冲突只提示不扣分**（红线：玩家不该为了消警去做无意义动作）
+- Plus: Landung +12 (richtige Piste +6), Start +6, pünktliche Übergabe +2
+- Verstöße: Staffelungsverlust −15, Eindringen −20, Durchstarten −4, falsche Piste −8, Sektor verlassen −8
+- Note aus Bewegungen und Verstößen, S braucht 0 Verstöße und ≥95 %
+- **Vorhergesagte Konflikte warnen nur** (feste Regel: niemand soll sinnlos handeln, nur um einen Alarm loszuwerden)
 
-### 3.6 教学
+### 3.6 Einführung
 
-第一关不是教程文本，是**一个只有 1 架飞机的班次**：飞机会自己沿 STAR 飞进来，玩家只需要点「ILS 进近 → 可以落地」。第二关加"下高度"。第三关加"推出+起飞"。术语通过指令条选项自然习得，不做 PDF 手册。
+Die erste Schicht ist kein Text, sondern **eine Schicht mit 1 Flugzeug**. Es kommt über die STAR, man klickt „ILS-Anflug → Landung frei“. Schicht zwei ergänzt Sinken, drei Pushback und Start. Begriffe lernt man über die Knöpfe, ein PDF gibt es nicht.
 
 ---
 
-## 4. 机场与数据模型
+## 4. Flughafen und Datenmodell
 
-机场是**纯数据**，加机场 = 加一个数据文件 + 通过校验。
+Ein Flughafen ist **reine Daten**: Datei hinzufügen und Prüfung bestehen.
 
 ```ts
-// 机场数据结构（示意，实际用 zod 定义并校验）
+// Aufbau (Skizze, tatsächlich mit zod definiert und geprüft)
 interface Airport {
   id: string; name: string;
-  runways: Runway[];              // 跑道几何、入口坐标、ILS、脱离口列表
-  taxiways: { nodes: TaxiNode[]; edges: TaxiEdge[] };  // 有向图，边带单向/宽度/最大速度
-  stands: Stand[];                // 机位坐标、机头停放朝向、可推出的方向
-  fixes: Fix[];                   // 航路点
-  procedures: { stars: STAR[]; sids: SID[] };  // 含高度/速度限制
-  sectors: Sector[];              // 扇区多边形 + 移交点
+  runways: Runway[];              // Geometrie, Schwelle, ILS, Abrollwege
+  taxiways: { nodes: TaxiNode[]; edges: TaxiEdge[] };  // gerichteter Graph, Kanten mit Einbahn/Breite/Höchsttempo
+  stands: Stand[];                // Position, Ausrichtung, mögliche Pushback-Richtungen
+  fixes: Fix[];                   // Wegpunkte
+  procedures: { stars: STAR[]; sids: SID[] };  // mit Höhen- und Tempogrenzen
+  sectors: Sector[];              // Polygone + Übergabepunkte
 }
 ```
 
-**校验必须在启动时做，失败就报错退出**（这是旧实现绕圈死锁的一类根因）：
+**Prüfung beim Start, Fehler brechen ab** (eine Ursache der alten Endloskreise):
 
-- 滑行道图连通性：每个机位都能到每条跑道入口
-- 每条跑道都有至少一个脱离口，且脱离口之后能回到滑行道
-- STAR 末点与 ILS 航向道的夹角 ≤ 30°，否则飞机截不住
-- 跑道与滑行道的交叉点必须显式建模为 `crossing` 节点（否则穿越跑道这条玩法无处附着）
+- Netz verbunden: jede Position erreicht jede Schwelle
+- Jede Piste hat mindestens einen Abrollweg, von dem es zurück ins Netz geht
+- Winkel zwischen STAR-Ende und Leitstrahl ≤ 30°, sonst kein Einfangen
+- Kreuzungen von Piste und Rollweg ausdrücklich als `crossing` (sonst fehlt der Halt für das Spielelement)
 
-**起步机场**：Kestrel（单跑道 + 6 机位，教学关用）与 Halcyon（双平行跑道 + 16 机位 + 两条平行滑行道，主战场）。虚构而非真实机场：真实机场的航图/程序数据有授权与准确性问题，且几何要为玩法服务（真实机场的滑行道往往长到让玩家等 5 分钟）。
+**Erste Flughäfen**: Kestrel (eine Piste + 6 Positionen, zum Lernen) und Halcyon (zwei parallele Pisten + 16 Positionen + zwei Rollwege, Hauptort). Erfunden, weil echte Karten und Verfahren Rechte- und Genauigkeitsfragen haben und die Geometrie dem Spiel dienen soll (echte Rollwege bedeuten oft 5 Minuten Warten).
 
 ---
 
-## 5. 技术架构
+## 5. Technik
 
-### 5.1 分层
+### 5.1 Schichten
 
 ```
 ┌─────────────────────────────────────────────┐
-│ UI 层（React）                                │
-│   工作台窗口：地面图 / 雷达 / 无线电 / 航班条 / 指令条 │
+│ Oberfläche (React)                          │
+│   Fenster: Boden / Radar / Funk / Flüge / Befehle │
 ├─────────────────────────────────────────────┤
-│ 3D 视景（three.js，命令式，只有一个 mount 点）      │
+│ 3D-Ansicht (three.js, imperativ, ein Einhängepunkt) │
 ├─────────────────────────────────────────────┤
-│ 输入与命令层：Command → validate → queue         │
+│ Eingabe und Befehle: Command → validate → queue │
 ├─────────────────────────────────────────────┤
-│ Sim Core（纯 TS，零渲染/零 DOM 依赖，10Hz 定步长）    │
-│   飞机状态机 · 地面占用 · 冲突 · 交通 · 计分        │
+│ Simulationskern (reines TS, ohne Render/DOM, 10 Hz) │
+│   Zustände · Bodenbelegung · Konflikte · Verkehr · Punkte │
 └─────────────────────────────────────────────┘
-        单向数据流：Sim 产出只读快照 → UI 消费
+        Datenfluss in eine Richtung: Snapshot → Oberfläche
 ```
 
-### 5.2 七条红线（写进 eslint / tsconfig，违反即构建失败）
+### 5.2 Sieben feste Regeln (in eslint / tsconfig, Verstoß bricht den Build)
 
-1. `src/sim/**` 禁止 import `three`、`react`、`src/ui/**`、`src/views/**` —— 用 `eslint-plugin-import` 的 `no-restricted-imports` 锁死
-2. sim 层**不出现** kt / ft / NM 字面量，内部一律 SI；格式化只允许在 `format/` 里
-3. 所有状态用判别联合（`phase: 'taxi' | 'hold_short' | ...`），禁止用多个 boolean 拼状态
-4. 指令条选项必须由 `availableCommands(aircraft, world)` 单一函数产出，UI 里禁止出现 `if (phase === ...)` 决定按钮
-5. 确定性：固定步长 + `seed` 随机源；`seed + 指令日志` 必须能重放出逐帧一致的结果
-6. 视图只读快照，任何修改世界的动作走 Command
-7. 机场数据启动即校验，不合法直接崩，不做"容错"
+1. `src/sim/**` importiert nie `three`, `react`, `src/ui/**`, `src/views/**`, gesichert mit `no-restricted-imports`
+2. In der Simulation **keine** Zahlen in kt / ft / NM, innen nur SI, Umrechnung nur in `format/`
+3. Zustände als unterscheidbare Unions (`phase: 'taxi' | 'hold_short' | ...`), nicht aus mehreren Booleans
+4. Befehle kommen nur aus `availableCommands(aircraft, world)`, in der Oberfläche kein `if (phase === ...)` für Knöpfe
+5. Deterministisch: fester Schritt + Zufall aus `seed`; `seed + Befehlsprotokoll` ergibt Bild für Bild dasselbe
+6. Ansichten lesen nur Snapshots, jede Änderung läuft über Command
+7. Flughafendaten werden beim Start geprüft, bei Fehlern Abbruch statt Nachsicht
 
-### 5.3 技术栈选择与理由
+### 5.3 Wahl der Technik
 
-| 层 | 选择 | 理由 |
+| Ebene | Wahl | Grund |
 |---|---|---|
-| 语言/构建 | TypeScript strict + Vite | 无争议 |
-| Sim | 纯 TS，`Map<EntityId, Entity>`，10 Hz | 手写、可测、无框架负担 |
-| UI | **React 19 + `useSyncExternalStore`** | 工作台有 6 个浮动窗口、每窗 10Hz 刷新、条件渲染密集。手写 DOM 是旧实现 bug 的主要来源（视图互相踩状态、列表不滚动、选中被误清）。React 的声明式渲染把这类问题一次性消掉，代价只有 ~45 KB |
-| 3D | three.js（不用 R3F） | 一个场景、一个循环、一个挂载点，命令式比声明式更好控；也避免 R3F 与 React 生命周期纠缠 |
-| 2D 视图 | Canvas 2D + 图论命中检测 | 地面图与雷达共用一套变换/绘制工具；缩放拖拽自己做，坐标换算统一 |
-| 测试 | Vitest（单测 + 场景回归） | sim 层可无头跑；回放断言是调参的主要手段 |
-| 音频 | WebAudio 合成 | 无线电"咔哒"+ 提示音，不依赖素材与 TTS |
+| Sprache/Build | TypeScript strict + Vite | unstrittig |
+| Simulation | Reines TS, `Map<EntityId, Entity>`, 10 Hz | selbst geschrieben, testbar, ohne Framework |
+| Oberfläche | **React 19 + `useSyncExternalStore`** | 6 bewegliche Fenster mit 10 Hz und viel bedingter Anzeige. Handgeschriebenes DOM war Hauptquelle alter Fehler (Ansichten störten sich, Listen scrollten nicht, Auswahl ging verloren). React löst das für rund 45 KB |
+| 3D | three.js (ohne R3F) | Eine Szene, eine Schleife, ein Einhängepunkt: imperativ besser steuerbar, keine Vermischung mit dem React-Lebenszyklus |
+| 2D | Canvas 2D + Treffererkennung | Bodenkarte und Radar teilen Umrechnung und Zeichnen, eigener Zoom, einheitliche Koordinaten |
+| Tests | Vitest (Einheiten + Szenarien) | Simulation ohne Browser, Wiederholung als wichtigstes Mittel zur Abstimmung |
+| Ton | WebAudio | Funkknacken + Signale ohne Material und Sprachausgabe |
 
-**Sim 是否放 Web Worker**：v1 不放。快照边界已经序列化友好，真的卡了再搬。过早拆 worker 会让调试成本翻倍。
+**Simulation im Web Worker?** In v1 nein. Die Snapshot-Grenze ist schon serialisierbar, bei Bedarf umziehen. Zu früh verdoppelt es den Aufwand beim Debuggen.
 
-### 5.4 Sim 内核的几个关键设计（直接针对旧实现的失败模式）
+### 5.4 Schlüsselentwürfe des Kerns (gegen alte Fehler)
 
-| 问题 | 旧实现怎么坏的 | v1 怎么做 |
+| Thema | Alter Fehler | In v1 |
 |---|---|---|
-| 航路点跟随 | 用"到点判定 + 提前转弯"两个半径打架，飞机绕点无限盘旋，交通名额被永久吃掉 | 路径按**弧长参数化**，沿折线推进 `s += v·dt`，到点必达；另加"绕圈保护"断言：一架飞机在 5 分钟内未推进 `s` 直接抛错 |
-| 交通生成 | 开局预置飞机占满容量上限，生成函数首行 return，从此零生成 | 容量用**显式账本**（`slots: { inUse, reserved, max }`），生成前必须 `reserve()`，释放必须成对；账本不平会打印告警 |
-| 指令条门控 | 按钮的显示条件依赖"这条指令执行后才有的状态"，自锁 | 选项由 `availableCommands()` 纯函数产出，并对**所有 phase 做穷举单测**（每个 phase 至少有一组可达选项） |
-| 冲突分域 | 地面等待的飞机被当成空中飞机判间隔 | 冲突检测按域拆成 `airConflict` / `groundConflict` / `runwayConflict` 三个模块，各自独立的罚则与提示文案 |
-| 单位混用 | 视图里到处 `* 1852`、`/ 0.514444` | 只在 `format/` 出现换算，eslint 禁数字字面量出现在 sim |
+| Wegpunkte folgen | Zwei Radien für „erreicht“ und „früh abdrehen“ widersprachen sich, Flugzeuge kreisten endlos und belegten Plätze | Weg nach **Bogenlänge**, `s += v·dt`, Ankunft sicher; dazu Schutz: 5 Minuten ohne Fortschritt von `s` wirft einen Fehler |
+| Verkehr erzeugen | Vorab gesetzte Flugzeuge füllten die Kapazität, die Funktion kehrte sofort zurück, nie wieder Verkehr | Ausdrückliches **Konto** (`slots: { inUse, reserved, max }`), vorher `reserve()`, paarweise freigeben, bei Ungleichgewicht Warnung |
+| Freischalten der Befehle | Knopf hing an einem Zustand, den erst der Befehl erzeugt | Reine Funktion `availableCommands()` und **vollständiger Test aller Phasen** (jede hat erreichbare Optionen) |
+| Konflikte trennen | Wartende am Boden zählten wie Flugzeuge in der Luft | Drei Module `airConflict` / `groundConflict` / `runwayConflict` mit eigenen Regeln und Texten |
+| Einheiten gemischt | Überall `* 1852`, `/ 0.514444` | Nur in `format/`, eslint verbietet Zahlenliterale in sim |
 
-### 5.5 地面管制模型（v1 最难的一块，先说清）
+### 5.5 Bodenmodell (das Schwerste an v1)
 
-- **图**：滑行道 = 有向图。节点类型：`stand`（机位）、`taxi`（普通）、`holding`（跑道外等待）、`exit`（脱离口）、`crossing`（跑道穿越点）、`intersection`（交叉口）。
-- **占用**：飞机占用"边 + 前方一段距离"，后机进入同一段前必须先拿到预约；拿不到就自动停在节点前（并在列表里标"等待中"）。玩家可用「跟随前机」放松间距，「暂停滑行」主动让路。
-- **推出**：机位 + 机头朝向 → 拖车直线推出 30–40 m → 转自身动力。推出时占用机位周边扇区，后机不能同时推。
-- **跑道**：单一互斥资源，状态 `free / landing / takeoff / crossing`。任何许可都要过 `validate`，冲突则驳回并给出原因。这是全游戏最重要的一个锁。
-- **滑行速度**：直线 15 kt、转弯 10 kt、机坪 5 kt；玩家可给"快速滑行"（+5 kt，转弯半径变大）。
+- **Graph**: gerichtet. Knoten: `stand`, `taxi`, `holding` (Rollhalt), `exit` (Abrollweg), `crossing` (Pistenkreuzung), `intersection`.
+- **Belegung**: Ein Flugzeug belegt „Kante + Stück voraus“. Der Nachfolgende braucht vorher eine Reservierung, sonst hält er vor dem Knoten (Liste: „wartet“). „Folgen“ lockert den Abstand, „Anhalten“ macht aktiv Platz.
+- **Pushback**: Position + Richtung → Schlepper 30–40 m gerade → eigene Kraft. Der Bereich um die Position ist belegt, dahinter kann niemand gleichzeitig zurück.
+- **Piste**: eine exklusive Ressource, `free / landing / takeoff / crossing`. Jede Freigabe geht durch `validate`, bei Konflikt Ablehnung mit Grund. Die wichtigste Sperre im Spiel.
+- **Rolltempo**: gerade 15 kt, Kurve 10, Vorfeld 5. „Schnell rollen“ (+5 kt, größerer Radius) möglich.
 
 ---
 
-## 6. 里程碑
+## 6. Meilensteine
 
-每个里程碑都是**可玩/可验证**的切片，不是"写完某层"。验收标准写死，达不到不算过。
+Jeder ist ein **spielbares oder prüfbares** Stück und nicht „eine Ebene fertig“. Die Kriterien stehen fest, wer sie nicht erreicht, ist nicht fertig.
 
-| # | 内容 | 验收标准 | 量级 |
+| # | Inhalt | Abnahme | Umfang |
 |---|---|---|---|
-| **M0** 地基 | 仓库骨架、strict TS、eslint 红线、zod 机场 schema + 校验器、10Hz 定步长循环、种子 RNG、回放器、Vitest、Kestrel 机场数据、一架飞机沿折线飞行 | `npm test` 全绿；`npm run replay` 能把一次 10 分钟场景逐帧复现；故意破坏机场图连通性时校验器报错 | S |
-| **M1** 空中段 | STAR 进场、航向/高度/速度、ILS 截获与落地、复飞、SID 离场、空中冲突 | 一个"机器人管制员"自动跑 60 分钟：落地 ≥ 8 架、0 NaN、0 绕圈 | M |
-| **M2** 地面段 | 推出、滑行图、路线绘制与跟随、跑道外等待、穿越跑道、脱离口、滑到机位、地面冲突 | 机器人跑完整班次：**推出→起飞** 与 **落地→滑到机位** 两条链路各 ≥ 10 架次，0 死锁 | L |
-| **M3** 工作台 UI | 浮动窗口系统（拖动/缩放/布局保存）、六类窗口、情境化指令条、席位移交、无线电记录、评级结算 | **新手不看文档 3 分钟内**完成一次"推出→起飞"和一次"落地→滑到机位" | M |
-| **M4** 3D 视景 | 程序化机场几何、低模飞机、塔台/跟机/自由三视角、昼夜与灯光、与 2D 严格同源 | 切视角不丢状态；同一架飞机在 3D 与地面图的相对位置误差 < 5 m；夜晚跑道灯可辨认 | M |
-| **M5** 内容与打磨 | 5 个班次关卡、教学关、评级曲线、音效、Halcyon 双跑道机场、性能（40 架 60fps） | 5 关全部可通关；1680×1050 与 1280×720 下无遮挡；40 架时帧率 ≥ 55 | M |
+| **M0** Fundament | Gerüst, strict TS, eslint-Regeln, zod-Schema + Prüfer, 10-Hz-Schleife, Seed-Zufall, Wiederholung, Vitest, Daten für Kestrel, ein Flugzeug auf einer Linie | `npm test` grün; `npm run replay` bildet 10 Minuten exakt nach; absichtlich zerstörtes Netz meldet Fehler | S |
+| **M1** Luft | STAR, Kurs/Höhe/Tempo, ILS bis Landung, Durchstarten, SID, Konflikte | Bot-Lotse 60 Minuten: ≥ 8 Landungen, 0 NaN, 0 Kreisen | M |
+| **M2** Boden | Pushback, Netz, Route zeichnen und folgen, Rollhalt, Kreuzen, Abrollwege, Position, Bodenkonflikte | Bot-Schicht: **Pushback→Start** und **Landung→Position** je ≥ 10, 0 Stillstand | L |
+| **M3** Arbeitsplatz | Fenster (ziehen/skalieren/speichern), sechs Arten, Befehlsleiste, Übergaben, Funk, Note | **Neulinge schaffen ohne Doku in 3 Minuten** je einmal beide Ketten | M |
+| **M4** 3D | Prozeduraler Flughafen, einfache Flugzeuge, drei Ansichten, Tag/Nacht, gleiche Quelle wie 2D | Wechsel verliert keinen Zustand; Abweichung 3D zu Karte < 5 m; Pistenlichter nachts erkennbar | M |
+| **M5** Inhalt und Feinschliff | 5 Schichten, Einführung, Notenkurve, Ton, Halcyon, Leistung (40 Flugzeuge, 60 fps) | Alle 5 schaffbar; nichts verdeckt bei 1680×1050 und 1280×720; ≥ 55 fps mit 40 | M |
 
-> **M3 就是"可以给人玩"的版本**（纯 2D）。M4 的 3D 是加值不是前置 —— 这条顺序是刻意的：上一轮把 3D 提到最前面，结果玩法链路坏了都没人发现。
-
----
-
-## 7. 工程质量纪律（针对"旧代码质量差"）
-
-这一轮质量问题的根因不是"不会写"，而是**没有可执行的约束，且验收靠肉眼**。以下四条必须落地：
-
-1. **验收必须机器化**。每个里程碑的验收标准写成 `npm run accept:mN` 脚本，跑不过就是没过。肉眼在浏览器里点两下不算验收。
-2. **回放是唯一调试入口**。报 bug 时提交 `seed + 指令日志`，本地一行命令复现；没有回放就没法调参、没法做回归。
-3. **单文件单职责，超过 400 行就拆**。旧实现的 `world.ts` / `aircraft.ts` 都是千行级巨石，改一处牵连三处。
-4. **每个工作包一个提交，提交信息写"改了什么 / 怎么验证的"**；`docs/CHANGELOG.md` append-only，新的在最上。
+> **M3 ist die erste Version für andere** (nur 2D). 3D in M4 ist Zugabe, keine Voraussetzung. Absicht: Zuletzt stand 3D ganz vorn, und niemand merkte, dass der Spielablauf kaputt war.
 
 ---
 
-## 8. 风险
+## 7. Regeln für Qualität (gegen „der alte Code war schlecht“)
 
-| 风险 | 影响 | 对策 |
+Ursache war nicht Unvermögen, sondern **fehlende ausführbare Regeln und Abnahme nach Augenmaß**. Vier Punkte sind Pflicht:
+
+1. **Abnahme durch Maschinen.** Kriterien jedes Meilensteins als `npm run accept:mN`. Läuft es nicht, ist es nicht fertig. Zwei Klicks im Browser zählen nicht.
+2. **Die Wiederholung ist der einzige Einstieg beim Debuggen.** Fehlerberichte enthalten `seed + Befehlsprotokoll`, ein Befehl stellt sie nach. Ohne sie keine Abstimmung und keine Regressionstests.
+3. **Eine Datei, eine Aufgabe, über 400 Zeilen teilen.** Alte `world.ts` / `aircraft.ts` hatten tausend Zeilen, jede Änderung traf drei Stellen.
+4. **Ein Commit je Arbeitspaket mit „was geändert / wie geprüft“.** `docs/CHANGELOG.md` nur ergänzen, Neues oben.
+
+---
+
+## 8. Risiken
+
+| Risiko | Folge | Antwort |
 |---|---|---|
-| 地面域比预期大（滑行道图 + 占用 + 路径 + 穿越） | M2 拖长，整体延期 | 地面模型先做"节点预约 + 单向前进"，不做并行滑行与超越；M2 验收只要求不死锁，不要求高效 |
-| 玩法不好玩（流量节奏调不好） | 全盘白做 | M3 后立刻找人试玩 3 局，先调节奏再进 M4；节奏参数全放 `tuning.ts` 一处 |
-| React 10Hz 刷新掉帧 | 手感差 | 快照做脏标记 + 只有变化的窗口重渲染；实在不行把雷达/地面图换成 Canvas（本来就是） |
-| 机场数据手工成本 | 加机场很贵 | 先只做 2 个机场；数据结构设计成可由 OSM/OurAirports 半自动生成，但不做在 v1 |
-| 3D 美术拖垮进度 | 无限打磨 | 全程程序化低模，禁用外部模型资源；M4 给硬上限（2 周量级） |
+| Boden größer als gedacht (Netz + Belegung + Routen + Kreuzen) | M2 zieht sich, alles verschiebt sich | Zuerst „Knoten reservieren + Einbahn“, kein paralleles Rollen, kein Überholen; M2 verlangt nur keinen Stillstand |
+| Macht keinen Spaß (Rhythmus) | Alles umsonst | Nach M3 sofort 3 Runden testen, erst Rhythmus, dann M4; Werte nur in `tuning.ts` |
+| React mit 10 Hz ruckelt | Schlechtes Gefühl | Nur geänderte Fenster zeichnen; Radar und Karte sind ohnehin Canvas |
+| Handarbeit für Daten | Flughäfen teuer | Zuerst nur 2; Struktur für halbautomatischen Import aus OSM/OurAirports vorbereiten, nicht in v1 |
+| 3D-Grafik frisst Zeit | Endloser Feinschliff | Alles prozedural und einfach, keine fremden Modelle; M4 hart auf etwa 2 Wochen begrenzt |
 
 ---
 
-## 9. 参考资产怎么用
+## 9. Verwendung der Vorlagen
 
-| 参考 | 具体用在哪 |
+| Vorlage | Wofür |
 |---|---|
-| `refs/bluesky/bluesky/traffic/asas/detection.py` | CPA 解析解与前瞻窗口的算法（我们只要"是否 <3NM/1000ft"，不要解脱建议） |
-| `refs/bluesky/bluesky/traffic/performance/bada` | 机型爬升/下降率、速度包线的量级参考（自己标定，不接 BADA 数据） |
-| `refs/vice/sim/strips.go`、`handoff.go`、`schedule.go` | 航班条（flight strip）与移交、班次排班的**领域结构**参考；Go 代码不移植，只借结构 |
-| `refs/vice/sim/spawn_arrivals.go` / `spawn_departures.go` | 进离场投放的节流思路 |
-| `refs/vice/aviation/airport.go` | 机场/跑道/滑行道的数据建模思路 |
+| `refs/bluesky/bluesky/traffic/asas/detection.py` | Analytische Lösung für den nächsten Punkt und Vorschau (nur „< 3 NM/1000 ft?“, keine Lösungsvorschläge) |
+| `refs/bluesky/bluesky/traffic/performance/bada` | Größenordnung für Steigen, Sinken, Tempo (selbst abgestimmt, ohne BADA) |
+| `refs/vice/sim/strips.go`, `handoff.go`, `schedule.go` | **Fachstruktur** für Kontrollstreifen, Übergabe und Schichten, kein Go-Code |
+| `refs/vice/sim/spawn_arrivals.go` / `spawn_departures.go` | Idee zur Dosierung des Verkehrs |
+| `refs/vice/aviation/airport.go` | Datenmodell für Flughafen, Pisten, Rollwege |
 
 ---
 
-## 10. 需要 zz 拍板的四件事
+## 10. Vier Fragen an zz
 
-1. **真实机场还是虚构机场？** 我建议虚构起步（授权干净、几何为玩法服务），后续再做导入 pipeline。
-2. **3D 必须进 v1 吗？** 我建议 M4 做，但承认 3D 是这个题材的"第一眼卖点"——如果目标是对外展示，可以把 M4 提前到 M3 之前，代价是玩法验证延后。
-3. **React 还是原生 DOM？** 我建议 React（理由见 §5.3）。如果你更想控制依赖体积，我用原生 + 一个 200 行的响应式渲染器，但要多花时间在 UI 稳定性上。
-4. **单局 10 现实分钟够不够？** 班次制 60 游戏分钟是我拍的，可以改成 30 分钟短班次（更适合试玩）或 90 分钟长班次（更有"值班"感）。
-
----
-
-## 11. 下一步（等你点头就开工）
-
-M0 只做八件事，一周量级，做完就能看到"一架飞机沿 STAR 飞进来并被我手动落下去"：
-
-1. 仓库骨架 + strict TS + eslint 红线（sim 层禁止 import three/react）
-2. `airport` schema（zod）+ 校验器 + Kestrel 机场数据
-3. 10Hz 定步长循环 + 种子 RNG
-4. 飞机状态机骨架（phase 判别联合）
-5. 弧长参数化的折线跟随（含绕圈保护断言）
-6. 回放器：`seed + 指令日志 → 逐帧复现`
-7. Vitest 骨架 + 第一批断言（跟随/单位/校验器）
-8. `npm run accept:m0` 验收脚本
-
-M0 做完再决定 M1 的细节，不提前设计 UI。
+1. **Echter oder erfundener Flughafen?** Empfehlung: erfunden (keine Rechtefragen, Geometrie fürs Spiel), Import später.
+2. **Muss 3D in v1?** Empfehlung: M4. 3D ist aber der erste Eindruck. Zum Vorzeigen ließe sich M4 vor M3 ziehen, dann kommt die Prüfung des Spiels später.
+3. **React oder reines DOM?** Empfehlung: React (§5.3). Für weniger Abhängigkeit ein eigener Renderer mit 200 Zeilen, dafür mehr Zeit für Stabilität.
+4. **Reichen 10 reale Minuten?** 60 Spielminuten sind geschätzt. 30 (kurz, zum Testen) oder 90 (mehr Dienstgefühl) sind möglich.
 
 ---
 
-## 12. 实现状态（2026-10-18）
+## 11. Nächster Schritt (nach deiner Zustimmung)
 
-按 zz 的决定（虚构机场起步、3D 不能缺席、框架怎么好用怎么选、先做一个正常关卡、预留扩展），已落地第一版可玩版本。
+M0 umfasst acht Dinge in etwa einer Woche. Danach fliegt ein Flugzeug über die STAR ein und du landest es selbst:
 
-### 12.1 已完成
+1. Gerüst + strict TS + eslint-Regeln (kein three/react in sim)
+2. Schema `airport` (zod) + Prüfer + Daten für Kestrel
+3. 10-Hz-Schleife + Seed-Zufall
+4. Grundgerüst der Flugzeugzustände (Phasen als Union)
+5. Linie nach Bogenlänge verfolgen (mit Schutz gegen Kreisen)
+6. Wiederholung: `seed + Befehlsprotokoll → Bild für Bild`
+7. Vitest + erste Prüfungen (Folgen/Einheiten/Prüfer)
+8. Skript `npm run accept:m0`
 
-| 项 | 状态 | 说明 |
+Die Details von M1 kommen erst nach M0, die Oberfläche wird nicht vorab entworfen.
+
+---
+
+## 12. Stand der Umsetzung (2026-10-18)
+
+Nach Entscheidung von zz (erfundener Flughafen, 3D dabei, Framework nach Eignung, erst eine normale Schicht, erweiterbar) ist die erste spielbare Version da.
+
+### 12.1 Fertig
+
+| Punkt | Status | Hinweis |
 |---|---|---|
-| 工程骨架 | ✅ | TS strict + Vite + React 19 + three 0.186；`npm run typecheck / sim:test / build` 全绿 |
-| Sim Core | ✅ | 10Hz 定步长；飞机状态机 12 个 phase；弧长参数化航路；地面滑行图 + Dijkstra；跑道互斥；冲突检测；计分 |
-| 机场数据 | ✅ | Kestrel（单跑道 2400m，6 机位，3 个脱离口，双跑道方向），启动校验（连通性/脱离口/航路点） |
-| 关卡 | ✅ | 教学（1 架落地）与晨间高峰（45 分钟 / 11 架次）两关，全部数据驱动，见 `docs/CONTENT-GUIDE.md` |
-| 3D 视景 | ✅ | 程序化机场（跑道贴图、滑行道、机坪、航站楼、廊桥、塔台、机库、油罐）、草地纹理、低模飞机（区分窄体/宽体/涡桨 + 航司尾色）、渐变天空、雾 |
-| 视角 | ✅ | 全场 / 跟机（机尾追随，可拖转环视） / 俯瞰，共用同一世界状态 |
-| 指令条 | ✅ | 由 `availableCommands()` 单一函数按 phase 生成，含推出朝向、进跑道、起飞、落地、脱离口、引导/高度/速度/ILS |
-| 无线电 | ✅ | `[席位] → [呼号]` 指令流 + 2.5 秒后飞行员复诵；被拒指令给出具体原因 |
-| UI | ✅ | 顶栏（时钟/架次/目标/违规/倍速/视角）、航班列表、无线电、地面小图、指令条、开始/结算界面 |
-| 无头回归 | ✅ | 13 项断言，含"机器人把整局跑完：6 落地 + 5 起飞，0 违规" |
+| Gerüst | ✅ | TS strict + Vite + React 19 + three 0.186; `npm run typecheck / sim:test / build` grün |
+| Simulationskern | ✅ | 10 Hz; 12 Phasen; Route nach Bogenlänge; Rollwegnetz + Dijkstra; Pistensperre; Konflikte; Punkte |
+| Flughafendaten | ✅ | Kestrel (eine Piste 2400 m, 6 Positionen, 3 Abrollwege, zwei Richtungen), Prüfung beim Start (Verbindung/Abrollwege/Wegpunkte) |
+| Schichten | ✅ | Übung (1 Landung) und Morgenverkehr (45 Minuten / 11 Flüge), datengetrieben, siehe `docs/CONTENT-GUIDE.md` |
+| 3D | ✅ | Prozeduraler Flughafen (Piste, Rollwege, Vorfeld, Terminal, Brücken, Turm, Hangars, Tanks), Gras, einfache Flugzeuge (Schmal-/Großraum/Turboprop + Farben), Himmel, Nebel |
+| Ansichten | ✅ | Übersicht / Verfolger (von hinten, drehbar) / von oben, gleicher Zustand |
+| Befehlsleiste | ✅ | Nur aus `availableCommands()` je Phase: Pushback-Richtung, Aufrollen, Start, Landung, Abrollwege, Führung/Höhe/Tempo/ILS |
+| Funk | ✅ | `[Platz] → [Rufzeichen]` + Rückmeldung nach 2,5 s; Ablehnungen mit konkretem Grund |
+| Oberfläche | ✅ | Kopfzeile (Uhr/Flüge/Ziel/Verstöße/Tempo/Ansicht), Flugliste, Funk, Bodenkarte, Befehle, Start und Auswertung |
+| Tests ohne Browser | ✅ | 13 Prüfungen, darunter „Bot spielt alles: 6 Landungen + 5 Starts, 0 Verstöße“ |
 
-### 12.2 与方案的偏差
+### 12.2 Abweichungen vom Plan
 
-- **工作台是固定面板，不是浮动窗口**：先保证可玩，浮窗拖拽/布局保存留到后面（`ui/App.tsx` 里每个面板已经是独立组件，改成浮窗不需要动 sim）。
-- **席位移交没做**：指令条直接给全部权限，无线电里有席位前缀。移交玩法排在下一批。
-- **尾流间隔没接**：间隔只有 3NM/1000ft 的 CPA 判据，没有按机型类别排序。
-- **只有一条跑道同时使用**：`runwayOccupantId` 是单值，双跑道并行要改占用模型。
-- **2D 雷达没有**：只有一张辅助地面图；进场排序目前靠航班列表的距离列 + 3D 标牌。
+- **Feste Bereiche statt beweglicher Fenster**: zuerst spielbar, Ziehen und Speichern später (`ui/App.tsx` besteht aus eigenen Komponenten, die Simulation bleibt unberührt).
+- **Keine Übergaben**: Die Leiste bietet alles direkt, im Funk stehen Platznamen. Kommt als Nächstes.
+- **Wirbelschleppen fehlen**: nur 3 NM/1000 ft nach nächstem Punkt, keine Ordnung nach Kategorie.
+- **Nur eine Piste zugleich**: `runwayOccupantId` ist ein Einzelwert, zwei Pisten brauchen ein neues Modell.
+- **Kein 2D-Radar**: nur Bodenkarte. Reihenfolge derzeit über Entfernung in der Liste und 3D-Schilder.
 
-### 12.3 下一批候选（按性价比）
+### 12.3 Kandidaten für danach (nach Nutzen)
 
-1. 席位与移交（GND/TWR/APP 三个 tab + 频率移交），让"全流程感"立起来
-2. 进近排序工具：五边间隔环 + 预计落地时间（ETA），否则高密度班次只能靠猜
-3. 工作台浮窗 + 布局保存
-4. 尾流间隔矩阵接入（重机后面拉长）
-5. 双跑道 / 跑道穿越（要动跑道资源模型）
-6. 夜间与天气（`daycycle` + 能见度）
-
+1. Plätze und Übergaben (drei Reiter + Frequenzwechsel) für das Gefühl des ganzen Ablaufs
+2. Ordnen im Anflug: Abstandsringe im Endteil + erwartete Landezeit, sonst ist dichter Verkehr Raten
+3. Bewegliche Fenster + gespeichertes Layout
+4. Wirbelschleppen-Tabelle (mehr Abstand hinter Schweren)
+5. Zwei Pisten / Kreuzen (neues Ressourcenmodell)
+6. Nacht und Wetter (`daycycle` + Sicht)

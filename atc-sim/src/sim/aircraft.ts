@@ -7,6 +7,7 @@ import { runwayCollisionAhead, runwayErrorReason } from "./runway";
 import type { Aircraft, AircraftTypeDef, Phase } from "./types";
 import { DEG, RAD, angleDiff, clamp, ft, kt, norm360 } from "./units";
 import { bearing, dist, fromBearing, type Vec2 } from "./vec";
+import { T } from "../i18n";
 
 const BANK_DEG = 25;
 const AIR_MAX_TURN = 3.5;
@@ -71,7 +72,7 @@ function followRoute(ac: Aircraft, lookaheadM: number, dt: number) {
   return r;
 }
 
-/** 地面：前车太近就停住，避免追尾（也是地面冲突的第一道闸） */
+/** Ground: stop when the aircraft ahead is too close (first line of defence against ground conflicts) */
 function touchdown(ac: Aircraft, env: SimEnv): void {
   ac.altM = env.idx.def.elevationM;
   ac.vs = 0;
@@ -100,7 +101,7 @@ export function goAround(ac: Aircraft, env: SimEnv): void {
   ac.missedApproachNotified = true;
   ac.controller = "APP";
   ac.airHolding = false;
-  env.notify(`${ac.callsign} 执行复飞`, "warn");
+  env.notify(T.event.goingAround(ac.callsign), "warn");
 }
 
 export function stepAircraft(ac: Aircraft, env: SimEnv): void {
@@ -120,7 +121,7 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
       if (finished) {
         ac.phase = env.mode === "standard" ? "taxi_ready" : "taxi_out";
         ac.clearedHdg = null;
-        if (env.mode === "standard") { ac.route = null; env.say("GND", ac.callsign, "推出完成，请求滑行许可"); }
+        if (env.mode === "standard") { ac.route = null; env.say("GND", ac.callsign, T.radio.pushbackDone); }
         else ac.route = taxiRoute(env, ac, { kind: "taxi", route: "main" });
       }
       return;
@@ -137,7 +138,7 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
         ac.phase = "hold_short";
         ac.gs = 0;
         ac.route = null;
-        env.say("TWR", ac.callsign, "跑道外等待");
+        env.say("TWR", ac.callsign, T.radio.holdingShort);
       }
       return;
     }
@@ -167,8 +168,8 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
       if (obstacle && env.safetyMode !== "consequence") {
         ac.gs = Math.max(0, ac.gs - 4.5 * dt);
         integrate(ac, env, dt);
-        if (!ac.blockedBy) env.addViolation(ac, `与 ${obstacle.callsign} 跑道冲突，中断起飞`, 15);
-        ac.blockedBy = `等待 ${obstacle.callsign} 清空`;
+        if (!ac.blockedBy) env.addViolation(ac, T.event.rejectedTakeoff(obstacle.callsign), 15);
+        ac.blockedBy = T.ground.waitClear(obstacle.callsign);
         if (ac.gs === 0) { ac.phase = "lineup"; ac.takeoffPending = false; ac.route = null; }
         return;
       }
@@ -197,7 +198,7 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
       }
       if ((ac.route && ac.route.minS >= ac.route.total - 1) || dist(ac.pos, idx.runway.threshold) > 42000) {
         if (ac.altM - elev > ft(1500)) {
-          if (env.mode === "standard" && ac.controller !== "DEP" && ac.pendingHandoff?.controller !== "DEP" && !(ac.pendingClearance?.command.kind === "handoff" && ac.pendingClearance.command.controller === "DEP")) env.addViolation(ac, "未完成离场移交", 8);
+          if (env.mode === "standard" && ac.controller !== "DEP" && ac.pendingHandoff?.controller !== "DEP" && !(ac.pendingClearance?.command.kind === "handoff" && ac.pendingClearance.command.controller === "DEP")) env.addViolation(ac, T.event.noHandoff, 8);
           env.finish(ac);
         }
       }
@@ -217,7 +218,7 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
       if (ac.route === null && ac.clearedHdg !== null) turnTo(ac, ac.clearedHdg, dt);
       if (alongRunway(idx, ac.pos) > 1500 && !ac.missedApproachNotified) {
         ac.missedApproachNotified = true;
-        env.notify(`${ac.callsign} 错过进近，请重新引导至 ${idx.def.arrival.iafFix}`, "warn");
+        env.notify(T.event.missedApproach(ac.callsign, idx.def.arrival.iafFix), "warn");
         if (!ac.route) goAround(ac, env);
       }
       return;
@@ -228,7 +229,7 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
       const before = -along;
       if (before <= 0 && (!ac.landCleared || Math.abs(lateralOffset(idx, ac.pos)) > idx.runway.widthM / 2 || ac.altM > elev + 18 || Math.abs(angleDiff(ac.hdg, idx.runway.hdg)) > 10 || ac.gs - windComponent(ac, env) > kt(getType(ac.typeId).vappKt + 15))) { goAround(ac, env); return; }
 
-      // 已飞越跑道入口：给过落地许可就接地，否则复飞
+      // Past the threshold: touch down if cleared to land, otherwise go around
       if (before <= -250) {
         const stable = Math.abs(lateralOffset(idx, ac.pos)) <= idx.runway.widthM / 2 &&
           ac.altM <= elev + 15 && Math.abs(angleDiff(ac.hdg, idx.runway.hdg)) <= 10;
@@ -268,9 +269,9 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
       ac.gs = Math.max(emergency ? 0 : kt(10), ac.gs - deceleration * dt);
       turnTo(ac, idx.runway.hdg, dt);
       ac.altM = elev;
-      if (emergency && !ac.blockedBy) env.addViolation(ac, `与 ${obstacle.callsign} 跑道冲突，紧急制动`, 15);
-      ac.blockedBy = emergency ? `等待 ${obstacle.callsign} 清空` : null;
-      // 滑跑：沿跑道方向推进（不能只做投影，否则位置永远不动）
+      if (emergency && !ac.blockedBy) env.addViolation(ac, T.event.emergencyBrake(obstacle.callsign), 15);
+      ac.blockedBy = emergency ? T.ground.waitClear(obstacle.callsign) : null;
+      // Landing roll: advance along the runway (projecting alone would never move the aircraft)
       const along = Math.max(0, alongRunway(idx, ac.pos)) + ac.gs * dt;
       const lateral = lateralOffset(idx, ac.pos) * Math.exp(-dt / 2);
       ac.pos = {
@@ -280,7 +281,7 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
       let exit = ac.exitNodeId
         ? idx.exitsByDistance.find((e) => e.node === ac.exitNodeId) ?? null
         : pickExit(idx, along, ac.gs);
-      if (exit && along > exit.atM + 5) { ac.exitNodeId = null; exit = pickExit(idx, along, ac.gs); env.say("TWR", ac.callsign, "已错过指定出口，继续滑跑至下一可用出口"); }
+      if (exit && along > exit.atM + 5) { ac.exitNodeId = null; exit = pickExit(idx, along, ac.gs); env.say("TWR", ac.callsign, T.radio.missedExit); }
       if (exit && along >= exit.atM - 35 && along <= exit.atM + 5 && ac.gs <= kt(12) && !emergency) {
         const clear = idx.def.edges.find((edge) => edge.a === exit.node);
         if (!clear) return;
@@ -291,12 +292,12 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
         ac.groundGoal = "clear";
         ac.standId = ac.standId ?? env.assignStand(ac);
       }
-      if (along > idx.runway.lengthM && ac.gs > 1) env.failShift?.(ac, "滑跑冲出跑道");
+      if (along > idx.runway.lengthM && ac.gs > 1) env.failShift?.(ac, T.event.overrun);
       return;
     }
 
     case "taxi_in": {
-      // 脱离口仍在跑道中心线上，机尾越过道面后才能释放跑道。
+      // The exit node lies on the centreline; the runway is only released once the tail has left the surface.
       if (Math.abs(lateralOffset(idx, ac.pos)) > idx.runway.widthM / 2 + ac.lengthM) env.vacateRunway(ac);
       if (!ac.route) {
         ac.standId = ac.standId ?? env.assignStand(ac);
@@ -312,7 +313,7 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
           ac.phase = "taxi_ready"; ac.route = null; ac.groundGoal = null;
           env.vacateRunway(ac);
           if (env.mode === "assisted") { ac.route = taxiRoute(env, ac, { kind: "taxi", route: "main" }); if (ac.route) { ac.phase = "taxi_in"; ac.groundGoal = "stand"; } }
-          else env.say("TWR", ac.callsign, ac.controller === "GND" ? "跑道已脱离，请求滑行许可" : "跑道已脱离，请求联系地面");
+          else env.say("TWR", ac.callsign, ac.controller === "GND" ? T.radio.vacatedTaxi : T.radio.vacatedContact);
           return;
         }
         const stand = idx.stands.get(ac.standId ?? "");
@@ -409,7 +410,7 @@ export function spawnArrival(env: SimEnv, spec: SpawnSpec): Aircraft {
   const entry = idx.fixes.get(entryName);
   const routeNames = spec.arrivalRoute ?? [idx.def.arrival.iafFix];
   const fixes = routeNames.map((name) => idx.fixes.get(name));
-  if (!entry || fixes.some((fix) => !fix) || fixes.length === 0) throw new Error(`无效进场航路：${entryName} → ${routeNames.join(" → ")}`);
+  if (!entry || fixes.some((fix) => !fix) || fixes.length === 0) throw new Error(T.error.arrivalRoute(entryName, routeNames.join(" → ")));
   const points = [entry.pos, ...fixes.map((fix) => fix!.pos)];
   const type = getType(spec.typeId);
   const ac = baseAircraft(spec, type);
@@ -445,7 +446,7 @@ export function spawnDeparture(env: SimEnv, spec: SpawnSpec): Aircraft | null {
   return ac;
 }
 
-/** 从任意点重新引导到某个航路点 */
+/** Re-route from any position to a waypoint */
 export function routeViaFix(env: SimEnv, ac: Aircraft, fixName: string): boolean {
   const fix = env.idx.fixes.get(fixName);
   if (!fix) return false;

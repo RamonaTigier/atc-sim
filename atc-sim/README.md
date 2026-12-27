@@ -1,106 +1,118 @@
 # Kestrel Approach
 
-浏览器里的全流程机场管制游戏。3D 机场、地面路线工作台、空域排序、席位移交与班次复盘共用同一套仿真状态。
+Ein Lotsenspiel im Browser, das den kompletten Ablauf am Flughafen abdeckt. 3D-Ansicht, Rollroutenplaner, Staffelung im Luftraum, Übergaben und Auswertung nutzen denselben Simulationszustand.
 
-## 运行
+## Starten
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173，同时监听 0.0.0.0，局域网可直接访问
+npm run dev        # http://localhost:5173, nur auf diesem Rechner erreichbar
+npm run dev:lan    # zusätzlich im lokalen Netz erreichbar
 npm run typecheck
-npm run sim:test   # 无头仿真回归（不需要浏览器）
-npm run gameplay:test # 全班次/密集交通/标准模式/模型尺寸回归
-npm run planning:test # 计划排序、真实许可与起飞窗口
-npm run challenge:test # 种子班表与完整挑战班次
-npm run edge:test  # 机位预留、交接与相向合流边界
-npm run experience:test # 请求推进、调度回放、延误归因与飞机姿态
-npm run operations:test # 运行事件、风况限制、策略差异与完整回放
-npm run decisions:test # 窗口余量、无副作用试排、待定边界与采用回放
-npm run control:test # 无线电确认/安全开关/提前移交/连续运动/自动跟车
-npm run control:ui:test # 安全开关、通话、预移交、失败结算与手机布局
-npm run accept     # 类型检查 + 九组逻辑回归（133 项）
-npm run ui:test    # 先启动开发服务器；浏览器交互回归（需 Chrome/Edge）
+npm run sim:test   # Simulation ohne Browser
+npm run gameplay:test # ganze Schichten / dichter Verkehr / Standardmodus / Modellgrößen
+npm run planning:test # Reihenfolge, echte Freigaben und Startfenster
+npm run challenge:test # Flugpläne aus Seeds und komplette Seed-Schichten
+npm run edge:test  # Reservierte Positionen, Übergaben, Grenzfälle beim Einfädeln
+npm run experience:test # Vorspulen, Wiederholung, Verspätungsgründe und Fluglage
+npm run operations:test # Betriebsereignisse, Windgrenzen, Strategieunterschiede, komplette Wiederholung
+npm run decisions:test # Fensterreserve, folgenloser Vergleich, offene Fälle, Übernahme in der Wiederholung
+npm run control:test # Rückmeldung / Schutzschalter / frühe Übergabe / stetige Bewegung / automatisches Folgen
+npm run i18n:test  # Sprachdateien vollständig, Ablauf in beiden Sprachen identisch
+npm run save:test  # Speichern/Laden in jeder Schicht exakt, Kurzschicht mit Übernahme
+npm run save:ui:test # Weiterspielen, Neu beginnen, Neuladen, beschädigte Stände
+npm run control:ui:test # Schutzschalter, Funk, frühe Übergabe, Scheitern, Handy-Layout
+npm run accept     # Typprüfung + alle elf Logikgruppen
+npm run ui:test    # erst den Entwicklungsserver starten; Bedienung im Browser (Chrome/Edge nötig)
 npm run build
 ```
 
-> 开发与预览服务都绑 `0.0.0.0`（见 `vite.config.ts`）：同一局域网的手机 / 另一台机器用 `http://<本机IP>:5173` 即可打开。
-> 如果外部设备连不上，是 Windows 防火墙拦了 node.exe 的入站，放行"专用网络"即可。
+> Der Server läuft absichtlich nur auf `localhost`. Mit `npm run dev:lan` öffnest du ihn für Handy oder zweiten PC im eigenen WLAN: `http://<eigene-IP>:5173`.
+> Kommt das andere Gerät nicht durch, blockiert meist die Windows-Firewall node.exe. Freigabe für „Private Netzwerke“ genügt.
 
-## 操作
+## Sprache
 
-| 操作 | 说明 |
+Deutsch ist voreingestellt, im Startmenü lässt sich Englisch wählen. Die Wahl wird gespeichert, `?lang=en` in der Adresse hat Vorrang. Alle Texte stehen in `src/i18n/de.ts` (Vorlage) und `src/i18n/en.ts`. Fehlt eine Übersetzung, schlägt `npm run typecheck` fehl.
+
+## Bedienung
+
+| Bedienung | Wirkung |
 |---|---|
-| 点击飞机 / 点击标牌 / 点击右侧列表 | 选中航班 |
-| 底部指令条 | 只显示当前阶段可用的管制用语 |
-| E / N | 下达当前高亮的许可 / 选择下个待办航班 |
-| 下一请求 | 无待办时推进至新请求、安全决定或运行事件变化，最多 5 游戏分钟；不会自动许可 |
-| 空格 | 暂停 / 继续（通话同样暂停） |
-| 风险保护 | 开：有风险时拒绝；关：警告且允许放行，实际碰撞或冲出跑道失败。默认关闭并保存偏好 |
-| 1 / 2 / 4 | 时间倍速（1× = 实时，1 现实秒走 1 游戏秒） |
-| F1 / F2 / F3 | 塔台（全场） / 跟机 / 俯瞰 |
-| V / 专注视图 | 桌面扩大机场画面；保留右侧待办与底部许可，地面/雷达/无线电按需打开，偏好自动保存 |
-| Tab | 循环选机 |
-| Esc | 关闭工作台 / 取消选中 |
-| 滚轮 / 拖拽 | 缩放 / 环绕视角 |
-| 布局编辑 | 拖动窗口标题、拖右下角缩放；自动保存，可恢复默认布局 |
-| 画质 / 提示音 | 节能、均衡、精细三档；提示音默认关闭，可手动启用 |
+| Flugzeug / Schild / Liste rechts anklicken | Flug auswählen |
+| Befehlsleiste unten | Zeigt nur Anweisungen, die in der aktuellen Phase möglich sind |
+| E / N | Hervorgehobene Freigabe erteilen / nächste offene Anfrage auswählen |
+| Nächste Anfrage | Springt, wenn nichts offen ist, zur nächsten Anfrage, Sicherheitsentscheidung oder Änderung der Betriebslage, höchstens 5 Spielminuten; erteilt nie selbst Freigaben |
+| Leertaste | Pause / weiter (auch der Funk hält an) |
+| Schutz | An: riskante Freigaben werden abgelehnt. Aus: Warnung, Freigabe möglich, echte Kollision oder Überschießen der Piste beendet die Schicht. Voreingestellt aus, die Wahl wird gespeichert |
+| 1 / 2 / 4 | Zeitraffer (1× = Echtzeit, 1 reale Sekunde = 1 Spielsekunde) |
+| F1 / F2 / F3 | Turm (ganzer Flughafen) / Verfolgen / Von oben |
+| V / Fokus | Vergrößert am Desktop das Flughafenbild. Anfragen rechts und Freigaben unten bleiben, Boden/Radar/Funk öffnest du bei Bedarf; die Wahl wird gespeichert |
+| Tab | Flüge durchschalten |
+| Esc | Fenster schließen / Auswahl aufheben |
+| Mausrad / Ziehen | Zoomen / Ansicht drehen |
+| Layout | Fenster am Titel verschieben, unten rechts skalieren; wird gespeichert, „Zurücksetzen“ stellt den Standard her |
+| Grafik / Ton | Drei Stufen: Sparsam, Mittel, Hoch. Ton ist zunächst aus und lässt sich einschalten |
 
-## 玩法
+## Spielregeln
 
-- **标准进场**：引导 / 空中等待排序 → ILS 进近 → 联系塔台 → 落地 → 脱离 → 联系地面 → 批准滑入机位。
-- **标准离场**：推出 → 等待滑行许可 → 推荐 B 路线或地图规划合法路点 → 跑道外等待 → 联系塔台 → 进跑道 / 起飞 → 移交离场（可提前确认，离地且达到 1500 ft 生效）。
-- **辅助模式**：自动处理常规滑行，保留起降排序和安全约束，适合初次体验。
-- **地面通行**：A / B 双滑行道，同向自动跟车并平滑减速；路口让行，间距恢复后自动继续。A4 补齐西侧出口，四个出口与所有机位连通。满位时，落地机先脱离至等待点，再等待兼容机位。
-- **无线电确认**：发话 → 完整复诵 → 动作生效。同频道排队，不同频道可并行；底部显示进度。接地后即可联系地面，滑行中可预联系塔台。
-- **风险模式**：保护开启时，物理占用、落地预留、尾流、风况、检查与计划约束许可；关闭时显示警告并允许放行，真实碰撞触发失败结算。地面跟车在两种模式均有效。
-- **起飞窗口**：保守估计短五边的剩余时间是否容纳进跑道、滑跑、爬升释放和间隔缓冲，关闭保护时仍显示余量警告；开启保护时也考虑尚未获落地许可的来机。
-- **跑道计划**：点击顶部「跑道计划」加入航班，拖动或用箭头调整顺序，比较预计占用窗口和延误。计划非空时建议按队首放行；已获许可的顺序锁定，复飞会取消原位置。计划不自动下指令。
-- **试排比较**：未承诺航班可用「试排 ↑」预览与前机交换的结果，同时比较累计预计延误、末架释放时间和每架航班的得失。预览不改实际顺序、不写回放记录；点击「采用这个顺序」才进行一次改序。任一方案含待定航班时不计算总量优劣，直接说明等待原因。
-- **进近时间余量**：离场待命时显示约束来机及完整起飞窗口余量，含进跑道/滑跑、爬升释放、2 NM 与 5 秒缓冲。取所有进近来机中最小的余量；可展开查看计算。正余量仍可能被跑道占用、尾流、风况、检查、计划顺序或席位条件阻止，是否拒绝由风险保护开关决定。没有进近来机时明确说明，不显示无限窗口。
-- 落地许可会预留跑道；可通过「取消落地许可」释放。建立进近前落地许可不可用；跑道占用等风险按安全开关决定警告或拒绝，悬停可查看原因。
-- 左侧空域雷达可选择远处的飞机，地面图可点击选机；底部显示当前阶段的下一步提示。
-- 8 个班次覆盖单机进场、地面离场、交汇、高峰、密集波次、黄昏重型机、种子挑战与运行窗口；所有航班处理完成即可提前收班。
-- **运行窗口挑战**：32 游戏分钟、8 架航班。跑道检查提前预告，可点击「利用空档 · 现在检查」提前安排；到计划时刻暂停新的起降许可，已许可飞机完成并清空后再开始检查。倒计时结束自动恢复，可继续安排地面和空中等待。
-- **阵风选择**：运行窗口关的西南阵风持续 4 游戏分钟。按阵风分量与机型检查新的跑道许可；游戏侧风限制为轻型 15、中型 24、重型 28kt，顺风限制 10kt。受限 AT72 可等待，把可用喷气机调整到计划前面。已进入跑道或已获落地许可的航班保留执行窗口。
-- **三向合流挑战**：35 游戏分钟、12 个航班，从 ORVIN / ESTRA / SOVIN 三处入口分层进入。菜单可输入或更换种子，同种子重现相同航班表，最好成绩按种子、规则版本和模式分别保存。
-- 班次按完成量、完整滑入、离场移交、安全和平均延误评级，记录事件复盘与各模式最好成绩。安全复飞本身不扣分。生成受机位占用而推迟也会计入原计划延误。
-- **调度复盘**：逐航班列出实际起降时刻、延误与主要等待类别，给出下一班建议。归因按超出目标后的仿真状态估计，完成航班的分类时间合计与实际延误一致。
-- **回看调度**：结算后重放本班已接受的许可、跑道计划与提前检查操作，固定事件和天气随时间重建。支持播放、暂停、时间轴跳转和逐条操作查看；可以切换镜头和选机，成绩不受回放影响。可导出当前版本的 JSON 调度记录；当前界面暂不支持导入外部记录。
-- **界面**：场景、地图、航班与指令分区；许可区域随内容自动调整，窄屏一次显示一个工作台面板，桌面浮窗布局在窄屏下暂时收起并保留。
-- **场景**：道面分层、草地纹理、林地、服务车辆、机场道路与停车区；飞机显示转弯倾斜、升降姿态、发动机细节和航灯。地形细分修复低角度近景的道面遮挡。
-- **运行可视化**：风袋随模拟风向和风速摆动；检查时地面图与三维跑道出现关闭标记，检查车只在实际关闭期间巡查。暂停与回放跳转使用相同模拟时间。
-- 尾流、制动与目标时刻是游戏参数。详细核验、实现说明及后续物理范围见 [仿真与控制改造](../docs/ATC-PHYSICS-AND-CONTROL.md)。完整差距分析与后续计划见 `../docs/ATC-PLAYABILITY-PLAN.md`。
+- **Anflug im Standardmodus**: Führung / Warteschleife → ILS-Anflug → Turm rufen → Landung → Abrollen → Boden rufen → Rollfreigabe zur Position.
+- **Abflug im Standardmodus**: Pushback → auf Rollfreigabe warten → empfohlene Route B oder eigene Route auf der Karte → Rollhalt → Turm rufen → Aufrollen / Start → Übergabe an den Abflug (vorab bestätigbar, wirksam nach dem Abheben ab 1500 ft).
+- **Modus „Mit Hilfe“**: Normales Rollen läuft automatisch, Reihenfolge und Sicherheitsregeln bleiben. Gut zum Einstieg.
+- **Verkehr am Boden**: Zwei Parallelrollwege A / B. Gleiche Richtung folgt automatisch mit weichem Abbremsen, an Kreuzungen gilt Vorrang, bei genug Abstand geht es von selbst weiter. A4 ergänzt den westlichen Abrollweg, alle vier Abrollwege sind mit allen Positionen verbunden. Sind alle Positionen belegt, verlässt ein gelandetes Flugzeug zuerst die Piste und wartet dann auf einen passenden Platz.
+- **Funk mit Rückmeldung**: Anweisung → vollständige Rückmeldung → Wirkung. Auf derselben Frequenz geht es der Reihe nach, verschiedene Frequenzen laufen parallel, unten siehst du den Fortschritt. Boden lässt sich direkt nach dem Aufsetzen rufen, der Turm schon während des Rollens.
+- **Risiko**: Mit Schutz begrenzen Belegung, reservierte Landungen, Wirbelschleppen, Wind, Kontrollen und Plan die Freigaben. Ohne Schutz gibt es Warnungen, freigeben darfst du trotzdem, eine echte Kollision führt zum Scheitern. Das automatische Folgen am Boden gilt immer.
+- **Startfenster**: Schätzt vorsichtig, ob Aufrollen, Startlauf, Steigflug und Puffer in die verbleibende Zeit bis zum nächsten Anflug passen. Ohne Schutz bleibt die Anzeige als Warnung. Mit Schutz zählen auch Anflüge ohne Landefreigabe.
+- **Pistenplan**: Oben „Pistenplan“ öffnen, Flüge hinzufügen, durch Ziehen oder mit Pfeilen sortieren, Belegung und Verspätung vergleichen. Mit Plan ist der erste Flug dran. Freigegebene Flüge sind gesperrt, Durchstarten löscht den Platz. Der Plan gibt nie selbst Anweisungen.
+- **Vergleich**: Bei noch nicht freigegebenen Flügen zeigt „Vergleich ↑“ das Ergebnis eines Tauschs mit dem Vordermann: Gesamtverspätung, wann die Piste nach dem letzten Flug frei ist, Gewinn und Verlust je Flug. Reihenfolge und Protokoll ändern sich erst mit „Reihenfolge übernehmen“. Enthält eine Variante offene Zeiten, wird keine Summe bewertet, sondern der Wartegrund genannt.
+- **Zeitreserve zum Anflug**: Am Rollhalt siehst du den maßgeblichen Anflug und die Reserve des ganzen Startfensters: Aufrollen/Startlauf, Steigflug, 2 NM und 5 Sekunden Puffer. Es zählt der kleinste Wert aller Flüge im Endanflug, die Rechnung lässt sich aufklappen. Auch bei positiver Reserve können Belegung, Wirbelschleppen, Wind, Kontrolle, Plan oder Zuständigkeit im Weg stehen; ob das zur Ablehnung führt, bestimmt der Schutz. Ohne Anflug wird das klar gesagt und kein unbegrenztes Fenster angezeigt.
+- Eine Landefreigabe reserviert die Piste. „Landefreigabe zurücknehmen“ gibt sie frei. Vor dem Erreichen des Leitstrahls ist keine Landefreigabe möglich. Ob belegte Pisten und andere Risiken warnen oder ablehnen, hängt am Schutz; Gründe stehen im Tooltip.
+- Entfernte Flugzeuge wählst du links im Radar, am Boden auf der Bodenkarte. Unten steht der nächste Schritt zur aktuellen Phase.
+- Die 9 Schichten: einzelne Landung, Abflug am Boden, Kreuzungsverkehr, Kurzschicht, Morgenverkehr, dichte Welle, schwere Jets in der Dämmerung, Seed-Modus und Betriebslage. Sind alle Flüge abgewickelt, endet die Schicht früher.
+- **Übungen** beginnen immer mit Schutz, damit ein Fehler abgelehnt wird und nicht die Schicht beendet. Deine Einstellung für andere Schichten bleibt unberührt.
+- **Kurzschicht „Fliegender Wechsel“**: 7 Flüge in etwa 14 Minuten. Du übernimmst mitten im Betrieb, das Spiel startet dafür pausiert. Was der Vorgänger getan hat, zählt nicht in deine Wertung. Um 12:08 Uhr ist eine Pistenkontrolle geplant. Wer sie nach der Ankündigung in eine Lücke vorzieht, spart Verspätung.
+- **Spielstände**: Laufende Schichten werden alle 10 Sekunden, beim Beenden und beim Schließen der Seite im Browser gespeichert, je Schicht und Seed ein Stand. Das Menü bietet dann „Weiterspielen“ und „Neu beginnen“, geladen wird immer pausiert. Eine beendete Schicht löscht ihren Stand. Passt ein Stand nach einer Spieländerung nicht mehr, wird das gemeldet und er wird entfernt. Per Link geöffnete Schichten (`?level=…`) speichern nicht.
+- **Härtetest Betriebslage**: 32 Spielminuten, 8 Flüge. Die Pistenkontrolle wird angekündigt und lässt sich mit „Lücke nutzen · jetzt kontrollieren“ vorziehen. Zum geplanten Zeitpunkt gibt es keine neuen Starts und Landungen, freigegebene Flüge räumen die Piste, dann beginnt die Kontrolle. Danach geht es automatisch weiter; Rollen und Warteschleifen sind währenddessen möglich.
+- **Böen**: In dieser Schicht dauern die Böen aus Südwest 4 Spielminuten. Neue Pistenfreigaben werden nach Böenanteil und Typ geprüft: Seitenwind leicht 15, mittel 24, schwer 28 kt, Rückenwind 10 kt. Eine betroffene AT72 kann warten, verfügbare Jets ziehst du im Plan vor. Flüge auf der Piste oder mit Landefreigabe behalten ihr Fenster.
+- **Härtetest Drei Ströme**: 35 Spielminuten Verkehr, 12 Flüge aus ORVIN / ESTRA / SOVIN auf getrennten Höhen. Im Menü lässt sich der Seed eingeben oder wechseln. Gleicher Seed ergibt denselben Flugplan, Bestwerte werden je Seed, Regelversion und Modus gespeichert.
+- Bewertet werden Umfang, erreichte Positionen, Übergaben, Sicherheit und mittlere Verspätung. Ereignisse und Bestwerte je Modus werden festgehalten. Sicheres Durchstarten kostet nichts. Auch Verspätung durch belegte Positionen zählt gegen den ursprünglichen Plan.
+- **Auswertung**: Tatsächliche Zeiten, Verspätung und Hauptgrund je Flug, dazu ein Tipp für die nächste Schicht. Die Gründe werden aus dem Zustand nach Überschreiten der Sollzeit geschätzt, ihre Summe entspricht bei erledigten Flügen der echten Verspätung.
+- **Wiederholung**: Spielt nach der Schicht alle angenommenen Freigaben, Planänderungen und vorgezogenen Kontrollen ab, feste Ereignisse und Wetter entstehen neu. Abspielen, Pause, Sprung auf der Zeitleiste und Einzelschritte sind möglich, Kamera und Auswahl frei. Dein Ergebnis bleibt unberührt. Das Protokoll lässt sich als JSON exportieren, ein Import ist noch nicht vorgesehen.
+- **Oberfläche**: Szene, Karten, Flüge und Anweisungen haben eigene Bereiche. Der Freigabebereich passt sich dem Inhalt an. Auf schmalen Bildschirmen ist immer nur ein Bereich offen, das Fensterlayout vom Desktop bleibt gespeichert.
+- **Szene**: Mehrschichtige Beläge, Grasstruktur, Waldstücke, Servicefahrzeuge, Straßen und Parkplätze. Flugzeuge neigen sich in Kurven, zeigen Steig- und Sinkfluglage, Triebwerksdetails und Lichter. Unterteiltes Gelände verhindert, dass Gras aus flachem Blickwinkel den Belag überdeckt.
+- **Sichtbarer Betrieb**: Der Windsack folgt Richtung und Stärke des simulierten Winds. Bei Kontrollen erscheinen Sperrzeichen auf Karte und Piste, das Fahrzeug fährt nur während der echten Sperrung. Pause und Sprünge in der Wiederholung nutzen dieselbe Simulationszeit.
+- Wirbelschleppen, Bremswerte und Sollzeiten sind Spielparameter. Prüfung, Umsetzung und weitere Physik: [Simulation und Steuerung](../docs/ATC-PHYSICS-AND-CONTROL.md). Lückenanalyse und weiterer Plan: `../docs/ATC-PLAYABILITY-PLAN.md`.
 
-## 目录
+## Verzeichnisse
 
-视觉样板包括按机型长度构图的跟机镜头、局部精细阴影、天空环境反射、按世界尺度铺设的道面纹理与轮迹、航站楼分格玻璃与机位标牌，以及飞机曲面座舱、涂装和翼面/起落架细节。昼/暮/夜照明按创建场景时的游戏时刻选取；本轮尚未加入跨时段连续过渡或新的夜间关卡。
+Zum Grafikstandard gehören eine Verfolgerkamera passend zur Flugzeuglänge, feine lokale Schatten, Himmelsspiegelungen, maßstäbliche Beläge mit Reifenspuren, gegliedertes Terminalglas mit Positionsschildern sowie gewölbte Cockpits, Lackierungen, Flügel- und Fahrwerksdetails. Tag-, Dämmerungs- und Nachtlicht richten sich nach der Spielzeit beim Erzeugen der Szene. Fließende Übergänge und neue Nachtschichten fehlen noch.
 
-节能档及调试 `lite=1` 关闭环境反射、道面凹凸/粗糙度贴图和阴影，保留基础表面、标线与必要灯光。均衡/精细档展示完整样板；切换时释放旧天空与反射资源。
+Die Stufe „Sparsam“ und der Testparameter `lite=1` schalten Spiegelungen, Relief- und Rauheitstexturen sowie Schatten ab. Grundflächen, Markierungen und nötige Lichter bleiben. „Mittel“ und „Hoch“ zeigen alles. Beim Wechsel werden alte Himmels- und Spiegelungsdaten freigegeben.
 
 ```
-src/sim/      纯逻辑仿真（10Hz 定步长，禁止 import three/react）
-src/data/     机场与关卡数据（加内容看 ../docs/CONTENT-GUIDE.md）
-src/views/    three.js 场景
-src/ui/       React 界面
-scripts/      无头回归测试
+src/sim/      reine Simulationslogik (10 Hz, fester Schritt, three/react verboten)
+src/data/     Flughäfen und Schichten (Inhalte hinzufügen: ../docs/CONTENT-GUIDE.md)
+src/i18n/     Texte auf Deutsch und Englisch
+src/views/    three.js-Szene
+src/ui/       React-Oberfläche
+scripts/      Tests ohne Browser
 ```
 
-## 调试参数
+## Testparameter
 
-`?level=tutorial&fast=540&bot=1&lite=1&view=tower` —— 详见 `../docs/CONTENT-GUIDE.md` §3。
+`?level=tutorial&fast=540&bot=1&lite=1&view=tower`, Details in `../docs/CONTENT-GUIDE.md` §3.
 
-默认 URL 调试使用辅助模式；加 `&mode=standard` 检查手动滑行与移交流程；`&safety=guarded` 可显式启用风险拒绝。`bot=1` 只在快进阶段执行，正常游玩不会持续替玩家管制。
+Per URL startet standardmäßig der Modus „Mit Hilfe“. `&mode=standard` prüft Rollfreigaben und Übergaben von Hand, `&safety=guarded` schaltet den Schutz ein, `&lang=en` zeigt Englisch. `bot=1` steuert nur beim Vorspulen, im normalen Spiel übernimmt niemand für dich.
 
-同种子挑战：`?level=seed-challenge&seed=KESTREL-2026&mode=standard`。快进和机器人用于检查，分享正常挑战时无需加这两个参数。
+Schicht mit festem Seed: `?level=seed-challenge&seed=KESTREL-2026&mode=standard`. Vorspulen und Bot sind nur zum Prüfen da. Zum Teilen einer Herausforderung brauchst du sie nicht.
 
-浏览器回归可指定服务器地址：`npm run ui:test -- http://localhost:5174`。包含完整手动进离场、地图节点规划、持久成绩与视觉截图，可能需要数分钟；截图保存在 `.tmp/`。非默认位置的浏览器可用环境变量 `CHROME_PATH` 指定。
+Browsertests nehmen eine Adresse als Argument: `npm run ui:test -- http://localhost:5174`. Sie umfassen kompletten Anflug und Abflug von Hand, Routenplanung auf der Karte, gespeicherte Ergebnisse und Screenshots und dauern einige Minuten. Bilder liegen in `.tmp/`. Liegt der Browser woanders, hilft die Umgebungsvariable `CHROME_PATH`.
 
-跑道计划与种子界面回归：`node scripts/planning-ui-test.mjs http://localhost:5174`。
+Pistenplan und Seeds: `node scripts/planning-ui-test.mjs http://localhost:5174`.
 
-新界面与回放回归：`npm run experience:ui:test -- http://localhost:5174`。包含完整手动进场、快进到请求、记录导出、回放往返、画质与提示音、桌面/窄屏操作，以及跟机道面的实际像素检查。
+Bedienung und Wiederholung: `npm run experience:ui:test -- http://localhost:5174`. Enthält einen Anflug von Hand, Vorspulen, Export, Wechsel in die Wiederholung und zurück, Grafik und Ton, Desktop und schmale Ansicht sowie eine Pixelprüfung des Belags in der Verfolgeransicht.
 
-运行事件界面回归：`npm run operations:ui:test -- http://localhost:5174`。包含八关菜单、提前检查、倒计时恢复、受风限制与排队原因、运行复盘及桌面/窄屏布局。
+Betriebsereignisse: `npm run operations:ui:test -- http://localhost:5174`. Enthält das Menü mit allen Schichten, vorgezogene Kontrolle, automatische Freigabe nach dem Countdown, Windgrenzen und Wartegründe, Rückblick sowie Desktop- und schmales Layout.
 
-调度决策界面回归：`npm run decisions:ui:test -- http://localhost:5174`。包含真实班次试排/采用/回放、重轻型尾流代价、待定与锁定、正负窗口、正余量下的侧风限制，以及三尺寸中展开计算与手机直接采用操作。重轻型固定对比画面使用隔离的暂停测试场景。
+Entscheidungen: `npm run decisions:ui:test -- http://localhost:5174`. Enthält Vergleich/Übernahme/Wiederholung in einer echten Schicht, Kosten der Wirbelschleppen zwischen schwer und leicht, offene und gesperrte Fälle, positive und negative Fenster, Seitenwindgrenze trotz positiver Reserve, aufgeklappte Rechnung in drei Größen und Übernahme am Handy. Der feste Vergleich schwer/leicht nutzt eine eigene, pausierte Testszene.
 
-视觉与专注视图验收：`npm run visual:ui:test -- http://localhost:5174`。包含实际场景占比、工具与许可可达性、视图偏好、窄屏切换和多时段截图。夜间图使用隔离照明场景，不代表已新增夜间关卡；无头软件渲染耗时不代表目标设备帧率。
+Grafik und Fokus-Ansicht: `npm run visual:ui:test -- http://localhost:5174`. Enthält den tatsächlichen Bildanteil der Szene, erreichbare Werkzeuge und Freigaben, gespeicherte Ansicht, Wechsel auf schmale Bildschirme und Screenshots zu mehreren Tageszeiten. Nachtbilder stammen aus einer eigenen Lichtszene, es gibt noch keine Nachtschicht. Zeiten beim Software-Rendern sagen nichts über die Bildrate auf Zielgeräten aus.

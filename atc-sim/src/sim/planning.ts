@@ -5,6 +5,7 @@ import { departurePreparationSec, departureWindow, wakeSeparationSec } from "./r
 import type { Aircraft } from "./types";
 import { ft, kt } from "./units";
 import { dist } from "./vec";
+import { T } from "../i18n";
 
 export type PlanChangeResult = { ok: true } | { ok: false; reason: string };
 
@@ -38,7 +39,7 @@ export function summarizePlan(entries: RunwayPlanEntry[]): RunwayPlanEstimate {
   return { totalDelaySec: complete ? known.reduce((sum, entry) => sum + entry.delaySec!, 0) : null,
     lastClearAt: complete ? Math.max(...known.map((entry) => entry.clearAt!)) : null,
     known: known.length, total: entries.length,
-    waitReason: complete ? null : entries.find((entry) => entry.useAt === null || entry.clearAt === null || entry.delaySec === null)?.waitReason ?? "先加入航班，再比较顺序" };
+    waitReason: complete ? null : entries.find((entry) => entry.useAt === null || entry.clearAt === null || entry.delaySec === null)?.waitReason ?? T.plan.empty };
 }
 
 /** A completed runway movement is removed even if the aircraft remains in the sector. */
@@ -52,18 +53,18 @@ function committed(ac: Aircraft): boolean {
 }
 
 function pendingReason(ac: Aircraft, env: SimEnv): string {
-  if (ac.airHolding) return "等待解除空中等待，直飞后可重新估时";
-  if (ac.holding) return "等待继续滑行";
+  if (ac.airHolding) return T.plan.airHolding;
+  if (ac.holding) return T.plan.holding;
   if (ac.blockedBy) return ac.blockedBy;
-  if (committed(ac)) return ac.kind === "arr" ? "已获落地许可，顺序已锁定" : "已进入跑道，顺序已锁定";
-  if (ac.phase === "parked") return "等待推出与滑行";
-  if (ac.phase === "pushback") return "推出中，随后申请滑行";
-  if (ac.phase === "taxi_ready") return "等待滑行许可";
-  if (ac.phase === "taxi_out") return "滑向跑道外等待点";
-  if (ac.phase === "hold_short") return env.mode === "standard" && ac.controller !== "TWR" ? "等待联系塔台" : "等待起飞许可";
-  if (ac.phase === "arrival") return "等待引导与进近许可";
-  if (!ac.approach?.established) return "等待建立进近";
-  return env.mode === "standard" && ac.controller !== "TWR" ? "等待联系塔台" : "等待落地许可";
+  if (committed(ac)) return ac.kind === "arr" ? T.plan.lockedArr : T.plan.lockedDep;
+  if (ac.phase === "parked") return T.plan.parked;
+  if (ac.phase === "pushback") return T.plan.pushback;
+  if (ac.phase === "taxi_ready") return T.plan.taxiReady;
+  if (ac.phase === "taxi_out") return T.plan.taxiOut;
+  if (ac.phase === "hold_short") return env.mode === "standard" && ac.controller !== "TWR" ? T.plan.contactTower : T.plan.takeoff;
+  if (ac.phase === "arrival") return T.plan.arrival;
+  if (!ac.approach?.established) return T.plan.notEstablished;
+  return env.mode === "standard" && ac.controller !== "TWR" ? T.plan.contactTower : T.plan.landing;
 }
 
 function taxiRemainingSec(ac: Aircraft, env: SimEnv): number | null {
@@ -160,8 +161,8 @@ export class RunwayPlanner {
   add(env: SimEnv, aircraftId: string): PlanChangeResult {
     this.sync(env);
     const ac = env.aircraftList().find((item) => item.id === aircraftId);
-    if (!ac || !isRunwayCandidate(ac)) return { ok: false, reason: "只有尚未使用跑道的进离场飞机可加入计划" };
-    if (this.order.includes(aircraftId)) return { ok: false, reason: `${ac.callsign} 已在跑道计划中` };
+    if (!ac || !isRunwayCandidate(ac)) return { ok: false, reason: T.plan.candidateOnly };
+    if (this.order.includes(aircraftId)) return { ok: false, reason: T.plan.already(ac.callsign) };
     this.order.push(aircraftId);
     this.observed.set(aircraftId, { phase: ac.phase, missed: ac.missedApproachNotified });
     this.sync(env);
@@ -171,8 +172,8 @@ export class RunwayPlanner {
   remove(env: SimEnv, aircraftId: string): PlanChangeResult {
     this.sync(env);
     const ac = env.aircraftList().find((item) => item.id === aircraftId);
-    if (!this.order.includes(aircraftId)) return { ok: false, reason: "飞机未在跑道计划中" };
-    if (ac && committed(ac)) return { ok: false, reason: `${ac.callsign} 已获许可，先取消落地许可或完成跑道使用` };
+    if (!this.order.includes(aircraftId)) return { ok: false, reason: T.plan.notPlanned };
+    if (ac && committed(ac)) return { ok: false, reason: T.plan.committed(ac.callsign) };
     this.order = this.order.filter((id) => id !== aircraftId);
     this.observed.delete(aircraftId);
     return { ok: true };
@@ -181,12 +182,12 @@ export class RunwayPlanner {
   move(env: SimEnv, aircraftId: string, direction: -1 | 1): PlanChangeResult {
     this.sync(env);
     const index = this.order.indexOf(aircraftId), target = index + direction;
-    if (direction !== -1 && direction !== 1) return { ok: false, reason: "计划只能前移或后移一位" };
-    if (index < 0) return { ok: false, reason: "飞机未在跑道计划中" };
-    if (target < 0 || target >= this.order.length) return { ok: false, reason: "已到计划边界" };
+    if (direction !== -1 && direction !== 1) return { ok: false, reason: T.plan.oneStep };
+    if (index < 0) return { ok: false, reason: T.plan.notPlanned };
+    if (target < 0 || target >= this.order.length) return { ok: false, reason: T.plan.edge };
     const byId = new Map(env.aircraftList().map((ac) => [ac.id, ac]));
     if (committed(byId.get(aircraftId)!) || committed(byId.get(this.order[target]!)!)) {
-      return { ok: false, reason: "已获落地许可或进入跑道的飞机顺序已锁定" };
+      return { ok: false, reason: T.plan.locked };
     }
     [this.order[index], this.order[target]] = [this.order[target]!, this.order[index]!];
     return { ok: true };
@@ -206,8 +207,8 @@ export class RunwayPlanner {
     if (committed(ac) || !this.order.length || this.order[0] === ac.id) return undefined;
     const first = env.aircraftList().find((item) => item.id === this.order[0])!;
     return this.order.includes(ac.id)
-      ? `跑道计划先安排 ${first.callsign}，请等待或调整顺序`
-      : `跑道计划先安排 ${first.callsign}，请先加入计划并调整顺序`;
+      ? T.plan.waitOrReorder(first.callsign)
+      : T.plan.addFirst(first.callsign);
   }
 
   snapshot(env: SimEnv): RunwayPlanEntry[] {
@@ -230,9 +231,9 @@ export class RunwayPlanner {
       const ownLocked = committed(ac);
       let reason = pendingReason(ac, env);
       const window = departureWindow(env, ac);
-      if (index && !ownLocked) reason = `等待计划前机 ${previousCallsign} · ${reason}`;
+      if (index && !ownLocked) reason = T.plan.waitPrevious(previousCallsign, reason);
       if (window && index === 0) {
-        reason = `${window.callsign} 即将到达，起飞窗口不足；${ac.phase === "lineup" ? "先引导来机等待或复飞" : "先安排来机落地或引导其等待"}`;
+        reason = T.plan.windowShort(window.callsign, ac.phase === "lineup");
       } else if (readyAt !== null && previousClearAt !== null) {
         const wakeAt = previousUse ? previousUse.at + wakeSeparationSec(previousUse.typeId, ac.typeId) : env.time;
         const baseRunwayAt = Math.max(readyAt, previousClearAt, wakeAt);
@@ -240,8 +241,8 @@ export class RunwayPlanner {
         const runwayAt = operational?.at ?? baseRunwayAt;
         if (index === 0 && runwayAt > readyAt + .5 && !ownLocked) {
           reason = wakeAt > Math.max(readyAt, previousClearAt)
-            ? `等待 ${previousUse!.callsign} 尾流间隔 · ${reason}`
-            : `等待当前飞机脱离跑道 · ${reason}`;
+            ? T.plan.waitWake(previousUse!.callsign, reason)
+            : T.plan.waitVacate(reason);
         }
         if (operational?.reason) reason = operational.reason + reason;
         occupyAt = runwayAt;
@@ -249,7 +250,7 @@ export class RunwayPlanner {
         clearAt = useAt + (ac.kind === "arr" ? arrivalClearanceSec(ac, env) : 100 / (ft(getType(ac.typeId).climbFpm) / 60));
         if (inspectionStarts) env.operations?.deferForecastInspections(env, inspectionStarts, occupyAt, clearAt);
       } else if (previousClearAt === null && stoppedOccupant) {
-        reason = `等待 ${stoppedOccupant.callsign} ${stoppedOccupant.holding ? "继续脱离" : "解除地面阻塞"}；跑道释放时间待定`;
+        reason = T.plan.blocked(stoppedOccupant.callsign, stoppedOccupant.holding);
       }
       previousClearAt = clearAt;
       previousUse = useAt === null ? null : { callsign: ac.callsign, typeId: ac.typeId, at: useAt };

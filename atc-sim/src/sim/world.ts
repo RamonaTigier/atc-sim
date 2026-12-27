@@ -13,6 +13,7 @@ import { releaseGround } from "./ground";
 import { RunwayPlanner, type PlanChangeResult } from "./planning";
 import { runwayBlockReason, runwayTraffic, type RunwayUse } from "./runway";
 import { delayReason, emptyDelays } from "./debrief";
+import { botTick } from "./bot";
 import type { JournalAction, PlanEdit, ReplayRecord } from "./journal";
 import type { Aircraft, Command, CommandOption, CommandResult, ControlMode, LevelDef, MovementReport, RadioLine, SafetyMode, Seat, SimEvent, SimState } from "./types";
 import { dist, dot, sub } from "./vec";
@@ -20,6 +21,7 @@ import { OperationsManager, inspectionVehiclePose } from "./operations";
 import { findAirConflicts, findCollision, findParkedToRemove, findSectorViolations } from "./safety";
 
 import { TICK, TIME_SCALE } from "./constants";
+import { T } from "../i18n";
 export { TICK, TIME_SCALE };
 
 export class World implements SimEnv {
@@ -34,6 +36,8 @@ export class World implements SimEnv {
   readonly operations: OperationsManager;
 
   time = 0;
+  /** Moment the player takes control. Later than 0 only for shifts with a handover. */
+  readonly startedAt: number;
   dt = TICK;
   windDirDeg: number;
   windKt: number;
@@ -67,18 +71,18 @@ export class World implements SimEnv {
     this.idx = buildAirport(getAirport(level.airportId), level.runwayId);
     const callsigns = new Set<string>();
     for (const flight of level.flights) {
-      if (!Number.isFinite(flight.atMin) || flight.atMin < 0 || callsigns.has(flight.callsign)) throw new Error(`无效航班计划：${flight.callsign}`);
+      if (!Number.isFinite(flight.atMin) || flight.atMin < 0 || callsigns.has(flight.callsign)) throw new Error(T.error.flightPlan(flight.callsign));
       callsigns.add(flight.callsign);
       this.reports.set(flight.callsign, { callsign: flight.callsign, aircraftId: null, kind: flight.kind, typeId: flight.typeId,
         targetAt: flight.atMin * 60 + (flight.kind === "arr" ? 7 : 8) * 60, actualAt: null, serviced: false, transferred: false, closed: false, delays: emptyDelays() });
       const type = getType(flight.typeId);
       if (flight.kind === "dep" && flight.standId) {
         const stand = this.idx.stands.get(flight.standId);
-        if (!stand || type.wake === "H" && stand.size !== "L") throw new Error(`${flight.callsign} 的机位 ${flight.standId} 与机型不兼容`);
+        if (!stand || type.wake === "H" && stand.size !== "L") throw new Error(T.error.standType(flight.callsign, flight.standId));
       }
       if (flight.kind === "arr") {
         const names = [flight.entryFix ?? this.idx.def.arrival.entryFix, ...(flight.arrivalRoute ?? [this.idx.def.arrival.iafFix])];
-        if (names.some((name) => !this.idx.fixes.has(name)) || flight.arrivalRoute?.length === 0) throw new Error(`${flight.callsign} 的进场航路无效`);
+        if (names.some((name) => !this.idx.fixes.has(name)) || flight.arrivalRoute?.length === 0) throw new Error(T.error.route(flight.callsign));
       }
     }
     this.windDirDeg = level.wind.dirDeg;
@@ -87,6 +91,23 @@ export class World implements SimEnv {
     this.operations = new OperationsManager(level);
     this.rng = new Rng(level.seed ? challengeSeedHash(level.seed) : level.id.length * 7919 + level.flights.length * 104729);
     this.mode = options.mode ?? "assisted";
+    this.startedAt = this.runPredecessor();
+  }
+
+  /** Deterministic, so replays and saved games reproduce the same situation. */
+  private runPredecessor(): number {
+    const handover = this.level.handover;
+    if (!handover) return 0;
+    if (!(handover.predecessorUntilMin >= 0 && handover.atMin >= handover.predecessorUntilMin && handover.atMin < this.level.durationMin)) throw new Error(T.error.handover(this.level.id));
+    const recording = this.recording;
+    this.recording = false;
+    this.safetyMode = "guarded";
+    const ticks = Math.round(handover.atMin * 60 / TICK), botTicks = Math.round(handover.predecessorUntilMin * 60 / TICK);
+    for (let i = 0; i < ticks; i++) { this.step(); if (i % 20 === 0 && i < botTicks) botTick(this); }
+    this.recording = recording;
+    this.safetyMode = this.initialSafetyMode;
+    this.systemLine(T.event.handover);
+    return this.time;
   }
 
   // ---------- SimEnv ----------
@@ -117,8 +138,8 @@ export class World implements SimEnv {
     this.recordMovement(ac);
     this.lastRunwayUse = { callsign: ac.callsign, typeId: ac.typeId, at: this.time };
     this.score.totalDelaySec += Math.max(0, this.time - ac.scheduledMovementAt);
-    this.event(ac, "landing", "落地，等待脱离与滑入", 12);
-    this.notify(`${ac.callsign} 落地`, "warn");
+    this.event(ac, "landing", T.event.landing, 12);
+    this.notify(T.event.landed(ac.callsign), "warn");
   }
 
   countTakeoff(ac: Aircraft): void {
@@ -128,24 +149,24 @@ export class World implements SimEnv {
     this.recordMovement(ac);
     this.lastRunwayUse = { callsign: ac.callsign, typeId: ac.typeId, at: this.time };
     this.score.totalDelaySec += Math.max(0, this.time - ac.scheduledMovementAt);
-    this.event(ac, "takeoff", "起飞", 6);
-    this.notify(`${ac.callsign} 起飞`, "warn");
+    this.event(ac, "takeoff", T.event.takeoff, 6);
+    this.notify(T.event.tookOff(ac.callsign), "warn");
   }
 
   countGoAround(ac: Aircraft): void {
     this.score.goArounds += 1;
-    this.event(ac, "goAround", "执行安全复飞，请重新引导", 0);
+    this.event(ac, "goAround", T.event.goAround, 0);
   }
 
   countService(ac: Aircraft): void {
     const report = this.reports.get(ac.callsign); if (report) report.serviced = true;
     this.score.serviced += 1;
-    this.event(ac, "service", `到达机位 ${ac.standId}，服务完成`, 4);
+    this.event(ac, "service", T.event.service(ac.standId), 4);
   }
 
   countHandoff(ac: Aircraft): void {
     if (ac.controller === "DEP") { this.score.departuresTransferred += 1; const report = this.reports.get(ac.callsign); if (report) report.transferred = true; }
-    this.event(ac, "handoff", `移交 ${ac.controller}`, 0);
+    this.event(ac, "handoff", T.event.handoff(ac.controller), 0);
   }
 
   operationEvent(text: string): void {
@@ -177,7 +198,7 @@ export class World implements SimEnv {
   addViolation(ac: Aircraft, reason: string, points: number): void {
     this.score.violations += 1;
     this.event(ac, "violation", reason, -points);
-    this.notify(`${ac.callsign} ${reason}`, "danger");
+    this.notify(`${ac.callsign}: ${reason}`, "danger");
   }
 
   occupyRunway(ac: Aircraft): void {
@@ -198,15 +219,15 @@ export class World implements SimEnv {
     return null;
   }
 
-  /** 推出清空机位前持续占用；进场机在滑入期间预留机位。 */
+  /** Departures occupy a stand until pushback has cleared it; arrivals reserve theirs while taxiing in. */
   private occupiesStand(ac: Aircraft): boolean {
     if (ac.phase === "done") return false;
     if (ac.kind === "dep") {
       const stand = this.idx.stands.get(ac.standId ?? "");
       if (ac.phase === "parked" || ac.phase === "pushback" || ac.phase === "taxi_ready") return true;
       if (ac.phase !== "taxi_out" || !stand) return false;
-      // 入位与出位共享 ST→AP→B 走廊。离场机尾清空整段走廊后才释放机位，
-      // 避免到达机在 B 口迎面堵住仍停在 AP 的离场机。
+      // Inbound and outbound traffic share the ST→AP→B corridor. A stand is released once the departing tail has cleared all of it,
+      // so an arrival cannot meet a departure still waiting at AP head-on.
       const apronId = this.idx.adjacency.get(stand.node)?.find((edge) => this.idx.nodes.get(edge.to)?.kind === "apron")?.to;
       const joinId = this.idx.adjacency.get(apronId ?? "")?.find((edge) => this.idx.nodes.get(edge.to)?.kind === "taxi")?.to;
       const join = this.idx.nodes.get(joinId ?? "")?.pos;
@@ -228,7 +249,7 @@ export class World implements SimEnv {
     this.runwayPlan.sync(this);
   }
 
-  // ---------- 主循环 ----------
+  // ---------- Main loop ----------
 
   step(): void {
     if (this.status !== "running") return;
@@ -251,12 +272,12 @@ export class World implements SimEnv {
 
     if (this.time >= this.level.durationMin * 60) {
       this.status = "finished";
-      this.systemLine("班次结束");
+      this.systemLine(T.event.shiftOver);
     } else if (this.spawnedFlights.size === this.level.flights.length &&
       this.score.serviced + this.score.takeoffs >= this.level.flights.length &&
       (this.mode === "assisted" || this.aircraftList().every((ac) => ac.kind === "arr" || ac.controller === "DEP"))) {
       this.status = "finished";
-      this.systemLine(this.level.lesson ? "训练目标完成，班次提前结束" : "本班全部航班处理完成，提前收班");
+      this.systemLine(this.level.lesson ? T.event.lessonDone : T.event.allDone);
     }
   }
 
@@ -284,7 +305,7 @@ export class World implements SimEnv {
           continue;
         }
         this.aircraft.set(ac.id, ac);
-        this.systemLine(`${ac.callsign}（${getType(ac.typeId).name}）停在机位 ${ac.standId}`);
+        this.systemLine(T.event.parkedAt(ac.callsign, getType(ac.typeId).name, ac.standId));
       } else {
         const ac = spawnArrival(this, {
           id,
@@ -299,9 +320,9 @@ export class World implements SimEnv {
           initialSpeedKt: f.initialSpeedKt,
         });
         this.aircraft.set(ac.id, ac);
-        this.systemLine(`${ac.callsign}（${getType(ac.typeId).name}）进场，距场 ${Math.round(distanceToThreshold(this.idx, ac.pos) / 1000)} 公里`);
+        this.systemLine(T.event.inbound(ac.callsign, getType(ac.typeId).name, Math.round(distanceToThreshold(this.idx, ac.pos) / 1000)));
       }
-      // 目标时刻取计划请求时刻，避免机位/在管上限造成的生成延误被抹掉。
+      // The target time follows the planned request, so delays caused by occupied stands or the traffic cap still count.
       const spawned = this.aircraft.get(id);
       if (spawned) { spawned.scheduledMovementAt = f.atMin * 60 + (f.kind === "arr" ? 7 : 8) * 60; this.reports.get(f.callsign)!.aircraftId = id; }
       this.spawnedFlights.add(flightIndex);
@@ -330,8 +351,8 @@ export class World implements SimEnv {
       if (this.time >= p.commitAt - 1e-6) {
         ac.pendingClearance = null;
         const result = executeCommand(this, ac, p.command);
-        if (!result.ok) { this.systemLine(`${ac.callsign} 指令未生效：${result.reason}`); this.notify(`${ac.callsign}：${result.reason}`, "danger"); }
-        else if (result.warning) this.notify(`${ac.callsign}：${result.warning}`, "warn");
+        if (!result.ok) { this.systemLine(T.event.notExecuted(ac.callsign, result.reason)); this.notify(`${ac.callsign}: ${result.reason}`, "danger"); }
+        else if (result.warning) this.notify(`${ac.callsign}: ${result.warning}`, "warn");
       }
     }
   }
@@ -344,7 +365,7 @@ export class World implements SimEnv {
       const last = this.violationCooldown.get(c.key) ?? -999;
       if (this.time - last <= 90) continue;
       this.violationCooldown.set(c.key, this.time);
-      this.addViolation(c.a, `与 ${c.b.callsign} 失去间隔`, 15);
+      this.addViolation(c.a, T.event.lostSeparation(c.b.callsign), 15);
     }
   }
 
@@ -354,23 +375,23 @@ export class World implements SimEnv {
     if (inspection) {
       const vehicle = inspectionVehiclePose(inspection, this.time);
       const hit = aircraft.find((ac) => hitsGroundObstacle(ac, vehicle, this.idx.def.elevationM));
-      if (hit) { this.failShift(hit, "与跑道检查车发生碰撞"); return; }
+      if (hit) { this.failShift(hit, T.event.hitVehicle); return; }
     }
     const pair = findCollision(aircraft);
-    if (pair) this.failShift(pair[0], `与 ${pair[1].callsign} 发生碰撞`);
+    if (pair) this.failShift(pair[0], T.event.collision(pair[1].callsign));
   }
 
   failShift(ac: Aircraft, reason: string): void {
     if (this.status !== "running") return;
-    this.failureReason = `${ac.callsign} ${reason}`;
+    this.failureReason = `${ac.callsign}: ${reason}`;
     this.status = "failed";
     this.addViolation(ac, reason, 100);
-    this.systemLine(`本班失败：${this.failureReason}`);
+    this.systemLine(T.event.failed(this.failureReason));
   }
 
   setSafetyMode(mode: SafetyMode): PlanChangeResult {
-    if (mode !== "guarded" && mode !== "consequence") return { ok: false, reason: "未知安全模式" };
-    if (this.status !== "running") return { ok: false, reason: "班次已结束" };
+    if (mode !== "guarded" && mode !== "consequence") return { ok: false, reason: T.reject.safetyMode };
+    if (this.status !== "running") return { ok: false, reason: T.reject.shiftEnded };
     if (this.safetyMode === mode) return { ok: true };
     this.safetyMode = mode;
     if (this.recording) this.journal.push({ tick: Math.round(this.time / TICK), aircraftId: "", callsign: "SYS", kind: "safety", mode });
@@ -379,7 +400,7 @@ export class World implements SimEnv {
 
   private checkSector(): void {
     for (const ac of findSectorViolations(this.aircraftList())) {
-      this.addViolation(ac, "飞出扇区", 8);
+      this.addViolation(ac, T.event.leftSector, 8);
       this.finish(ac);
     }
   }
@@ -388,21 +409,21 @@ export class World implements SimEnv {
     for (const ac of findParkedToRemove(this.aircraftList(), this.time)) this.finish(ac);
   }
 
-  // ---------- 玩家操作 ----------
+  // ---------- Player actions ----------
 
   pendingFlights() {
     return this.level.flights.filter((_, index) => !this.spawnedFlights.has(index)).sort((a, b) => a.atMin - b.atMin);
   }
 
   changeRunwayPlan(id: string, action: PlanEdit): PlanChangeResult {
-    if (this.status !== "running") return { ok: false, reason: "班次已结束，请开始新的班次" };
+    if (this.status !== "running") return { ok: false, reason: T.reject.shiftOver };
     const result = action === "add" ? this.runwayPlan.add(this, id) : action === "remove" ? this.runwayPlan.remove(this, id) : this.runwayPlan.move(this, id, action === "up" ? -1 : 1);
     if (result.ok && this.recording) this.journal.push({ tick: Math.round(this.time / TICK), aircraftId: id, callsign: this.aircraft.get(id)!.callsign, kind: "plan", action });
     return result;
   }
 
   startInspection(id: string): PlanChangeResult {
-    if (this.status !== "running") return { ok: false, reason: "班次已结束，请开始新的班次" };
+    if (this.status !== "running") return { ok: false, reason: T.reject.shiftOver };
     const result = this.operations.startInspection(this, id);
     if (result.ok && this.recording) this.journal.push({ tick: Math.round(this.time / TICK), aircraftId: "", callsign: "OPS", kind: "operation", operationId: id });
     return result;
@@ -413,23 +434,32 @@ export class World implements SimEnv {
   }
 
   issue(acId: string, cmd: Command): CommandResult {
-    if (this.status !== "running") return { ok: false, reason: "班次已结束，请开始新的班次" };
+    if (this.status !== "running") return { ok: false, reason: T.reject.shiftOver };
     const ac = this.aircraft.get(acId);
-    if (!ac) return { ok: false, reason: "找不到这架飞机" };
-    if (ac.pendingClearance) return { ok: false, reason: "无线电通话中，等待完整复诵确认" };
+    if (!ac) return { ok: false, reason: T.reject.noAircraft };
+    if (ac.pendingClearance) return { ok: false, reason: T.reject.talking };
     const result = previewCommand(this, ac, cmd);
     if (result.ok) {
       if (this.recording) this.journal.push({ tick: Math.round(this.time / TICK), aircraftId: acId, callsign: ac.callsign, kind: "command", command: structuredClone(cmd) });
       const seat = result.seat ?? seatOf(cmd);
       const readback = readbackText(ac, cmd);
       const startsAt = Math.max(this.time, this.channelAvailable.get(seat) ?? 0);
-      const readbackAt = startsAt + transmissionSeconds(result.radio) + .4;
-      const commitAt = readbackAt + transmissionSeconds(readback);
+      const duration = transmissionSeconds(ac, cmd, this);
+      const readbackAt = startsAt + duration.controller + .4;
+      const commitAt = readbackAt + duration.readback;
       this.channelAvailable.set(seat, commitAt + .3);
       ac.pendingClearance = { command: structuredClone(cmd), startsAt, readbackAt, commitAt, seat, radio: result.radio, readback, warning: result.warning, sent: false, pilotSent: false };
       this.flushRadio();
     }
     return result;
+  }
+
+  /** Repeats a logged action, for replays and saved games. */
+  applyAction(action: JournalAction): PlanChangeResult | CommandResult {
+    if (action.kind === "command") return this.issue(action.aircraftId, action.command);
+    if (action.kind === "operation") return this.startInspection(action.operationId);
+    if (action.kind === "safety") return this.setSafetyMode(action.mode);
+    return this.changeRunwayPlan(action.aircraftId, action.action);
   }
 
   select(id: string | null): void {

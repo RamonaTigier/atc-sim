@@ -1,18 +1,18 @@
-# 只读参考仓库（1.9 GB，不参与构建，不入库）
+# Read-only reference repositories (1.9 GB, not part of the build, not committed)
 refs/
 
-# 依赖与构建产物
+# Dependencies and build output
 node_modules/
 dist/
 
-# 本地工具状态与临时备份
+# Local tool state and temporary backups
 .workbuddy/
 
-# 杂项
+# Miscellaneous
 *.log
 .DS_Store
 .vscode/
 .idea/
 
-# 本地调试临时目录
+# Local scratch directory for debugging
 atc-sim/.tmp/

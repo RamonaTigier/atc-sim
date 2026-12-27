@@ -1,0 +1,82 @@
+# Kestrel Approach
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+[Deutsch](README.md) · **English**
+
+> Air traffic control in your browser: guide flights from approach to stand and back into the air.
+
+**Play the original online** (Chinese): [https://starlake4G.github.io/atc-sim/](https://starlake4G.github.io/atc-sim/). This repository is a fork of [starlake4G/atc-sim](https://github.com/starlake4G/atc-sim) with a German and English interface.
+
+The 3D view, taxi route planner, airspace sequencing, handoffs and results all share one deterministic simulation state: picture, maps and replay are driven by the same 10 Hz simulation core.
+
+![Kestrel Approach gameplay](docs/screenshot.png)
+
+## Features
+
+- **Full flow**: vectors → ILS approach → landing clearance → vacate → contact Ground → stand; pushback → taxi clearance → hold short → takeoff → handoff to Departure.
+- **Safety checks**: runway occupancy, reserved landings, wake separation and departure window margin. Invalid clearances are intercepted with a clear reason.
+- **Runway plan with comparison**: drag arrivals and departures into order and compare expected occupancy and delay. Swaps of flights without a clearance can be previewed without side effects.
+- **Operational events**: runway inspections and gusts are announced. Inspections can be moved into a traffic gap. Crosswind limits depend on runway direction and aircraft type.
+- **9 shifts and seeded challenges**: from a first landing and a dense 14-minute short shift to traffic waves and three arrival streams. The same seed gives the same schedule, best results are stored per seed and rules version.
+- **Saved games**: running shifts are saved automatically and continue at exactly the same point.
+- **Results and replay**: rated by volume, safety and delay, with delay causes per flight. Every action can be stepped through and exported as JSON.
+- **Two modes**: "Assisted" handles routine taxiing, "Standard" leaves everything to you.
+- **Two languages**: German is the default, English can be selected in the start menu.
+- **Data-driven content**: airports and shifts are plain data files, see the [content guide](docs/CONTENT-GUIDE.md) (German).
+
+## Quick start
+
+Requires Node.js 20.19+ or 22.12+.
+
+```bash
+git clone https://github.com/RamonaTigier/atc-sim.git
+cd atc-sim/atc-sim
+npm install
+npm run dev        # http://localhost:5173
+```
+
+The dev server is only reachable from your own computer. To test on a phone or another PC in your own Wi-Fi, run `npm run dev:lan` and open `http://<your-ip>:5173` there (on Windows, allow node.exe on private networks). Do not use it on networks you do not trust.
+
+```bash
+npm run build      # type check + output to atc-sim/dist/
+npm run preview    # preview the build locally
+```
+
+## Tests
+
+```bash
+npm run accept     # type check + all logic suites, no browser needed
+npm run ui:test    # browser tests, needs Chrome/Edge; start npm run dev in a second terminal first
+```
+
+The individual suites and browser tests are described in [atc-sim/README.md](atc-sim/README.md) (German).
+
+## Controls
+
+| Input | Effect |
+|---|---|
+| Click an aircraft / label / the list on the right | Select a flight |
+| E / N | Issue the highlighted clearance / select the next open request |
+| Space · 1 / 2 / 4 | Pause / time acceleration |
+| F1 / F2 / F3 | Tower (whole airport) / follow / top view |
+| V | Focus view (larger 3D picture, requests and clearances stay visible) |
+| Wheel / drag | Zoom / orbit |
+
+## Architecture
+
+```
+atc-sim/src/sim/     pure simulation: fixed 10 Hz step, deterministic, must not import three/react
+atc-sim/src/data/    airport and shift data
+atc-sim/src/i18n/    all text: de.ts (template) and en.ts
+atc-sim/src/views/   three.js 3D scene
+atc-sim/src/ui/      React interface
+atc-sim/scripts/     headless tests and screenshot scripts
+docs/                design documents, roadmap and competitor research (German)
+```
+
+Simulation, rendering and interface are strictly separated. Live play, fast-forward and replay share one simulation path, so a replay reproduces every action of a shift exactly. Built with Vite, React 19, three.js and TypeScript (strict).
+
+## License
+
+[MIT](LICENSE) © 2026 starlake4G

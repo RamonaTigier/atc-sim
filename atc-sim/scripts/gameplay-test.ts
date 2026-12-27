@@ -26,7 +26,7 @@ function runShift(world: World) {
   assert.equal(world.status, "finished");
 }
 
-test("全部标准模式班次均完成进离场及滑入，资源无残留", () => {
+test("Alle Schichten im Standardmodus werden fertig, ohne belegte Reste", () => {
   for (const level of LEVELS) {
     const world = new World(level, { mode: "standard", safetyMode: "guarded" }); runShift(world);
     assert.equal(world.score.landings, level.flights.filter((f) => f.kind === "arr").length, level.id);
@@ -38,7 +38,7 @@ test("全部标准模式班次均完成进离场及滑入，资源无残留", ()
   }
 });
 
-test("18 组密集波次及双滑行道组合不会形成永久地面互堵", () => {
+test("18 dichte Wellen auf zwei Rollwegen führen zu keinem Stillstand", () => {
   for (let seed = 1; seed <= 18; seed++) {
     const rng = new Rng(seed), original = getLevel("morning-rush");
     const factor = .5 + (seed % 5) * .06;
@@ -47,13 +47,13 @@ test("18 组密集波次及双滑行道组合不会形成永久地面互堵", ()
     const issue = world.issue.bind(world);
     world.issue = (id, command) => issue(id, command.kind === "taxi" && world.aircraft.get(id)?.kind === "dep" && (Number(id.slice(2)) + seed) % 2 ? { ...command, route: "bypass" } : command);
     runShift(world);
-    assert.equal(world.score.serviced, 6, `seed ${seed}: 滑入未完成`);
-    assert.equal(world.score.takeoffs, 5, `seed ${seed}: 离场未完成`);
+    assert.equal(world.score.serviced, 6, `seed ${seed}: Positionen nicht erreicht`);
+    assert.equal(world.score.takeoffs, 5, `seed ${seed}: Starts nicht abgeschlossen`);
     assert.equal(world.groundLocks.size, 0, `seed ${seed}`);
   }
 });
 
-test("推出后必须等待滑行许可；地图路径校验遵守有向道路", () => {
+test("Nach dem Pushback ist eine Rollfreigabe nötig, Kartenrouten beachten Einbahnen", () => {
   const world = new World(getLevel("ground-school"), { mode: "standard", safetyMode: "guarded" }); world.step();
   const ac = world.aircraftList()[0]!;
   assert(confirmed(world, ac.id, { kind: "pushback", hdg: 0 }).ok);
@@ -65,7 +65,7 @@ test("推出后必须等待滑行许可；地图路径校验遵守有向道路",
   assert(confirmed(world, ac.id, { kind: "taxi", route: "bypass" }).ok);
 });
 
-test("合法席位移交有状态边界，重复移交不能刷分", () => {
+test("Übergaben gelten nur in passenden Phasen und bringen nicht mehrfach Punkte", () => {
   const world = new World(getLevel("ground-school"), { mode: "standard", safetyMode: "guarded" }); world.step();
   const ac = world.aircraftList()[0]!;
   assert(!confirmed(world, ac.id, { kind: "handoff", controller: "DEP" }).ok);
@@ -76,7 +76,7 @@ test("合法席位移交有状态边界，重复移交不能刷分", () => {
   assert.equal(world.score.points, 0);
 });
 
-test("空中等待可持续且可通过直飞恢复", () => {
+test("Warteschleife hält an und endet mit Direkt", () => {
   const world = new World(getLevel("tutorial"), { mode: "standard", safetyMode: "guarded" }); world.step(); const ac = world.aircraftList()[0]!;
   ac.pos = { x: 19000, y: 6000 }; ac.hdg = 270; ac.gs = kt(180); ac.targetGs = kt(180);
   assert(confirmed(world, ac.id, { kind: "holdAir" }).ok);
@@ -85,7 +85,7 @@ test("空中等待可持续且可通过直飞恢复", () => {
   assert(confirmed(world, ac.id, { kind: "direct", fix: "KAVLA" }).ok); assert(!ac.airHolding);
 });
 
-test("不稳定进近复飞后可沿恢复路径重新完成落地", () => {
+test("Nach dem Durchstarten gelingt eine neue Landung", () => {
   const world = new World({ ...getLevel("tutorial"), durationMin: 35 }, { mode: "standard", safetyMode: "guarded" }); world.step(); const ac = world.aircraftList()[0]!;
   ac.pos = { x: 1199, y: 0 }; ac.hdg = 270; ac.altM = ft(2500); ac.phase = "approach"; ac.approach = { runwayId: "27", established: true };
   ac.controller = "TWR"; ac.landCleared = true;
@@ -93,20 +93,20 @@ test("不稳定进近复飞后可沿恢复路径重新完成落地", () => {
   runShift(world); assert.equal(world.score.landings, 1); assert.equal(world.score.serviced, 1);
 });
 
-test("未来冲突提示不直接增加违规计数", () => {
+test("Konfliktwarnungen zählen nicht als Verstoß", () => {
   const world = new World(getLevel("tutorial"), { safetyMode: "guarded" }); world.step(); const a = world.aircraftList()[0]!;
   a.pos = { x: -4000, y: 0 }; a.hdg = 90; a.gs = kt(220); a.altM = ft(6000); a.vs = 0;
   const b = { ...a, id: "second", callsign: "SECOND", pos: { x: 4000, y: 0 }, hdg: 270 };
   assert(predictConflicts([a, b], 0, 0).length > 0); assert.equal(world.score.violations, 0);
 });
 
-test("机位兼容、满位等待与已占资源清理", () => {
+test("Passende Positionen, Warten bei voller Belegung, saubere Freigabe", () => {
   const world = new World(getLevel("tutorial"), { safetyMode: "guarded" }); world.step(); const ac = world.aircraftList()[0]!; ac.typeId = "B77W";
   const stand = world.assignStand(ac)!; assert.equal(world.idx.stands.get(stand)?.size, "L");
   world.groundLocks.set("edge", ac.id); world.finish(ac); assert.equal(world.groundLocks.size, 0);
 });
 
-test("重型机后的小型机需等待尾流间隔，过期后可放行", () => {
+test("Leichte warten hinter Schweren auf den Wirbelschleppen-Abstand", () => {
   const world = new World(getLevel("ground-school"), { mode: "standard", safetyMode: "guarded" }); world.step(); const ac = world.aircraftList()[0]!;
   ac.typeId = "AT72"; ac.phase = "hold_short"; ac.controller = "TWR";
   world.lastRunwayUse = { callsign: "HEAVY1", typeId: "B77W", at: world.time };
@@ -114,7 +114,7 @@ test("重型机后的小型机需等待尾流间隔，过期后可放行", () =>
   world.time += 121; assert(confirmed(world, ac.id, { kind: "takeoff" }).ok);
 });
 
-test("评级区分完整滑入和延误；安全复飞本身不降安全级别", () => {
+test("Note unterscheidet Position und Verspätung, sicheres Durchstarten schadet nicht", () => {
   const level = getLevel("tutorial"); const score = new World(level).score;
   score.landings = 1; score.serviced = 1; score.points = 16; score.goArounds = 1;
   assert.equal(rateShift(score, level).grade, "S");
@@ -122,18 +122,18 @@ test("评级区分完整滑入和延误；安全复飞本身不降安全级别",
   score.serviced = 0; assert.equal(rateShift(score, level).grade, "B");
 });
 
-test("六种飞机模型轮胎接地，宽体翼展和机身尺寸合理", () => {
+test("Reifen aller sechs Modelle stehen am Boden, Maße sind plausibel", () => {
   for (const type of Object.values(AIRCRAFT_TYPES)) {
-    const mesh = makeAircraftMesh(type.id, "极光航空"); mesh.updateMatrixWorld(true);
+    const mesh = makeAircraftMesh(type.id, "Aurora Air"); mesh.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(mesh), size = box.getSize(new THREE.Vector3());
-    assert(box.min.y >= -.01 && box.min.y < .01, `${type.id}: 穿地或悬空 ${box.min.y}`);
+    assert(box.min.y >= -.01 && box.min.y < .01, `${type.id}: im Boden oder schwebend ${box.min.y}`);
     assert(size.x >= type.lengthM * .95 && size.x <= type.lengthM * 1.1, type.id);
     assert(size.y > 7 && size.y < 22, type.id);
     if (type.wake === "H") assert(size.z >= 64 && size.z < 70);
   }
 });
 
-test("未配置反向程序的跑道在启动时明确拒绝，避免反向起降异常", () => {
-  assert.throws(() => buildAirport(AIRPORTS.kestrel, "09"), /尚未配置对应方向/);
+test("Pisten ohne Gegenverfahren werden beim Start abgelehnt", () => {
+  assert.throws(() => buildAirport(AIRPORTS.kestrel, "09"), /keinen Aufrollpunkt für diese Richtung/);
 });
-console.log(`\n玩法与建模回归通过 ${passed} 项`);
+console.log(`\nTests zu Spiel und Modellen bestanden: ${passed}`);

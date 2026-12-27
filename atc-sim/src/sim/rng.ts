@@ -1,4 +1,4 @@
-/** 确定性随机源：同一种子必产生同一序列（回放与调参的前提）。 */
+/** Deterministic random source: the same seed always yields the same sequence (required for replay and tuning). */
 export class Rng {
   private s: number;
   constructor(seed: number) {

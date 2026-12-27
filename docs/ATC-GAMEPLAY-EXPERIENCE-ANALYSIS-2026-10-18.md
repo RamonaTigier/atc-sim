@@ -1,176 +1,176 @@
-# ATC 游戏体验优化分析
+# Analyse: Spielerlebnis verbessern
 
-日期：2026-10-18  
-范围：当前版本的游戏体验、节奏、调度反馈和成品感。  
-状态：分析与后续建议，本文件不代表下述功能已经实现。
+Datum: 2026-10-18  
+Umfang: Erlebnis, Tempo, Rückmeldung und Reifegrad der aktuellen Version.  
+Status: Analyse und Vorschläge. Die beschriebenen Funktionen sind dadurch noch nicht umgesetzt.
 
-## 核心判断
+## Kernaussage
 
-目前最值得继续优化的是**决策密度、等待节奏和调度反馈**。流程已经比较完整，但玩家还容易把时间花在等飞机、补许可和查看信息上。成功安排一次流量之后，游戏应更清楚地呈现结果，让玩家感受到自己的判断产生了作用。
+Am meisten lohnt sich Arbeit an **Entscheidungsdichte, Wartezeit und Rückmeldung**. Der Ablauf ist recht vollständig, aber Spieler verbringen leicht viel Zeit mit Warten, Nachreichen von Freigaben und Lesen. Nach einer gelungenen Verkehrsplanung sollte das Spiel deutlicher zeigen, was die Entscheidung bewirkt hat.
 
-这份分析依据当前代码和已有的自动化流程验证，不把自动化验证等同于真人试玩。关于等待是否枯燥、信息是否容易理解、是否愿意再玩一局，仍需要通过实际试玩验证。
+Grundlage sind der aktuelle Code und automatische Abläufe. Das ersetzt keinen Spieltest. Ob Warten langweilt, Informationen verständlich sind und Lust auf eine weitere Runde entsteht, muss mit Menschen geprüft werden.
 
-以下方向按建议实施优先级排列。
+Die folgenden Punkte sind nach empfohlener Priorität sortiert.
 
-## 1. 先把局长和等待体验做好
+## 1. Zuerst Rundenlänge und Warten verbessern
 
-### 当前问题
+### Problem
 
-1× 已调整为真实时间，但关卡组织仍带有此前时间压缩的痕迹。长班次直接从低流量状态开始，会让玩家花很长时间等待交通进入需要决策的位置。
+1× ist jetzt Echtzeit, der Aufbau der Schichten stammt aber noch aus der gestauchten Zeit. Lange Schichten beginnen mit wenig Verkehr, bis zur ersten Entscheidung vergeht viel Zeit.
 
-另外，开始界面的时长估算遗漏了同步修改：`atc-sim/src/ui/session.tsx` 中仍使用 `Math.round(level.durationMin / 6)`。45 分钟班次会被标为约 8 分钟，和当前 1× 的实际时长不符，应优先修正。
+Außerdem wurde eine Stelle vergessen: `atc-sim/src/ui/session.tsx` rechnet noch `Math.round(level.durationMin / 6)`. Eine Schicht von 45 Minuten steht mit etwa 8 Minuten im Menü. Das sollte zuerst korrigiert werden.
 
-### 优化方向
+### Richtung
 
-- 保留用户要求的真实时间 1×，通过关卡设计改善节奏。
-- 区分短班次与完整班次，让玩家在开始前知道实际投入时间。
-- 短班次采用“接班状态”：开局已经有飞机在滑行、等待和进近，让第一轮选择尽快出现。
-- 为“下一请求”增加可选的关键动作停点，例如接地、抬轮和脱离跑道，避免快进把值得观看的动作全部跳过。
-- 在等待时明确显示下一次事件及预计时间，让玩家知道当前为什么没有新任务。
+- 1× in Echtzeit wie gewünscht behalten, das Tempo über den Aufbau der Schicht verbessern.
+- Kurze und volle Schichten unterscheiden und den Zeitaufwand vorher nennen.
+- Kurze Schichten beginnen mit einer „Übernahme“: Flugzeuge rollen, warten und fliegen schon an, die erste Entscheidung kommt schnell.
+- „Nächste Anfrage“ um wählbare Haltepunkte ergänzen, etwa Aufsetzen, Abheben und Verlassen der Piste, damit sehenswerte Momente nicht übersprungen werden.
+- Beim Warten das nächste Ereignis und die erwartete Zeit nennen, damit klar ist, warum gerade nichts ansteht.
 
-目标是减少没有选择的空等，同时保留观察飞机运动和机场运行的乐趣。
+Ziel: weniger leeres Warten, ohne den Spaß am Zusehen zu verlieren.
 
-## 2. 让玩家看清“这个决定带来了什么”
+## 2. Zeigen, was eine Entscheidung bewirkt
 
-### 当前问题
+### Problem
 
-已有离场窗口、跑道计划和排序试算，但玩家仍需自己拼接多处信息，才能判断谁最紧急、先放谁更有利。调度成功之后，反馈也可以更具体。
+Startfenster, Pistenplan und Vergleich gibt es, aber Spieler müssen verstreute Angaben zusammensetzen, um Dringlichkeit und beste Reihenfolge zu erkennen. Auch der Erfolg könnte konkreter bestätigt werden.
 
-### 优化方向
+### Richtung
 
-选择航班时，集中回答三个问题：
+Bei der Auswahl eines Flugs drei Fragen gebündelt beantworten:
 
-1. 这架飞机当前最需要解决什么？
-2. 如果先放它，会影响谁？
-3. 等待、减速或调整顺序分别有什么代价？
+1. Was muss bei diesem Flug jetzt gelöst werden?
+2. Wer ist betroffen, wenn er zuerst drankommt?
+3. Was kosten Warten, Reduzieren oder eine andere Reihenfolge?
 
-在玩家完成有效安排后，给出简短且可验证的反馈，例如队列缩短、运行窗口被利用、哪些航班提前或延后。
+Nach einer wirksamen Entscheidung kurz und nachprüfbar rückmelden: kürzere Schlange, genutztes Fenster, welche Flüge früher oder später dran sind.
 
-涉及“节省了多少时间”等比较结论时，应有实际计算依据；尚无反事实计算时，先展示可直接观测的变化，避免用猜测的数字奖励玩家。
+Aussagen wie „so viel Zeit gespart“ brauchen eine echte Berechnung. Ohne Vergleichsrechnung nur direkt beobachtbare Änderungen zeigen und nicht mit geratenen Zahlen belohnen.
 
-目标是帮助玩家形成自己的调度判断，并让一次好的安排产生清楚的成就感。
+Ziel: Spieler entwickeln ein eigenes Urteil, eine gute Planung fühlt sich klar nach Erfolg an.
 
-## 3. 减少重复手续，保留无线电过程
+## 3. Weniger Formalitäten, Funk behalten
 
-### 当前问题
+### Problem
 
-当前同一架飞机有待确认通信时，会阻止继续下达其他指令。连续调整航向、高度和速度时，操作容易被拆成多次等待，显得零碎。
+Solange ein Funkspruch offen ist, nimmt dasselbe Flugzeug keine weitere Anweisung an. Kurs, Höhe und Tempo nacheinander zu ändern heißt mehrfach warten und wirkt zerstückelt.
 
-### 优化方向
+### Richtung
 
-- 支持合理的组合许可，让相关调整作为一次通信提交。
-- 允许编辑或撤销尚未发出的指令，并清楚区分“待发送”“正在通话”“等待复诵”“已生效”。
-- 设计紧急复飞等指令的通信优先级，避免普通队列妨碍紧急处置。
-- 在航班条上显示当前通信进度，减少玩家反复点击同一按钮。
+- Zusammengehörige Änderungen als eine kombinierte Anweisung senden.
+- Noch nicht gesendete Anweisungen bearbeiten oder zurückziehen, „wartet“, „wird gesprochen“, „wartet auf Rückmeldung“ und „gilt“ klar unterscheiden.
+- Vorrang für Dringendes wie Durchstarten, damit normale Sprüche nicht im Weg stehen.
+- Funkfortschritt auf dem Flugstreifen zeigen, damit niemand mehrfach denselben Knopf drückt.
 
-必须保留用户要求的“无线电说完并确认后再执行”。优化重点是减少不必要的操作次数、说明等待原因，以及处理队列优先级。
+Der gewünschte Ablauf „erst sprechen und bestätigen, dann ausführen“ bleibt. Es geht um weniger unnötige Schritte, erklärte Wartezeiten und Vorrang.
 
-## 4. 把双滑行道的地面策略做深
+## 4. Mehr Strategie auf zwei Rollwegen
 
-### 当前问题
+### Problem
 
-自动跟车改善了地面交通的连续性，但若玩家只负责点完许可后等待，地面运行仍可能缺少值得反复玩的选择。
+Automatisches Folgen hält den Verkehr flüssig. Wer nach der Freigabe nur noch wartet, hat am Boden aber wenig zu entscheiden.
 
-### 优化方向
+### Richtung
 
-保持当前两条平行滑行道的紧凑布局：靠跑道的 A/P 用于到达流，靠机坪的 B 用于离场流。在这一布局内增加有意义的调度选择：
+Die kompakte Anordnung mit zwei Parallelwegen behalten: A/P an der Piste für Ankünfte, B am Vorfeld für Abflüge. Darin sinnvolle Entscheidungen ergänzen:
 
-- 何时推出，避免提前把离场队列塞满。
-- 联络道交汇处让谁先行。
-- 选择哪个跑道出口，权衡跑道占用时间和后续滑行距离。
-- 为到达航班分配兼容机位，并为后续大型机保留合适的位置。
+- Wann schiebt jemand zurück, ohne die Schlange zu früh zu füllen?
+- Wer hat an Querverbindungen Vorrang?
+- Welcher Abrollweg wägt Pistenzeit und Rollstrecke am besten ab?
+- Passende Positionen verteilen und Platz für spätere große Flugzeuge lassen.
 
-自动跟车应让合理安排顺畅执行，玩家则负责推出时机、交汇顺序和资源分配。无需通过重新增加第三条旁通道来制造复杂度。
+Automatisches Folgen soll gute Planung flüssig ausführen. Spieler bestimmen Zeitpunkt, Vorrang und Verteilung. Eine dritte Umfahrung ist für mehr Tiefe nicht nötig.
 
-## 5. 让教学教会判断，让关卡各有主题
+## 5. Übungen lehren Urteilen, Schichten haben ein Thema
 
-### 当前问题
+### Problem
 
-当前教学主要依靠按钮提示、流程说明和暂停开局，能帮助完成操作，但对“为什么这样安排”的训练不足。部分挑战关主要通过调整同一批航班的时间或机型提高压力，决策差异还不够鲜明。
+Die Übungen arbeiten mit Hinweisen, Beschreibungen und Pause am Anfang. Das hilft beim Bedienen, erklärt aber zu wenig, warum etwas sinnvoll ist. Manche Härtetests ändern nur Zeiten oder Typen derselben Flüge und unterscheiden sich kaum.
 
-### 优化方向
+### Richtung
 
-- 教学先示范一次判断，说明原因，再让玩家完成一个不直接给出答案的小练习。
-- 每关围绕一种主要冲突展开，例如重轻机尾流、机位紧张、检查窗口、优先到达或天气恢复。
-- 关卡介绍说明本关需要关注什么，结束时围绕这个主题复盘。
-- 难度通过冲突组合和容错空间递进，避免只增加飞机数量。
+- Erst eine Entscheidung mit Begründung zeigen, dann eine kleine Aufgabe ohne Lösung stellen.
+- Jede Schicht dreht sich um einen Konflikt: Wirbelschleppen zwischen schwer und leicht, knappe Positionen, Kontrollfenster, bevorzugte Ankunft oder Wetterbesserung.
+- Die Beschreibung nennt das Thema, die Auswertung greift es auf.
+- Schwierigkeit steigt durch Kombination und weniger Spielraum, nicht nur durch mehr Flugzeuge.
 
-目标是让玩家学到可迁移的判断方法，并能描述不同关卡各自好玩的地方。
+Ziel: übertragbare Denkweisen lernen und sagen können, was an jeder Schicht besonders ist.
 
-## 6. 完善失败后的学习和恢复
+## 6. Aus dem Scheitern lernen
 
-### 当前问题
+### Problem
 
-自由放行、实际事故触发失败的模式保留了玩家自主权，但失败如果只停留在结果页面，玩家不容易理解哪个早先的决定导致了事故。
+Frei freigeben und erst bei echtem Unfall scheitern lässt Spielern Verantwortung. Bleibt am Ende aber nur eine Ergebnisseite, ist schwer zu erkennen, welche frühere Entscheidung dazu führte.
 
-### 优化方向
+### Richtung
 
-- 保留用户选择的安全开关：有风险拒绝，或者允许冒险并承担实际事故后果。
-- 事故说明列出涉及航班、冲突位置和此前出现过的警告。
-- 回放定位到相关指令及事故前的一段时间，让玩家能看清事件链。
-- 教学和自由练习可提供检查点重试；正式挑战保留完整失败结果。
+- Den gewählten Schutzschalter behalten: Risiken ablehnen oder erlauben und die Folgen tragen.
+- Unfallbericht mit Flügen, Ort und vorherigen Warnungen.
+- Die Wiederholung springt zur entscheidenden Anweisung und in die Zeit vor dem Unfall.
+- Übungen und freies Spiel bieten Neustart ab einem Zwischenpunkt, offizielle Härtetests behalten das volle Ergebnis.
 
-目标是让失败变成可以理解和改进的经验，同时保留不同安全规则的玩法差异。
+Ziel: Scheitern wird zur verständlichen Erfahrung, die Unterschiede der Regeln bleiben.
 
-## 7. 补上继续游戏和公平的成绩记录
+## 7. Weiterspielen und faire Bestwerte
 
-### 当前问题
+### Problem
 
-真实时间的长班次更需要中途退出和继续。目前设置和成绩已有持久化基础，但完整班次的自动保存与恢复仍需完善。
+Lange Schichten in Echtzeit brauchen Unterbrechung und Fortsetzung. Einstellungen und Ergebnisse werden schon gespeichert, eine laufende Schicht noch nicht.
 
-此外，`atc-sim/src/ui/session.tsx` 中的 `recordKey` 包含关卡、控制模式、种子和版本，尚未包含安全模式。不同安全规则的成绩可能落在同一记录项中，比较意义会下降。
+`recordKey` in `atc-sim/src/ui/session.tsx` enthält Schicht, Modus, Seed und Version, aber nicht den Schutz. Ergebnisse mit unterschiedlichen Regeln landen so im selben Eintrag und sind kaum vergleichbar.
 
-### 优化方向
+### Richtung
 
-- 自动保存进行中的班次，返回菜单后提供“继续游戏”。
-- 恢复时保持暂停，让玩家先重新了解现场。
-- 保存需要覆盖飞机状态、待确认通信、调度计划、运行事件和随机状态，确保恢复后行为连续。
-- 成绩标明安全规则；中途切换规则的班次应明确标记。
-- 按规则区分纪录，或把混合规则成绩单独标注，避免比较口径混乱。
-- 除总分外，关注可避免延误和地面队列是否顺畅，让成长更容易被看见。
+- Laufende Schichten automatisch speichern und im Menü „Weiterspielen“ anbieten.
+- Nach dem Laden pausieren, damit man sich orientieren kann.
+- Gespeichert werden Flugzeuge, offener Funk, Plan, Ereignisse und Zufallszustand, damit es nahtlos weitergeht.
+- Ergebnisse nennen die Regeln, Schichten mit Wechsel werden markiert.
+- Bestwerte nach Regeln trennen oder gemischte Ergebnisse kennzeichnen.
+- Neben Punkten auch vermeidbare Verspätung und Fluss am Boden zeigen, damit Fortschritt sichtbar wird.
 
-## 8. 让声音和场景反馈运行状态
+## 8. Ton und Szene spiegeln den Betrieb
 
-### 当前问题
+### Problem
 
-目前声音主要是合成的指令、复诵和警报短音。即使模型继续细化，如果机场环境对运行状态缺少反应，整体仍容易像一个调度工具。
+Bisher gibt es vor allem künstliche Töne für Anweisung, Rückmeldung und Alarm. Auch mit feineren Modellen wirkt das Ganze wie ein Werkzeug, solange der Flughafen kaum reagiert.
 
-### 优化方向
+### Richtung
 
-- 发动机声音随距离和运行阶段变化。
-- 补充轮胎滑行、无线电底噪、牵引车和停机引导的反馈。
-- 推出、接地和入位时，让地面服务活动与航班状态关联。
-- 利用已有跟随镜头呈现关键时刻；高负荷调度时保持镜头稳定，避免打断操作。
-- 让选中航班、通信来源和场景动作彼此对应，降低理解成本。
+- Triebwerke klingen je nach Entfernung und Phase.
+- Reifengeräusche, Funkrauschen, Schlepper und Einwinker ergänzen.
+- Bodendienste reagieren auf Pushback, Aufsetzen und Einrollen.
+- Die Verfolgerkamera setzt Schlüsselmomente in Szene, bei viel Verkehr bleibt sie ruhig und stört nicht.
+- Gewählter Flug, Funkquelle und Bewegung gehören sichtbar zusammen.
 
-这部分应优先增强“机场正在运转”的感受，再逐步提高模型细节。声音与动画要服务于运行状态，避免成为持续干扰。
+Zuerst soll das Gefühl „der Flughafen lebt“ entstehen, danach folgen Modelldetails. Ton und Animation dienen dem Betrieb und dürfen nicht dauernd ablenken.
 
-## 建议的下一轮交付
+## Empfohlenes nächstes Paket
 
-先完成一个**可以保存继续、约 10–15 分钟的接班关**，作为完整体验样板：
+Zuerst eine **Schicht mit Übernahme, etwa 10–15 Minuten, speicherbar**, als vollständiges Muster:
 
-1. 开局就有明确选择，玩家很快进入调度。
-2. 中段出现一次提前预告的变化，要求调整安排。
-3. 后段释放积压，并完成明确的收班目标。
-4. 收班反馈说明主要延误和有效安排，支持查看相关回放。
+1. Schon am Anfang gibt es eine klare Entscheidung.
+2. In der Mitte zwingt eine angekündigte Änderung zum Umplanen.
+3. Am Ende löst sich der Stau, das Ziel ist eindeutig erreicht.
+4. Die Auswertung nennt wichtigste Verspätungen und gute Entscheidungen samt passender Wiederholung.
 
-围绕这一关打磨提示、通信、等待和反馈，再把验证有效的设计推广到其他关卡。
+An dieser Schicht Hinweise, Funk, Warten und Rückmeldung schleifen und Bewährtes auf die anderen übertragen.
 
-试玩重点观察：
+Im Spieltest beobachten:
 
-- 玩家有多少时间在没有选择地等待。
-- 误操作是规则不理解、信息未看见，还是按钮和状态表达不清楚。
-- 玩家能否解释一次成功或失败的原因。
-- 玩家第二局是否主动改变调度策略，以及是否愿意再玩。
+- Wie lange warten Spieler ohne Entscheidung?
+- Entstehen Fehler durch unklare Regeln, übersehene Informationen oder unklare Knöpfe?
+- Können Spieler einen Erfolg oder Misserfolg erklären?
+- Ändern sie in Runde zwei ihre Strategie und wollen weiterspielen?
 
-## 实施顺序建议
+## Empfohlene Reihenfolge
 
-| 优先级 | 工作 | 主要目的 |
+| Priorität | Arbeit | Zweck |
 | --- | --- | --- |
-| P0 | 修正菜单时长；制作短接班关；支持保存继续 | 让玩家知道需要多久，并能顺利完成一局 |
-| P1 | 集中呈现决策信息；改善通信队列操作；完善结果反馈 | 减少操作碎片，突出调度价值 |
-| P1 | 成绩区分安全规则；失败回放定位原因 | 保证规则清楚，支持学习和比较 |
-| P2 | 深化双滑行道策略；加入主题教学与挑战 | 增加关卡差异和重玩空间 |
-| P2 | 声音、服务活动与关键镜头反馈 | 提升机场运行感和成品感 |
+| P0 | Dauer im Menü; kurze Schicht mit Übernahme; Speichern und Fortsetzen | Zeitaufwand kennen und eine Runde gut beenden können |
+| P1 | Entscheidungshilfen bündeln; Funkwarteschlange verbessern; Ergebnis besser rückmelden | Weniger Kleinteiligkeit, Planung im Mittelpunkt |
+| P1 | Bestwerte nach Schutz trennen; Wiederholung zeigt Ursache des Scheiterns | Klare Regeln, Lernen und Vergleichen |
+| P2 | Mehr Strategie auf zwei Rollwegen; thematische Übungen und Härtetests | Mehr Unterschiede und Wiederspielwert |
+| P2 | Ton, Bodendienste und Kamera in Schlüsselmomenten | Lebendiger Flughafen, reiferer Eindruck |
 
-这些是后续工作建议。本次仅将分析保存为文档，没有实施表中的代码修改。
+Das sind Vorschläge für später. Diesmal wurde nur die Analyse festgehalten, kein Code aus der Tabelle geändert.

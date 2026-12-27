@@ -1,5 +1,6 @@
 import type { FixDef, FlightPlanDef, LevelDef } from "./types";
 import { Rng } from "./rng";
+import { T } from "../i18n";
 
 export const CHALLENGE_ID = "seed-challenge";
 export const DEFAULT_CHALLENGE_SEED = "KESTREL-2026";
@@ -20,7 +21,6 @@ export interface ChallengeLevel extends LevelDef {
 
 export interface ArrivalEntry {
   id: string;
-  label: string;
   route: readonly string[];
   altitudeFt: number;
 }
@@ -34,9 +34,9 @@ export const CHALLENGE_FIXES: readonly FixDef[] = [
 ];
 
 export const ARRIVAL_ENTRIES: readonly ArrivalEntry[] = [
-  { id: "ORVIN", label: "北侧 ORVIN", route: ["KAVLA", "MERGE"], altitudeFt: 7000 },
-  { id: "ESTRA", label: "东侧 ESTRA", route: ["MERGE"], altitudeFt: 6000 },
-  { id: "SOVIN", label: "南侧 SOVIN", route: ["SAVLA", "MERGE"], altitudeFt: 8000 },
+  { id: "ORVIN", route: ["KAVLA", "MERGE"], altitudeFt: 7000 },
+  { id: "ESTRA", route: ["MERGE"], altitudeFt: 6000 },
+  { id: "SOVIN", route: ["SAVLA", "MERGE"], altitudeFt: 8000 },
 ];
 
 /** Normalization is also used by the menu, URL, best records, and restart. */
@@ -65,11 +65,11 @@ function shuffle<T>(rng: Rng, values: readonly T[]): T[] {
 }
 
 const AIRLINES = [
-  { prefix: "AUR", name: "极光航空" },
-  { prefix: "VLT", name: "北风航空" },
-  { prefix: "NRD", name: "北欧航空" },
-  { prefix: "SKY", name: "天穹航空" },
-  { prefix: "KST", name: "清风航空" },
+  { prefix: "AUR", name: "Aurora Air" },
+  { prefix: "VLT", name: "Northwind" },
+  { prefix: "NRD", name: "Nordic Air" },
+  { prefix: "SKY", name: "Skyline Air" },
+  { prefix: "KST", name: "Breeze Air" },
 ] as const;
 
 /**
@@ -120,11 +120,11 @@ export function createChallenge(value: string | number | null | undefined = DEFA
   }
   flights.sort((a, b) => a.atMin - b.atMin || a.callsign.localeCompare(b.callsign));
   return {
-    id: CHALLENGE_ID, name: "挑战 · 三向合流", airportId: "kestrel", seed,
+    id: CHALLENGE_ID, get name() { return T.level.challenge.name; }, airportId: "kestrel", seed,
     startClockMin: rng.pick([8 * 60, 15 * 60 + 10, 18 * 60 + 25]),
     durationMin: 45, runwayId: "27", wind: { dirDeg: 260, speedKt: rng.int(6, 10) },
     maxAircraft: 12, targetMovements: 12,
-    description: "三处入口、混合机型与交错离场。安排合流次序，在落地波次之间放行；相同种子可重复挑战。",
+    get description() { return T.level.challenge.description; },
     flights,
   };
 }
