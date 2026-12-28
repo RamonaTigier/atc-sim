@@ -10,7 +10,7 @@ import { bearing, fromBearing } from "./vec";
 import { BASE_M, MAX_BASE_M, circuitLeg, circuitSpeed, descentM, extended, trackToThreshold } from "./circuit";
 import { makeLoopRoute } from "./route";
 import { divert } from "./aircraft";
-import { landingNeedsRuling, mayLand, mayTrain } from "./rules";
+import { isUnattended, landingNeedsRuling, mayLand, mayTrain } from "./rules";
 import { landingMinimumM, spottingM, worthWaiting } from "./sky";
 import { T } from "../i18n";
 
@@ -145,6 +145,8 @@ const say = (env: SimEnv, ac: Aircraft, text: string) => env.say("INFO", ac.call
 function asked(ac: Aircraft, env: SimEnv, text: string): boolean {
   const pilot = ac.pilot!;
   if (pilot.informed) return true;
+  // Nobody is there to answer, so pilots follow the rules on their own and nothing counts as missed.
+  if (isUnattended(env.idx.def, env.clockMin) && !ac.pendingClearance) { pilot.requestedAt ??= env.time; pilot.informed = true; if (pilot.question === "circuits" && !pilot.allowed) pilot.circuitsLeft = 0; return true; }
   if (pilot.requestedAt === null) { pilot.requestedAt = env.time; say(env, ac, text); return false; }
   if (ac.pendingClearance || env.time - pilot.requestedAt < ANSWER_SEC) return false;
   if (!pilot.missed) { pilot.missed = true; env.countRequest(ac, false); }
@@ -219,9 +221,11 @@ function fly(ac: Aircraft, env: SimEnv): void {
       if (pilot.diverting) { if (!ac.route || ac.route.remaining(ac.pos) < 400) env.finish(ac); return; }
       const km = Math.round(distanceToThreshold(env.idx, ac.pos) / 1000);
       if (pilot.requestedAt === null) judge(ac, env);
+      const alone = !pilot.informed && !ac.pendingClearance && isUnattended(env.idx.def, env.clockMin);
       asked(ac, env, pilot.question === "weather" ? T.radio.requestWeather(km) : pilot.question === "landing" ? T.radio.requestPermission(km) : pilot.question === "circuits" ? T.radio.requestCircuits(km, pilot.circuitsLeft) : T.radio.requestLanding(km));
       // Without an answer pilots play it safe: no permission, no landing, and no training.
       if (pilot.missed && pilot.question && !pilot.informed) { pilot.informed = true; if (pilot.question === "circuits") pilot.circuitsLeft = 0; else if (!pilot.allowed) { divert(ac, env); return; } }
+      if (alone && pilot.informed && pilot.question === "landing" && !pilot.allowed) { divert(ac, env); return; }
       if (waitForWeather(ac, env)) return;
       if (ac.pendingClearance?.command.kind !== "traffic") flyApproach(ac, env, (other) => awareOf(ac, other, env.visibilityM));
       if (ac.phase !== "approach") return;

@@ -8,6 +8,7 @@ import { decisionFlights, recommendedCommand } from "../src/sim/flow";
 import { Rng } from "../src/sim/rng";
 import { checkRules, fieldStatus, isNight, mayLand, mayTrain } from "../src/sim/rules";
 import { restoreShift, saveShift } from "../src/sim/save";
+import { createScenario } from "../src/sim/scenario";
 import { rateShift } from "../src/sim/scoring";
 import type { AirportDef, FlightPlanDef, LevelDef } from "../src/sim/types";
 import { dropSec, VISITOR_ANSWER_SEC } from "../src/sim/visitors";
@@ -93,6 +94,42 @@ test("Absprung verschieben: nach zwei Minuten kommt die Frage wieder, ohne Antwo
   assert.equal(recommendedCommand(world, plane), null, "Der Zeitpunkt ist deine Entscheidung"); assert.equal(world.issue(plane.id, { kind: "heli" }).ok, false); assert(world.issue(plane.id, { kind: "drop", now: false }).ok); until(world, () => plane.visitor!.stage === "waiting"); const since = world.time; assert.equal(world.visitors!.airClosed, false);
   until(world, () => !!plane.visitor!.wants); assert(world.time - since >= 120); const again = world.time; until(world, () => world.visitors!.jumpers(world.time).length > 0); assert(world.time - again >= VISITOR_ANSWER_SEC); assert.equal(world.score.requestsMissed, 1);
   const out = world.time; until(world, () => !world.visitors!.airClosed); assert(Math.abs(world.time - out - dropSec(4)) < 1);
+});
+
+/** Schwarze Heide with other rules for a moment */
+function changed(change: Partial<AirportDef>, run: () => void): void { const field = AIRPORTS.edld as AirportDef, before = { ...field }; try { Object.assign(field, change); run(); } finally { for (const key of Object.keys(change)) delete (field as unknown as Record<string, unknown>)[key]; Object.assign(field, before); } }
+
+test("Jets nur als Ambulanzflug, und nur Starts, die in die verfügbare Startstrecke passen", () => changed({ rules: { jets: "ambulance" }, runways: AIRPORTS.edld.runways.map((runway) => ({ ...runway, toraM: 400 })) }, () => {
+  const jet: Partial<FlightPlanDef> = { typeId: "E190", arrivalRoute: ["F26"] }; assert.throws(() => open(single(morning, "10:00", jet)), /Ambulanzflug/); open(single(morning, "10:00", { ...jet, ambulance: true })); open(single(morning, "10:00", {}));
+  const start = (typeId: string) => open({ ...single(morning, "10:00", {}), flights: [{ callsign: "D-GXAA", airline: "D-GXAA", typeId, kind: "dep", atMin: 1, standId: "P1" }] }); assert.throws(() => start("MEP"), /zu kurz/); start("SEP");
+}));
+
+test("Ohne Flugleitung entscheiden Piloten selbst, nichts zählt als verpasst, danach geht es normal weiter", () => changed({ rules: { hours: { regular: ["08:00", "20:30"], ppr: [["06:00", "08:00"]] }, unattended: [["06:00", "07:30"], ["12:00", "12:30"]] } }, () => {
+  for (const [clock, ppr, landings] of [["12:00", [], 1], ["06:30", ["D-EXAA"], 1], ["06:30", [], 0]] as const) {
+    const world = open(single(morning, clock, {}, { ppr: [...ppr] })); assert(world.unattended); let offered = 0; finish(world, () => {}, () => { if (world.unattended) for (const ac of world.everyone()) offered += world.commandOptions(ac).length; });
+    assert.equal(world.status, "finished"); assert.equal(offered, 0); assert.equal(world.score.requestsMissed, 0, clock); assert.equal(world.score.landings, landings, `${clock} ${ppr.length}`);
+  }
+  const world = open(single(morning, "12:28", { atMin: 4 })), ac = asked(world); assert.equal(world.unattended, false); assert(world.commandOptions(ac).length > 0);
+}));
+
+test("Luftraum über dem Platz: Kleinflugzeuge bleiben darunter, auch bei viel Verkehr", () => {
+  const seeds = Array.from({ length: 6 }, (_, variant) => variant + 1), top = (space: boolean) => { let highest = 0; changed(space ? { rules: { airspace: { floorFt: 1500, radiusM: 3000 } } } : { rules: {} }, () => { for (const variant of seeds) for (const windDirDeg of [270, 90]) {
+    const world = open(createScenario({ airport: "edld", startClockMin: 600, traffic: "high", windDirDeg, windKt: 8, sight: "clear", variant })); finish(world, botTick, () => { for (const ac of world.aircraftList()) if (ac.phase !== "approach" && Math.hypot(ac.pos.x, ac.pos.y) < 2800) highest = Math.max(highest, ac.altM); }); assert.equal(world.status, "finished", `${variant} ${windDirDeg}`); assert.equal(world.score.violations, 0);
+  } }); return highest; };
+  assert(top(true) < 1500 * .3048); assert(top(false) > 1500 * .3048, "Ohne Regel steigen sie höher");
+});
+
+test("Hubschrauberstrecken: eigener Weg, bei Segelflug gesperrt, Motorflug hat Vorrang", () => {
+  const base = AIRPORTS.edld.heliport!, routes = [{ name: "NORD", hold: { x: -254, y: -1400 } }, { name: "OST", hold: { x: 900, y: -900 }, notWithGliders: true }];
+  changed({ heliport: { ...base, routes, yields: true } }, () => {
+    const plan = (route?: string): LevelDef => ({ ...noon, id: "strecke", jumps: undefined, helicopters: [{ callsign: "D-HXQA", atMin: 1, stayMin: 2, route }] }); assert.throws(() => open(plan("WEST")), /gibt es nicht/); assert.throws(() => open({ ...plan("OST"), gliders: shifts.concat(LEVELS as typeof shifts).find((item) => item.gliders?.length)!.gliders }), /Segelflug/);
+    for (const route of routes) {
+      const world = open(plan(route.name)); let near = Infinity, landed = false, waited = false, before = "";
+      finish(world, botTick, () => { const heli = world.visitors!.list[0]; if (!heli) return; near = Math.min(near, Math.hypot(heli.pos.x - route.hold.x, heli.pos.y - route.hold.y)); const { stage } = heli.visitor!; landed ||= stage === "landed"; waited ||= !!heli.blockedBy;
+        if (before === "cleared" && stage === "approach") assert(!world.aircraftList().some((ac) => ["lineup", "takeoff", "landing"].includes(ac.phase)), "Motorflug zuerst"); before = stage; });
+      assert(landed, route.name); assert(near < 260, `${route.name} ${near}`); assert(waited, `${route.name} musste nie warten`); assert.equal(world.visitors!.list.length, 0);
+    }
+  });
 });
 
 for (const item of shifts) test(`${item.id}: gut geführt Note S, ohne Antworten schlechter, immer Ja ebenfalls`, () => {

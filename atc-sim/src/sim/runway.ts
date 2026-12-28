@@ -9,6 +9,11 @@ import { lineupRoute } from "./ground";
 import { improvesAt, landingMinimumM, SIGHT_RULES, sightStage } from "./sky";
 import { T } from "../i18n";
 
+/** Constant acceleration that needs exactly the type's ground roll in still air. Headwind shortens the roll by itself, because rotation needs less ground speed. */
+export function takeoffAccel(typeId: string): number {
+  const type = getType(typeId); return kt(type.rotationKt) ** 2 / (2 * (type.takeoffRollM ?? 300));
+}
+
 /** Poor visibility changes procedures only where controllers give clearances. */
 export const sightRules = (env: SimEnv) => SIGHT_RULES[env.idx.radio.service === "control" ? sightStage(env.visibilityM) : "good"];
 /** Crews taxi slowly when they cannot see the next junction. */
@@ -98,7 +103,7 @@ export function departurePreparationSec(env: SimEnv, ac: Aircraft): number {
     : ac.phase === "takeoff" ? 0
       : lineupRoute(env, ac).total;
   const lineup = lineDistance / kt(8) + (lineDistance > 0 ? Math.max(0, kt(8) - ac.gs) / .8 / 2 + 2 : 0);
-  const rotation = Math.max(0, groundSpeedFor(env, kt(getType(ac.typeId).rotationKt)) - (ac.phase === "takeoff" ? ac.gs : 0)) / kt(3.6);
+  const rotation = Math.max(0, groundSpeedFor(env, kt(getType(ac.typeId).rotationKt)) - (ac.phase === "takeoff" ? ac.gs : 0)) / takeoffAccel(ac.typeId);
   return lineup + rotation + (ac.pendingClearance ? Math.max(0, ac.pendingClearance.commitAt - env.time) : 7);
 }
 

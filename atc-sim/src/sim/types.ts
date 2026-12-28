@@ -37,6 +37,8 @@ export interface AircraftTypeDef {
   vappKt: number;
   /** Rotation speed (kt) */
   rotationKt: number;
+  /** Ground roll from standstill to rotation without wind (m). Missing for types that never roll for takeoff. */
+  takeoffRollM?: number;
   climbFpm: number;
   descentFpm: number;
   accelKt: number;
@@ -104,6 +106,8 @@ export interface RunwayDef {
   exits: RunwayExitDef[];
   /** Pavement before the threshold, usable for takeoff but not for landing */
   displacedM?: number;
+  /** Published length available for the takeoff run, if it is shorter than the runway */
+  toraM?: number;
   /** Holding point and line-up position of this direction. Default: the only nodes of that kind. */
   holding?: string;
   lineup?: string;
@@ -160,7 +164,11 @@ export interface AirportDef {
   geo?: { lat: number; lon: number };
   rules?: AirportRulesDef;
   /** Landing spot for helicopters and the point where they wait before it */
-  heliport?: { pad: Vec2; hold: Vec2 };
+  heliport?: { pad: Vec2; hold: Vec2;
+    /** Named ways in and out, each with its own waiting point. Without them everybody uses `hold`. */
+    routes?: { name: string; hold: Vec2; /** Closed while gliders fly */ notWithGliders?: boolean }[];
+    /** Helicopters wait while an aeroplane is on short final, landing or taking off */
+    yields?: boolean };
   /** Where parachutists land */
   dropZone?: Vec2;
   /** Field elevation (m) */
@@ -186,6 +194,12 @@ export interface AirportDef {
 export type ClockRange = [string, string];
 /** House rules. Everything left out is allowed. */
 export interface AirportRulesDef {
+  /** Jets only as ambulance flights */
+  jets?: "ambulance";
+  /** Nobody answers the radio: pilots decide on their own */
+  unattended?: ClockRange[];
+  /** Controlled airspace begins above this height (ft above sea level) within this distance of the runway. Small aircraft stay below. */
+  airspace?: { floorFt: number; radiusM: number };
   /** False: no approaches in the dark. Defaults to true. */
   nightApproach?: boolean;
   /** Open for everybody, and open only with prior permission (PPR). Closed at all other times. */
@@ -194,7 +208,7 @@ export interface AirportRulesDef {
   trainingCircuits?: { banned: ClockRange[]; quietOnly?: ClockRange[]; belowKg?: number };
 }
 
-export interface HelicopterPlanDef { callsign: string; atMin: number; stayMin: number }
+export interface HelicopterPlanDef { callsign: string; atMin: number; stayMin: number; /** Name of the way in and out, see AirportDef.heliport */ route?: string }
 export interface JumpPlanDef { callsign: string; atMin: number; jumpers: number }
 
 export interface FlightPlanDef {
@@ -215,6 +229,8 @@ export interface FlightPlanDef {
   circuits?: number;
   /** Has a noise certificate for quiet hours */
   quiet?: boolean;
+  /** Ambulance flight, allowed where other jets are not */
+  ambulance?: boolean;
 }
 
 export interface LevelDef {
@@ -365,6 +381,8 @@ export interface VisitorState {
   staySec: number;
   /** Parachutists on board */
   count: number;
+  /** Helicopter way in and out */
+  route?: string;
 }
 
 /** Only gliders have this. `phase` still tells the picture what they look like. */

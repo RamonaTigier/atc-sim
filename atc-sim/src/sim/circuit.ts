@@ -33,8 +33,12 @@ export function joiningPoints(idx: AirportIndex): Vec2[] {
   return [at(idx, JOIN_M + 2000, OFFSET_M + 2000), at(idx, JOIN_M, OFFSET_M), ...lastLegs(idx, BASE_M)];
 }
 
-/** After a go-around: straight ahead, then all the way round. */
-export function goAroundPoints(idx: AirportIndex, pos: Vec2): Vec2[] {
+/** Room to the side when passing somebody slower */
+const PASSING_M = 300;
+/** After a go-around: straight ahead, then all the way round. Behind a slower aircraft the crew first moves over to the circuit side. */
+export function goAroundPoints(idx: AirportIndex, pos: Vec2, passing = false): Vec2[] {
+  const along = alongRunway(idx, pos), climbOut = Math.max(along + 600, BASE_M);
+  if (passing) return [at(idx, along + 350, PASSING_M), at(idx, climbOut, PASSING_M), at(idx, BASE_M + 300, OFFSET_M * .4), at(idx, BASE_M + 300, OFFSET_M), ...lastLegs(idx, BASE_M)];
   return [at(idx, Math.max(alongRunway(idx, pos) + 600, BASE_M), 0), at(idx, BASE_M + 300, OFFSET_M * .3), at(idx, BASE_M + 300, OFFSET_M), ...lastLegs(idx, BASE_M)];
 }
 

@@ -2,6 +2,19 @@
 
 Versionen folgen dem Muster Major.Minor.Patch. Bis auf Weiteres erhöht jede neue Version nur den Patch. Die Nummer steht in `atc-sim/package.json`.
 
+## 0.2.11 (2026-12-28)
+
+- Startstrecken sind länger und je Flugzeugtyp verschieden. Bisher beschleunigten alle gleich stark. Ohne Wind rollen Ultraleichte jetzt 150 m, Einmotorige 290 bis 310 m, die leichte Zweimotorige 430 m, Jets 1500 bis 2050 m.
+- Startfenster und Hinweise rechnen mit der längeren Rollzeit, manche Lücke vor einem Anflug reicht deshalb nicht mehr.
+- „Fliegender Wechsel“: Zeiten leicht angepasst, damit die Schicht bei etwa 14 Minuten bleibt.
+- Behoben: Startet ein Kleinflugzeug dicht hinter einem langsameren durch, weicht es jetzt seitlich aus. Bisher konnte es in seltenen Fällen in den Vordermann steigen.
+- Neues Skript `create-airport-JSONs.ps1` (bisher `create-aiport-JSONs.ps1`): wählt je Land oder Bundesland einen Flugplatz ähnlich Mülheim/Essen und holt mit `-Holen` die Rohdaten. Die Auswahl steckt in `atc-sim/scripts/select-airports.ts`.
+- Neue Werkzeuge für Flugplätze: `airport:extra` holt Daten von FAA und openAIP, `airport:profile` berechnet Rollrichtungen und Parkpositionen und macht einen Probelauf, `airport:edit` zeigt sie im Browser zum Korrigieren (auch über `Flugplatz-Profile.ps1`). Berechnetes ist als „berechnet“ gekennzeichnet. Am Spiel ändert sich nichts.
+- Neue Platzregeln in den Flugplatzdaten: Jets nur als Ambulanzflug (`jets`), Zeiten ohne Flugleitung (`unattended`), Luftraum über dem Platz (`airspace`), verfügbare Startstrecke je Richtung (`toraM`), Hubschrauberstrecken mit Vorrang für Motorflugzeuge (`heliport.routes`, `yields`). Für Schwarze Heide ändert sich nichts.
+- Die Angaben für Essen/Mülheim stehen in `atc-sim/scripts/airports/edle.rules.json`. Der Import übernimmt sie, auch nach einer Neuberechnung des Profils. Auswählbar ist der Platz noch nicht.
+- Werden im Profilwerkzeug Rollspuren gesperrt, schließt es auch den Abrollweg, der dadurch nirgends mehr hinführt.
+- Angefangene Schichten aus 0.2.10 lassen sich nach einem Start meist nicht fortsetzen.
+
 ## 0.2.10 (2026-12-28)
 
 - Splashscreen beim Start, etwa drei Sekunden, Taste oder Klick überspringt. Die Rufzeichen im Bild stammen aus den Flugplänen des Spiels.

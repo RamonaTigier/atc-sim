@@ -4,7 +4,8 @@ import type { SimEnv } from "./env";
 import { BASE_M, goAroundPoints, joiningPoints, joinsCircuit } from "./circuit";
 import { makeRoute } from "./route";
 import { advanceGround, exitRoute, releaseGround, taxiRoute } from "./ground";
-import { runwayCollisionAhead, runwayErrorReason, sightRules } from "./runway";
+import { runwayCollisionAhead, runwayErrorReason, sightRules, takeoffAccel } from "./runway";
+import { ceilingM } from "./rules";
 import { landingMinimumM, VFR_M } from "./sky";
 import type { Aircraft, AircraftTypeDef, Phase } from "./types";
 import { DEG, RAD, angleDiff, clamp, ft, kt, norm360 } from "./units";
@@ -93,7 +94,11 @@ function touchdown(ac: Aircraft, env: SimEnv): void {
 function joinCircuit(ac: Aircraft, env: SimEnv): boolean {
   const { circuit } = env.idx.runway, { light } = getType(ac.typeId); if (!circuit || !light) return false;
   ac.pendingHandoff = ac.approach = null; ac.landCleared = ac.lineupCleared = ac.expedite = ac.airHolding = false;
-  ac.phase = "arrival"; ac.route = makeRoute([ac.pos, ...goAroundPoints(env.idx, ac.pos)]);
+  const along = alongRunway(env.idx, ac.pos), slowerAhead = env.aircraftList().some((other) => {
+    if (other.id === ac.id || isGroundPhase(other)) return false;
+    const ahead = alongRunway(env.idx, other.pos) - along; return ahead > -50 && ahead < 1500 && Math.abs(lateralOffset(env.idx, other.pos)) < 200;
+  });
+  ac.phase = "arrival"; ac.route = makeRoute([ac.pos, ...goAroundPoints(env.idx, ac.pos, slowerAhead)]);
   if (ac.pilot) Object.assign(ac.pilot, { baseM: BASE_M, extendingFor: null, downwindCalled: false, orbitUntil: 0 });
   ac.clearedHdg = null; ac.clearedAltM = ft(circuit.altFt); ac.targetGs = kt(light.cruiseKt); ac.missedApproachNotified = true; ac.controller = "APP";
   return true;
@@ -111,7 +116,7 @@ export function divert(ac: Aircraft, env: SimEnv): void {
 function rollThrough(ac: Aircraft, env: SimEnv, dt: number): boolean {
   const pilot = ac.pilot!, { idx } = env, along = alongRunway(idx, ac.pos), rotate = kt(getType(ac.typeId).rotationKt);
   if (along > idx.runway.lengthM - (idx.runway.displacedM ?? 0) - 350 || runwayCollisionAhead(env, ac)) { pilot.touchAndGo = false; pilot.circuitsLeft = 0; env.countLanding(ac); return false; }
-  ac.gs = Math.max(kt(25), ac.gs + (env.time - (ac.touchdownAt ?? env.time) < 3 ? -1.6 : 2.1) * dt); turnTo(ac, idx.runway.hdg, dt); ac.altM = idx.def.elevationM;
+  ac.gs = Math.max(kt(25), ac.gs + (env.time - (ac.touchdownAt ?? env.time) < 3 ? -1.6 : takeoffAccel(ac.typeId)) * dt); turnTo(ac, idx.runway.hdg, dt); ac.altM = idx.def.elevationM;
   const lateral = lateralOffset(idx, ac.pos) * Math.exp(-dt / 2), next = along + ac.gs * dt;
   ac.pos = { x: idx.runway.threshold.x + idx.dir.x * next + idx.normal.x * lateral, y: idx.runway.threshold.y + idx.dir.y * next + idx.normal.y * lateral };
   if (ac.gs < rotate || env.time - (ac.touchdownAt ?? env.time) < 3) return true;
@@ -212,7 +217,7 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
       }
       ac.blockedBy = null;
       const rotationGroundSpeed = kt(t.rotationKt) + windComponent(ac, env);
-      ac.gs = Math.min(rotationGroundSpeed, ac.gs + kt(3.6) * dt);
+      ac.gs = Math.min(rotationGroundSpeed, ac.gs + takeoffAccel(ac.typeId) * dt);
       ac.hdg = idx.runway.hdg;
       ac.altM = elev;
       integrate(ac, env, dt);
@@ -228,7 +233,7 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
       if (ac.clearedHdg !== null) turnTo(ac, ac.clearedHdg, dt);
       else followRoute(ac, 1800, dt);
       speedTo(ac, ac.targetGs, dt, env);
-      verticalTo(ac, ac.clearedAltM ?? ft(5000), dt);
+      verticalTo(ac, Math.min(ac.clearedAltM ?? ft(5000), getType(ac.typeId).light ? ceilingM(idx.def, ac.pos) : Infinity), dt);
       integrate(ac, env, dt);
       if (env.runwayOccupantId === ac.id && (ac.altM - elev > 100 || alongRunway(idx, ac.pos) < -1200)) {
         env.vacateRunway(ac);
@@ -244,7 +249,7 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
 
     case "arrival": {
       const r = followRoute(ac, 2200, dt);
-      verticalTo(ac, ac.clearedAltM ?? ac.altM, dt);
+      verticalTo(ac, Math.min(ac.clearedAltM ?? ac.altM, getType(ac.typeId).light ? ceilingM(idx.def, ac.pos) : Infinity), dt);
       speedTo(ac, ac.targetGs, dt, env);
       integrate(ac, env, dt);
       if (r && r.finished) {

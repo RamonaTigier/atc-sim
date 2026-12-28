@@ -145,10 +145,26 @@ Der Umwandler übernimmt nur Geometrie. Die erzeugte Datei nicht von Hand änder
 - Das Profil hat Vorrang. OurAirports ist lückenhaft: Bei EDLD fehlt die versetzte Schwelle, und der Belag ist falsch. Unterschiede zwischen beiden Quellen meldet das Skript als „Hinweis“.
 - Namen, Betreiber, Adressen und Telefonnummern aus OpenStreetMap entfernt das Skript vor dem Speichern. Ein Export von Hand über overpass-turbo.eu geht weiterhin, enthält diese Angaben aber und gehört nie ins Repository.
 - Gibt es schon Daten, fragen `airport:fetch` und `airport:import` nach. Ohne Zustimmung bleibt alles, wie es ist. Vor dem Ersetzen kommt der alte Stand nach `atc-sim-json/_backup/<icao>/` oder `_backup/import/`, je Vorgang in einen eigenen Ordner mit Datum und Uhrzeit. Alte Sicherungen löscht niemand automatisch.
+- Viele Plätze auf einmal: `create-airport-JSONs.ps1` im Hauptordner sucht je Land oder Bundesland einen Platz ähnlich EDLE. Ohne Angabe entsteht nur die Liste `atc-sim-json/auswahl.csv`, `-Land DE -Holen` lädt die Daten für alle Bundesländer, `-Anzahl 5` begrenzt den Lauf.
 - Beides geht auch über das Menü von `Start_ATC-Sim.ps1`, Punkte 8 bis 10.
 - Fällt OpenStreetMap aus, wird nur `base.json` erneuert, eine vorhandene `osm.geojson` bleibt.
 - Nicht enthalten sind An- und Abflugverfahren, Betriebszeiten, Rollrichtungen und Parkpositionen.
 - `npm run sources:test` prüft Umwandlung und Import ohne Netz.
+
+**Profil berechnen, ansehen und korrigieren**
+
+| Aufruf in `atc-sim/` | Wirkung |
+|---|---|
+| `npm run airport:extra -- --icao edle` | holt FAA (USA) oder openAIP (übrige Länder): Funk, Seite der Platzrunde, versetzte Schwellen. `airport:fetch` macht das selbst, sobald es kann |
+| `npm run airport:profile -- --icao edle` | berechnet `atc-sim-json/edle/profil.json` und lässt je Richtung sechs Probeflüge laufen. `--all` nimmt jeden Platz ohne Profil, `--recalculate` ersetzt ein vorhandenes |
+| `npm run airport:edit -- --icao edle` | zeigt das Profil im Browser zum Korrigieren. Auch über `Flugplatz-Profile.ps1` |
+
+- openAIP braucht einen kostenlosen Schlüssel. Er steht in `atc-sim-json/openaip-key.txt`, also außerhalb des Repositorys.
+- `status` im Profil nennt je Teil `berechnet` oder `geprüft`. Der Import übernimmt das in die Flughafendatei.
+- Daten von openAIP (CC BY-NC 4.0) stehen nur in `openaip.json` und `profil.openaip.json`. Sie dürfen nie in eine Datei mit OpenStreetMap-Daten (ODbL). `withOverlay()` legt sie erst im Speicher darüber.
+- Der Import nimmt auch `../../atc-sim-json/<icao>/profil.json` als Profil. Danach wie oben registrieren.
+- Berechnet wird für eine befestigte Piste und kleine Flugzeuge (Positionen der Größe `S`).
+- `npm run profile:test` prüft alles ohne Netz.
 
 ### 1.9 Segelflug
 
@@ -178,7 +194,12 @@ Die Schicht bestimmt mit `gliders: [{ callsign, launchesMin, flightMin }]`, wer 
 - `hours`: `regular` ist für alle offen, `ppr` nur mit Voranmeldung, sonst ist geschlossen. Ein Zeitraum darf nicht über Mitternacht gehen, dafür zwei Einträge anlegen.
 - `trainingCircuits`: `banned` untersagt Platzrunden, `quietOnly` verlangt ein Lärmzeugnis, ab `belowKg` sind sie nie erlaubt.
 - In der Schicht: `ppr: ["D-EHXQ"]` meldet Flüge an, `circuits` und `quiet` an einem Flug beschreiben Übungsrunden, `helicopters: [{ callsign, atMin, stayMin }]` und `jumps: [{ callsign, atMin, jumpers }]` bringen Hubschrauber und Springer. Springer und Segelflug schließen sich in einer Schicht aus.
-- Bei echten Plätzen gehören diese Angaben ins Profil unter `airport`, sonst überschreibt sie der nächste Import.
+- `jets: "ambulance"`: Jets brauchen am Flug `ambulance: true`, sonst startet die Schicht nicht.
+- `unattended: [["13:15", "13:45"]]`: Die Flugleitung ist nicht besetzt. Der Spieler kann nichts sagen, Piloten halten sich selbst an die Regeln, nichts zählt als verpasst. Eigene Szenarien beginnen nie in so einer Zeit.
+- `airspace: { "floorFt": 1500, "radiusM": 3000 }`: Kleinflugzeuge bleiben im Umkreis der Pistenmitte 50 ft unter dieser Höhe über dem Meer. Der Kreis ist eine Vereinfachung.
+- `toraM` an einer Pistenrichtung: Startstrecke, falls sie kürzer als die Piste ist. Typen mit längerem `takeoffRollM` dürfen dort nicht im Flugplan stehen.
+- `heliport.routes: [{ name, hold, notWithGliders }]`: Jeder Weg hat einen eigenen Wartepunkt, `route` am Hubschrauber wählt ihn, sonst gilt der erste offene. `yields: true` lässt Hubschrauber warten, solange ein Motorflugzeug im Endanflug, auf der Piste oder gerade gestartet ist.
+- Bei echten Plätzen gehören diese Angaben ins Profil unter `airport` oder nach `scripts/airports/<icao>.rules.json`, sonst überschreibt sie der nächste Import. Die Regeldatei gilt vor dem Profil und übersteht eine Neuberechnung. Hubschrauberwege stehen dort als Himmelsrichtung und Entfernung vom Hubschrauberplatz der Karte.
 
 ## 2. Schicht hinzufügen
 

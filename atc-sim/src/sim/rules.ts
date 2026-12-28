@@ -1,5 +1,8 @@
+import { getType } from "../data/aircraft-types";
 import { T } from "../i18n";
 import type { AirportDef, AirportRulesDef, ClockRange, LevelDef } from "./types";
+import { ft } from "./units";
+import { type Vec2 } from "./vec";
 
 /**
  * House rules of an airfield: opening hours, prior permission, noise abatement, night approaches.
@@ -19,6 +22,18 @@ export type FieldStatus = "open" | "ppr" | "closed";
 export function fieldStatus(rules: AirportRulesDef | undefined, clockMin: number): FieldStatus {
   if (!rules?.hours || within(clockMin, [rules.hours.regular])) return "open";
   return within(clockMin, rules.hours.ppr) ? "ppr" : "closed";
+}
+
+/** Nobody is on the radio at this time. */
+export const isUnattended = (airport: AirportDef, clockMin: number): boolean => within(clockMin, airport.rules?.unattended);
+
+/** Small aircraft keep this far below controlled airspace. */
+const BELOW_FT = 50;
+/** Metres of height per metre of distance: gentle enough for everybody to be down in time */
+const EDGE_SLOPE = .05;
+/** Highest altitude (m) a small aircraft may use here. Further out the limit rises gradually. */
+export function ceilingM(airport: AirportDef, pos: Vec2): number {
+  const space = airport.rules?.airspace; return space ? ft(space.floorFt - BELOW_FT) + Math.max(0, Math.hypot(pos.x, pos.y) - space.radiusM) * EDGE_SLOPE : Infinity;
 }
 
 /** Night approaches are possible unless the airport says otherwise. */
@@ -43,6 +58,7 @@ export function landingRule(airport: AirportDef, level: LevelDef): string {
   const { rules } = airport, out: string[] = [];
   if (rules?.hours) out.push(T.rules.hours(list([rules.hours.regular])), T.rules.registered(level.ppr?.join(", ") ?? ""));
   if (!nightApproach(airport)) out.push(T.rules.noNight);
+  if (rules?.unattended?.length) out.push(T.rules.unattended(list(rules.unattended)));
   return out.join(" ");
 }
 export function trainingRule(airport: AirportDef): string {
@@ -52,6 +68,16 @@ export function trainingRule(airport: AirportDef): string {
 
 export function checkRules(airport: AirportDef): void {
   const { rules } = airport; if (!rules) return;
-  for (const [from, to] of [...rules.hours ? [rules.hours.regular, ...rules.hours.ppr] : [], ...rules.trainingCircuits?.banned ?? [], ...rules.trainingCircuits?.quietOnly ?? []])
+  for (const [from, to] of [...rules.hours ? [rules.hours.regular, ...rules.hours.ppr] : [], ...rules.trainingCircuits?.banned ?? [], ...rules.trainingCircuits?.quietOnly ?? [], ...rules.unattended ?? []])
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(from) || !/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/.test(to) || minutes(from) >= minutes(to)) throw new Error(T.error.clockRange(airport.icao, `${from}–${to}`));
+}
+
+/** Flights the airport does not accept at all. Such a shift is a mistake in the data, so it never starts. */
+export function checkFlights(airport: AirportDef, level: LevelDef): void {
+  const runway = airport.runways.find((item) => item.id === level.runwayId);
+  for (const flight of level.flights) {
+    const { shape, takeoffRollM = 0 } = getType(flight.typeId);
+    if (airport.rules?.jets === "ambulance" && (shape === "narrow" || shape === "wide") && !flight.ambulance) throw new Error(T.error.jet(flight.callsign, airport.icao));
+    if (flight.kind === "dep" && runway?.toraM !== undefined && takeoffRollM > runway.toraM) throw new Error(T.error.tora(flight.callsign, runway.id, runway.toraM));
+  }
 }

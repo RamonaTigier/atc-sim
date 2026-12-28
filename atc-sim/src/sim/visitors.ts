@@ -2,7 +2,10 @@ import { getType } from "../data/aircraft-types";
 import { T } from "../i18n";
 import type { AirportIndex } from "./airport";
 import type { SimEnv } from "./env";
+import { circuitLeg } from "./circuit";
+import { isUnattended } from "./rules";
 import type { Aircraft, Command, CommandOption, CommandResult, LevelDef, VisitorState } from "./types";
+import { alongRunway } from "./airport";
 import { angleDiff, clamp, norm360 } from "./units";
 import { bearing, dist, fromBearing, type Vec2 } from "./vec";
 
@@ -31,8 +34,11 @@ export class VisitorField {
     if (level.helicopters?.length && !heliport) throw new Error(T.error.noHeliport(idx.def.icao));
     if (level.jumps?.length && !dropZone) throw new Error(T.error.noDropZone(idx.def.icao));
     if (level.jumps?.length && level.gliders?.length) throw new Error(T.error.jumpsAndGliders(level.id));
+    // A way of their own for everybody, the first open one by default.
+    const ways = (heliport?.routes ?? []).filter((route) => !level.gliders?.length || !route.notWithGliders);
+    const wayOf = (plan: { callsign: string; route?: string }) => { const way = plan.route ? ways.find((route) => route.name === plan.route) : ways[0]; if (!way && (plan.route || heliport?.routes?.length)) throw new Error(T.error.heliRoute(plan.callsign, plan.route ?? "")); return way?.name; };
     this.plans = [
-      ...(level.helicopters ?? []).map((plan, i) => ({ atSec: plan.atMin * 60, create: () => this.create(`he${i + 1}`, plan.callsign, "HELI", { kind: "heli", stage: "inbound", since: 0, wants: null, askedAt: 0, staySec: plan.stayMin * 60, count: 0 }) })),
+      ...(level.helicopters ?? []).map((plan) => ({ ...plan, route: wayOf(plan) })).map((plan, i) => ({ atSec: plan.atMin * 60, create: () => this.create(`he${i + 1}`, plan.callsign, "HELI", { kind: "heli", stage: "inbound", since: 0, wants: null, askedAt: 0, staySec: plan.stayMin * 60, count: 0, route: plan.route }) })),
       ...(level.jumps ?? []).map((plan, i) => ({ atSec: plan.atMin * 60, create: () => this.create(`ju${i + 1}`, plan.callsign, "SEP", { kind: "jump", stage: "inbound", since: 0, wants: null, askedAt: 0, staySec: 0, count: plan.jumpers }) })),
     ].sort((a, b) => a.atSec - b.atSec);
   }
@@ -41,7 +47,7 @@ export class VisitorField {
   get airClosed(): boolean { return this.drop !== null || this.list.some((ac) => ac.visitor!.kind === "jump" && ac.visitor!.stage === "cleared"); }
 
   private create(id: string, callsign: string, typeId: string, visitor: VisitorState): Aircraft {
-    const type = getType(typeId), heli = visitor.kind === "heli", ground = this.idx.def.elevationM, goal = heli ? this.idx.def.heliport!.hold : this.idx.def.dropZone!;
+    const type = getType(typeId), heli = visitor.kind === "heli", ground = this.idx.def.elevationM, goal = heli ? this.holdOf(visitor) : this.idx.def.dropZone!;
     // Helicopters come from the side their holding point is on, the jump aircraft from the east.
     const hdg = heli ? bearing(goal, this.idx.def.heliport!.pad) : 260, from = fromBearing(hdg + 180, heli ? HELI_APPEARS_M : 5200), pos = { x: goal.x + from.x, y: goal.y + from.y };
     return { id, callsign, airline: callsign, typeId, kind: "dep", pos, altM: ground + (heli ? HELI_HEIGHT : DROP_HEIGHT), hdg, gs: heli ? HELI_SPEED : DROP_SPEED, vs: 0, phase: "arrival", controller: "GND", routeCleared: false, pilot: null, visitor,
@@ -51,6 +57,14 @@ export class VisitorField {
   }
   private enter(ac: Aircraft, stage: VisitorState["stage"], time: number): void { ac.visitor!.stage = stage; ac.visitor!.since = time; }
   private ask(ac: Aircraft, wants: NonNullable<VisitorState["wants"]>, env: SimEnv, text: string): void { ac.visitor!.wants = wants; ac.visitor!.askedAt = env.time; env.say("INFO", ac.callsign, text); }
+
+  private holdOf(state: VisitorState): Vec2 { const { hold, routes } = this.idx.def.heliport!; return routes?.find((route) => route.name === state.route)?.hold ?? hold; }
+  private waitFor(env: SimEnv): string | undefined { const other = this.firstInLine(env); return other && T.ground.waitClear(other.callsign); }
+  /** Aeroplanes come first where the airport says so: on short final, on the runway, right after takeoff. */
+  private firstInLine(env: SimEnv): Aircraft | undefined {
+    if (!this.idx.def.heliport!.yields) return undefined;
+    return env.aircraftList().find((ac) => ["lineup", "takeoff", "landing"].includes(ac.phase) || ac.phase === "approach" && alongRunway(env.idx, ac.pos) > -2500 || circuitLeg(ac) === "base" || ac.phase === "departure" && dist(ac.pos, this.idx.def.heliport!.pad) < 2000);
+  }
 
   /** Who the jumpers have to wait for */
   inTheWay(env: SimEnv): Aircraft | undefined {
@@ -70,7 +84,7 @@ export class VisitorField {
     if (!wants || (cmd.kind === "drop") !== (wants === "drop")) return { ok: false, reason: T.reject.noRequest };
     if (apply) { env.countRequest(ac, true); this.answer(ac, cmd.kind !== "drop" || cmd.now, env); }
     const wind = [String(Math.round(norm360(env.windDirDeg))).padStart(3, "0"), Math.round(env.windKt)] as const;
-    return { ok: true, seat: "INFO", radio: cmd.kind === "heli" ? T.radio.heliInfo(...wind) : cmd.now ? T.radio.dropNow : T.radio.dropLater };
+    return { ok: true, seat: "INFO", radio: cmd.kind === "heli" ? T.radio.heliInfo(...wind, ac.visitor!.route) : cmd.now ? T.radio.dropNow : T.radio.dropLater };
   }
   private answer(ac: Aircraft, yes: boolean, env: SimEnv): void {
     const state = ac.visitor!; state.wants = null;
@@ -95,7 +109,8 @@ export class VisitorField {
     if (this.drop && env.time >= this.drop.at + dropSec(this.drop.count)) { this.drop = null; env.notify(T.event.jumpersDown, "warn"); }
     for (const ac of this.list) {
       const { wants, askedAt } = ac.visitor!;
-      if (wants && !ac.pendingClearance && env.time - askedAt >= VISITOR_ANSWER_SEC) { env.countRequest(ac, false); this.answer(ac, true, env); }
+      if (wants && !ac.pendingClearance && isUnattended(this.idx.def, env.clockMin)) this.answer(ac, true, env);
+      else if (wants && !ac.pendingClearance && env.time - askedAt >= VISITOR_ANSWER_SEC) { env.countRequest(ac, false); this.answer(ac, true, env); }
       ac.lastPos = { ...ac.pos }; if (ac.visitor!.kind === "heli") this.fly(ac, env); else this.circle(ac, env);
     }
     for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i]!.visitor!.stage === "gone") this.list.splice(i, 1);
@@ -107,7 +122,7 @@ export class VisitorField {
   }
 
   private fly(ac: Aircraft, env: SimEnv): void {
-    const { pad, hold } = this.idx.def.heliport!, state = ac.visitor!, ground = this.idx.def.elevationM, height = ac.altM - ground, { dt } = env, t = env.time - state.since;
+    const { pad } = this.idx.def.heliport!, state = ac.visitor!, hold = this.holdOf(state), ground = this.idx.def.elevationM, height = ac.altM - ground, { dt } = env, t = env.time - state.since;
     const speed = (wanted: number) => { ac.gs += clamp(wanted - ac.gs, -2 * dt, 1.8 * dt); };
     switch (state.stage) {
       case "inbound": case "waiting": case "cleared": {
@@ -115,7 +130,7 @@ export class VisitorField {
         const left = dist(ac.pos, hold); ac.vs = clamp((HELI_HEIGHT - height) / 3, -2, 2); ac.blockedBy = null;
         if (state.stage === "cleared") {
           // The last mile starts at the holding point, once nobody hangs in the air and nobody uses the landing spot.
-          const busy = this.airClosed ? T.ground.jumpers : this.list.find((other) => other.id !== ac.id && ["approach", "landed"].includes(other.visitor!.stage) && other.visitor!.kind === "heli")?.callsign;
+          const busy = this.airClosed ? T.ground.jumpers : this.list.find((other) => other.id !== ac.id && ["approach", "landed"].includes(other.visitor!.stage) && other.visitor!.kind === "heli")?.callsign ?? this.waitFor(env);
           if (!busy && left < 250) { this.enter(ac, "approach", env.time); return; }
           ac.blockedBy = busy ?? null;
         }
@@ -128,7 +143,7 @@ export class VisitorField {
       }
       case "landed": if (!state.wants && t > state.staySec) this.ask(ac, "depart", env, T.radio.heliDepart); return;
       case "leaving": {
-        ac.blockedBy = height < 1 && this.airClosed ? T.ground.jumpers : null; if (ac.blockedBy) { state.since = env.time; return; }
+        ac.blockedBy = height < 1 ? this.airClosed ? T.ground.jumpers : this.waitFor(env) ?? null : null; if (ac.blockedBy) { state.since = env.time; return; }
         ac.phase = "departure"; ac.vs = clamp((HELI_HEIGHT - height) / 3, 0, height < 12 ? 1.6 : 3); speed(height < 10 ? 0 : HELI_SPEED);
         this.advance(ac, bearing(pad, hold), 40, dt); if (dist(ac.pos, pad) > dist(pad, hold) + HELI_APPEARS_M) this.enter(ac, "gone", env.time); return;
       }

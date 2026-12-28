@@ -22,6 +22,7 @@ Aus den Beobachtungen anderer Agenten bestätigten sich der 6-fache Takt, der Sp
 
 ## Regeln für Freigaben und Scheitern
 
+- **Startlauf**: `takeoffRollM` in `src/data/aircraft-types.ts` gibt die Rollstrecke ohne Wind an. Daraus folgt eine gleichmäßige Beschleunigung (`takeoffAccel` in `runway.ts`), die auch das Startfenster nutzt. Die Werte sind gerundete, typische Größen.
 - **Schutz an**: Zu geringe Entfernung, kurzer Endteil, Belegung, Wirbelschleppen, Plan, Kontrolle und Windgrenze des Typs können ablehnen. Anweisungen zu Anflug, Rollen und Warten bleiben zum Entschärfen möglich. Kommt beim Startlauf ein Hindernis zu nah, wird gebremst oder der Start abgebrochen.
 - **Schutz aus**: Dieselben Bedingungen erscheinen als Warnung, die Freigabe ist erlaubt. Ein knappes geschätztes Fenster bremst niemanden automatisch, eine Reservierung erzwingt kein Durchstarten. Die Crew startet weiterhin durch, wenn die Landefreigabe fehlt oder Höhe, Ablage oder Tempo nicht passen.
 - **Echtes Scheitern**: Die angenäherten Rumpf- und Flügelformen schneiden sich auf ähnlicher Höhe, ein Flugzeug trifft das Kontrollfahrzeug oder schießt über die Piste hinaus. Danach hält die Simulation an, nennt die Beteiligten und bietet Neustart und Auswertung. Ein Erfolg wird nicht gespeichert.

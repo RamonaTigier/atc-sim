@@ -17,7 +17,7 @@ import { botTick } from "./bot";
 import { GliderField } from "./gliders";
 import { VisitorField } from "./visitors";
 import { landingMinimumM, LOW_M, VFR_M, weatherAt } from "./sky";
-import { checkRules, isNight, nightApproach } from "./rules";
+import { checkFlights, checkRules, isNight, isUnattended, nightApproach } from "./rules";
 import type { JournalAction, PlanEdit, ReplayRecord } from "./journal";
 import type { AirportSize, Aircraft, Command, CommandOption, CommandResult, ControlMode, LevelDef, MovementReport, RadioLine, SafetyMode, Seat, SimEvent, SimState } from "./types";
 import { stepStations, syncController } from "./pilots";
@@ -58,6 +58,8 @@ export class World implements SimEnv {
   selectedId: string | null = null;
   runwayOccupantId: string | null = null;
   status: "running" | "finished" | "failed" = "running";
+  /** The station is closed for a break or before and after hours. Pilots go on without it. */
+  unattended = false;
   safetyMode: SafetyMode;
   failureReason: string | null = null;
   private readonly initialSafetyMode: SafetyMode;
@@ -102,7 +104,8 @@ export class World implements SimEnv {
     this.windGustKt = level.wind.speedKt;
     this.operations = new OperationsManager(level);
     this.gliders = level.gliders?.length ? new GliderField(this.idx, level) : null;
-    checkRules(this.idx.def);
+    checkRules(this.idx.def); checkFlights(this.idx.def, level);
+    this.unattended = isUnattended(this.idx.def, level.startClockMin);
     this.visitors = level.helicopters?.length || level.jumps?.length ? new VisitorField(this.idx, level) : null;
     this.rng = new Rng(level.seed ? challengeSeedHash(level.seed) : level.id.length * 7919 + level.flights.length * 104729);
     this.mode = options.mode ?? "assisted";
@@ -324,6 +327,7 @@ export class World implements SimEnv {
 
     this.operations.update(this);
 
+    const away = isUnattended(this.idx.def, this.clockMin); if (away !== this.unattended) { this.unattended = away; this.notify(away ? T.event.unattended : T.event.attended, "warn"); }
     this.spawnDue();
     this.excuseWeather();
     this.updateDelays();
@@ -510,6 +514,7 @@ export class World implements SimEnv {
   }
 
   commandOptions(ac: Aircraft): CommandOption[] {
+    if (this.unattended && !ac.glider) return [];
     return this.side(ac)?.options(ac.id) ?? availableCommands(ac, this);
   }
 
@@ -518,6 +523,7 @@ export class World implements SimEnv {
     const ac = this.find(acId);
     if (!ac) return { ok: false, reason: T.reject.noAircraft };
     if (ac.pendingClearance) return { ok: false, reason: T.reject.talking };
+    if (this.unattended && !ac.glider) return { ok: false, reason: T.reject.unattended };
     const reason = this.notMine(ac, cmd); if (reason) return { ok: false, reason };
     const result = this.side(ac)?.command(ac.id, cmd, this, false) ?? previewCommand(this, ac, cmd);
     if (result.ok) {

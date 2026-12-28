@@ -23,6 +23,7 @@
 ## Flughäfen und Kleinflugzeuge
 
 - `edld.json` wird erzeugt, nie von Hand ändern. Anpassungen gehören in `scripts/airports/edld.profile.json`, danach `npm run airport:import -- <export.geojson> scripts/airports/edld.profile.json src/data/airports/edld.json`.
+- openAIP steht unter CC BY-NC 4.0 und darf nie in dieselbe Datei wie OpenStreetMap-Daten (ODbL). Siehe `scripts/extra-sources.ts` und `withOverlay()` in `scripts/profile-tools.ts`.
 - Mit `scenery` baut `src/views/airfield-model.ts` den Platz aus den Daten, ohne gilt das feste Modell von Kestrel in `airport-model.ts`. Gemeinsame Hilfen liegen in `model-tools.ts`.
 - Eine Schicht nutzt eine Richtung (`LevelDef.runwayId`). Rollhalt, Aufrollpunkt, Verfahren und Rollrichtungen können je Richtung verschieden sein. Texte und Anzeigen lesen die Piste aus `world.idx.runway.id`, nie fest „27“.
 - Kleinflugzeuge haben `light` in `src/data/aircraft-types.ts`. Ihr Verhalten in der Luft (Reihenfolge, Vollkreis, verlängerter Gegenanflug) steht in `src/sim/pilots.ts`, die Form der Platzrunde in `src/sim/circuit.ts`, das Rollen in `ground.ts`.
@@ -36,6 +37,8 @@
 ## Platzregeln, Hubschrauber und Fallschirmspringer
 
 - `src/sim/rules.ts` leitet aus `rules` in der Flughafendatei und der Uhrzeit ab, was erlaubt ist. Zeiten sind Ortszeiten. Fehlt eine Angabe, gibt es keine Einschränkung. Die Grenze zur Nacht (`isNight`) gilt für Regeln und Bild gemeinsam.
+- `scripts/airports/<icao>.rules.json` enthält von Hand eingetragene Platzregeln (`house-rules.ts`), der Import übernimmt sie. Nur einzelne Fakten in eigenen Worten, nie Seiten, Karten oder nachgezeichnete Strecken der DFS.
+- `checkFlights` in `rules.ts` lehnt Schichten ab, die gegen feste Platzregeln verstoßen (Jets, Startstrecke). `World.unattended` sperrt alle Eingaben außer Segelflug.
 - `pilots.ts` legt beim ersten Funkspruch fest, was zu entscheiden ist (`pilot.question`) und was richtig wäre (`pilot.allowed`). `allowed` darf nie in der Oberfläche erscheinen.
 - Entscheidungen ohne Empfehlung tragen in `CommandOption` ein `hotkey` (J oder K). `recommendedCommand` liefert dann nichts, `decisionFlights` zählt sie trotzdem.
 - `src/sim/visitors.ts` steuert Hubschrauber und Absetzflugzeuge. Wie Segelflugzeuge stehen sie nicht in `aircraftList()` und haben `visitor`. Die Position der Springer wird nur aus der Zeit berechnet.

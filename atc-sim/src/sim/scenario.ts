@@ -3,7 +3,7 @@ import { T } from "../i18n";
 import { AIRLINES, ARRIVAL_ENTRIES, challengeSeedHash } from "./challenge";
 import { windRestriction } from "./operations";
 import { Rng } from "./rng";
-import { fieldStatus } from "./rules";
+import { fieldStatus, isUnattended } from "./rules";
 import type { FlightPlanDef, LevelDef, SkyFrame } from "./types";
 
 /**
@@ -41,7 +41,8 @@ export function runwayFor(airport: AirportId, dirDeg: number, speedKt: number): 
 /** Small aircraft fly by sight, so fog that never lifts would leave nothing to do. */
 export const sightPossible = (airport: AirportId, sight: Sight): boolean => airport === "kestrel" || sight !== "fog";
 export function timePossible(airport: AirportId, clockMin: number): boolean {
-  const { rules } = getAirport(airport); return fieldStatus(rules, clockMin) !== "closed" && fieldStatus(rules, clockMin + DURATION_MIN) !== "closed";
+  const { rules } = getAirport(airport); if (isUnattended(getAirport(airport), clockMin)) return false;
+  return fieldStatus(rules, clockMin) !== "closed" && fieldStatus(rules, clockMin + DURATION_MIN) !== "closed";
 }
 export const startTimes = (airport: AirportId): number[] => Array.from({ length: 48 }, (_, i) => i * HALF_HOUR).filter((clock) => timePossible(airport, clock));
 
