@@ -28,9 +28,9 @@ export type RestoreResult = { ok: true; world: World } | { ok: false };
 const checkpointOf = (world: World): Checkpoint[] => world.everyone().map((ac) => ({
   callsign: ac.callsign, phase: ac.phase, controller: ac.controller, x: ac.pos.x, y: ac.pos.y, altM: ac.altM }));
 
-/** Everything that affects the simulation. Names are left out because they depend on the language, the sky because it is only shown. */
+/** Everything that affects the simulation. Names are left out because they depend on the language. */
 function rulesOf(level: LevelDef): string {
-  const { name: _name, description: _description, sky: _sky, operations, ...rest } = level;
+  const { name: _name, description: _description, operations, ...rest } = level;
   return JSON.stringify(sorted({ ...rest, operations: (operations ?? []).map(({ name: _operation, ...event }) => event) }));
 }
 function sorted(value: unknown): unknown {

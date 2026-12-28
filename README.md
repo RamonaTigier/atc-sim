@@ -19,16 +19,17 @@
 - **Pistenplan mit Vergleich**: Reihenfolge von Anflügen und Abflügen durch Ziehen ändern, voraussichtliche Belegung und Verspätung vergleichen. Noch nicht freigegebene Flüge lassen sich folgenlos probeweise tauschen.
 - **Betriebsereignisse**: Pistenkontrollen und Böen werden angekündigt. Kontrollen kannst du in eine Lücke vorziehen. Seitenwindgrenzen hängen von Pistenrichtung und Flugzeugtyp ab.
 - **Zwei Plätze**: der erfundene Flughafen Kestrel und der echte Flugplatz Schwarze Heide (EDLD) mit seinen Gebäuden, Betrieb auf 08 und 26, Platzrunde, Kleinflugzeugen, Segelflug an der Winde, Hubschraubern und Fallschirmspringern. Betriebszeiten, Voranmeldung und Lärmschutz entscheiden mit.
-- **16 Schichten und Seed-Modus**: von der ersten Landung über eine dichte Kurzschicht von etwa 14 Minuten bis zu Verkehrswellen und drei Anflugströmen. Gleicher Seed bedeutet gleicher Flugplan, Bestwerte werden je Seed und Regelversion gespeichert.
+- **18 Schichten und Seed-Modus**: von der ersten Landung über eine dichte Kurzschicht von etwa 14 Minuten bis zu Verkehrswellen und drei Anflugströmen. Gleicher Seed bedeutet gleicher Flugplan, Bestwerte werden je Seed und Regelversion gespeichert.
 - **Spielstände**: Laufende Schichten werden automatisch gespeichert und gehen an exakt derselben Stelle weiter.
 - **Auswertung und Wiederholung**: Bewertung nach Umfang, Sicherheit und Verspätung, Verspätungsgründe je Flug, jede Aktion einzeln abspielbar und als JSON exportierbar.
 - **Zwei Modi**: „Mit Hilfe“ erledigt normales Rollen automatisch, „Standard“ überlässt dir alles.
 - **Funk zum Hören**: Lotse und Crews sprechen auf Deutsch oder Englisch, mit Knacken und Rauschen. Deine eigene Stimme wählst du im Startmenü, jedes Flugzeug behält seine.
 - **Funkbetrieb nach Flughafengröße**: Info-Platz ohne Freigaben, kleiner Turm auf einer Frequenz, regional oder international mit Delivery, dazu ATIS. Die Frequenzen stehen in den Flughafendaten.
 - **Klang des Flughafens**: Triebwerke je nach Typ, Schub und Entfernung, dazu Vögel, Vorfeld, Grillen und Wind passend zur Kamerahöhe. Alles entsteht im Browser, ohne Tondateien.
-- **Blick aus dem Turm und Wetter**: Der Blick folgt dem gewählten Flugzeug. Umschauen und Zoomen wie mit einem Fernglas, Dunst, Nebel und Regen. Das Wetter ändert nur Bild und Ton.
+- **Blick aus dem Turm und Wetter**: Der Blick folgt dem gewählten Flugzeug. Umschauen und Zoomen wie mit einem Fernglas, Dunst, Nebel und Regen. Schlechte Sicht wirkt auch auf das Spiel: Sie bestimmt, wer landen darf und wie früh du freigeben musst.
 - **Zwei Sprachen**: Deutsch ist voreingestellt, Englisch lässt sich im Startmenü wählen.
 - **Inhalte als Daten**: Flughäfen und Schichten sind reine Datendateien, siehe [Anleitung für Inhalte](docs/CONTENT-GUIDE.md).
+- **Echte Flugplätze importieren**: Ein Befehl holt Pisten, Rollwege, Gebäude, Frequenzen und Funkfeuer eines Platzes aus freien Quellen, siehe [Flugplatz importieren](#flugplatz-importieren).
 
 ## Schnellstart
 
@@ -40,6 +41,8 @@ cd atc-sim/atc-sim
 npm install
 npm run dev        # http://localhost:5173
 ```
+
+Unter Windows geht es auch ohne Befehle: `Start_ATC-Sim.ps1` im Hauptordner öffnet ein Menü zum Spielen, Prüfen, Bauen und für Flugplatzdaten. Enter startet das Spiel, fehlende Pakete installiert das Skript selbst. `.\Start_ATC-Sim.ps1 -Aktion Spiel` startet es ohne Menü.
 
 Der Entwicklungsserver ist nur auf dem eigenen Rechner erreichbar. Um das Spiel im eigenen WLAN auf dem Handy oder einem anderen PC zu testen, `npm run dev:lan` starten und dort `http://<eigene-IP>:5173` öffnen (unter Windows node.exe für private Netzwerke freigeben). In fremden Netzen nicht verwenden.
 
@@ -55,7 +58,21 @@ npm run accept     # Typprüfung + alle Logiktests, ohne Browser
 npm run ui:test    # Tests im Browser, benötigt Chrome/Edge; vorher in einem zweiten Terminal npm run dev starten
 ```
 
-Die einzelnen Testgruppen (`sim` / `gameplay` / `planning` / `challenge` / `edge` / `experience` / `operations` / `decisions` / `control` / `i18n` / `save` / `radio` / `view` / `stations` / `airfield` / `glider` / `everyday`) und die zugehörigen Browsertests beschreibt [atc-sim/README.md](atc-sim/README.md).
+Die einzelnen Testgruppen (`sim` / `gameplay` / `planning` / `challenge` / `edge` / `experience` / `operations` / `decisions` / `control` / `i18n` / `save` / `radio` / `view` / `stations` / `airfield` / `glider` / `everyday` / `fog` / `sources`) und die zugehörigen Browsertests beschreibt [atc-sim/README.md](atc-sim/README.md).
+
+## Flugplatz importieren
+
+Im Menü von `Start_ATC-Sim.ps1` die Punkte 9 und 10, oder zwei Befehle im Ordner `atc-sim/`, hier für Schwarze Heide (EDLD):
+
+```bash
+npm run airport:fetch -- --icao edld
+npm run airport:import -- ../../atc-sim-json/edld/osm.geojson scripts/airports/edld.profile.json src/data/airports/edld.json
+```
+
+1. `airport:fetch` lädt Stammdaten von [OurAirports](https://ourairports.com/data/) (gemeinfrei) und die Karte aus [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL 1.0). Das Ergebnis liegt in `atc-sim-json/` neben dem Repository, nicht darin.
+2. `airport:import` baut daraus zusammen mit einem Profil die Flughafendatei des Spiels.
+
+Das Profil enthält, was keine Karte weiß: Rollrichtungen, Parkpositionen, An- und Abflugpunkte und Funk. Für jeden neuen Platz muss es einmal angelegt werden. Namen, Adressen und Telefonnummern aus der Karte werden nicht gespeichert. Vorhandene Dateien ersetzen beide Befehle nur nach Rückfrage, der alte Stand liegt danach in `atc-sim-json/_backup/`. Die Daten sind nur für das Spiel gedacht, nicht für die echte Luftfahrt. Alle Optionen stehen in der [Anleitung für Inhalte](docs/CONTENT-GUIDE.md), Abschnitt 1.8.
 
 ## Bedienung in Kürze
 
@@ -78,7 +95,7 @@ atc-sim/src/data/    Daten für Flughäfen und Schichten
 atc-sim/src/i18n/    alle Texte: de.ts (Vorlage) und en.ts
 atc-sim/src/views/   3D-Szene mit three.js
 atc-sim/src/ui/      Oberfläche mit React
-atc-sim/scripts/     Tests ohne Browser und Screenshot-Skripte
+atc-sim/scripts/     Tests, Screenshot-Skripte und Flugplatz-Import
 docs/                Entwürfe, Fahrplan und Konkurrenzanalyse
 ```
 
@@ -87,7 +104,7 @@ Simulation, Darstellung und Oberfläche sind strikt getrennt. Echtzeit, Vorspule
 ## Dokumentation
 
 - [Spiel- und Entwicklerhandbuch](atc-sim/README.md): Bedienung, Spielsysteme, Testparameter, Testübersicht
-- [Anleitung für Inhalte](docs/CONTENT-GUIDE.md): Flughäfen und Schichten hinzufügen
+- [Anleitung für Inhalte](docs/CONTENT-GUIDE.md): Flughäfen und Schichten hinzufügen, echte Plätze importieren
 - [Fahrplan zur Testversion](docs/ATC-RELEASE-ROADMAP.md): Planung der nächsten Phase
 - [Plan zur Spielbarkeit](docs/ATC-PLAYABILITY-PLAN.md), [Konkurrenzanalyse](docs/ATC-COMPETITOR-SCAN.md)
 

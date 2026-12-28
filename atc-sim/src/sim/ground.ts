@@ -1,3 +1,4 @@
+import { taxiFactor } from "./runway";
 import { findTaxiPath, lateralOffset } from "./airport";
 import type { SimEnv } from "./env";
 import { getType } from "../data/aircraft-types";
@@ -30,7 +31,7 @@ export function advanceGround(ac: Aircraft, env: SimEnv, speedKt: number, noseHd
   const junction = curve ? [...env.idx.nodes.values()].find((n) => dist(n.pos, route.points.at(-1)!) < 1) : to;
   const junctionPoint = junction?.pos ?? b;
   const junctionRemaining = curve ? route.total - route.minS : segLength - progress;
-  const limit = from && to ? env.idx.adjacency.get(from.id)?.find((n) => n.to === to.id)?.kt ?? speedKt : speedKt;
+  const limit = (from && to ? env.idx.adjacency.get(from.id)?.find((n) => n.to === to.id)?.kt ?? speedKt : speedKt) * taxiFactor(env);
   let target = kt(Math.min(speedKt, limit));
   let stopS = route.total;
   const keys: string[] = [];
@@ -64,6 +65,9 @@ export function advanceGround(ac: Aircraft, env: SimEnv, speedKt: number, noseHd
     const clearance = (ac.lengthM + other.lengthM) / 2 + 12;
     // Small aircraft are pulled out by hand where others taxi past. Those wait, otherwise both would.
     if (ac.phase === "pushback" && ac.pilot && getType(ac.typeId).light && Math.hypot(dx, dy) > clearance) continue;
+    // Two small aircraft stopped nose to nose at a junction: the one coming from the runway goes first, as long as there is room to pass.
+    if (ac.pilot && other.pilot && getType(ac.typeId).light && other.gs < .05 && other.blockedBy === T.ground.follow(ac.callsign) && Math.hypot(dx, dy) > clearance - 6 &&
+      (ac.phase === other.phase ? ac.id < other.id : ac.phase === "taxi_in")) continue;
     if (ahead > 0 && ahead < clearance + 100 + ac.gs * 8 && (continuesStraight || ahead < segLength - progress + other.lengthM / 2 + 5) && lateral < 18) {
       const sameDirection = Math.abs(angleDiff(other.hdg, bearing(a, b))) < 60 && other.phase !== "pushback";
       const leadSpeed = sameDirection ? other.gs : 0;

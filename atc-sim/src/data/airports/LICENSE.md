@@ -8,7 +8,7 @@
 
 ## Schwarze Heide (`edld.json`)
 
-Enthält Informationen aus OpenStreetMap, © OpenStreetMap-Mitwirkende, <https://www.openstreetmap.org/copyright>. Abgerufen am 27.12.2026.
+Enthält Informationen aus OpenStreetMap, © OpenStreetMap-Mitwirkende, <https://www.openstreetmap.org/copyright>. Abgerufen am 28.12.2026.
 
 - **Aus OpenStreetMap:** Lage von Piste, Rollwegen und Vorfeld sowie Umrisse der Gebäude.
 - **Von CAMASS ergänzt:** Funk, Rollrichtungen, Parkpositionen, An- und Abflugpunkte, Gebäudehöhen, Dächer, Wald und Felder. Vieles davon ist geschätzt.

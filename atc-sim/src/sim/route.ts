@@ -9,6 +9,9 @@ class PolylineRoute implements Route {
   readonly points: Vec2[];
   readonly total: number;
   minS = 0;
+  /** Where a route crosses itself, only the next stretch counts. Otherwise a circle would be skipped at its start. */
+  windowM = Infinity;
+  loop?: { untilS: number; rest: Vec2[] };
   private cum: number[];
 
   constructor(points: Vec2[]) {
@@ -34,15 +37,23 @@ class PolylineRoute implements Route {
       const ab = sub(b, a);
       const l2 = ab.x * ab.x + ab.y * ab.y;
       const t = l2 < 1e-9 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * ab.x + (p.y - a.y) * ab.y) / l2));
-      const q = add(a, scale(ab, t));
+      let s = (this.cum[i] as number) + Math.sqrt(l2) * t, q = add(a, scale(ab, t));
+      if (this.windowM < Infinity) {
+        const from = this.cum[i] as number, to = this.cum[i + 1] as number, low = this.minS - 12, high = this.minS + this.windowM;
+        if (to < low || from > high) continue;
+        s = Math.max(low, Math.min(high, s)); q = add(a, scale(ab, Math.max(0, Math.min(1, (s - from) / Math.max(1e-9, to - from)))));
+      }
       const d = dist(p, q);
       if (d < best) {
         best = d;
-        bestS = (this.cum[i] as number) + Math.sqrt(l2) * t;
+        bestS = s;
       }
     }
     return bestS;
   }
+
+  /** Corners still to come */
+  ahead(marginM: number): Vec2[] { return this.points.filter((_, i) => i > 0 && this.cum[i]! > this.minS + marginM); }
 
   project(p: Vec2): number {
     const s = this.projectRaw(p);
@@ -86,6 +97,12 @@ class PolylineRoute implements Route {
 
 export function makeRoute(points: Vec2[]): Route {
   return new PolylineRoute(points);
+}
+
+/** A full circle first, then the rest of the way */
+export function makeLoopRoute(circle: Vec2[], rest: Vec2[], windowM: number): Route {
+  const route = new PolylineRoute([...circle, ...rest]); route.windowM = windowM; route.loop = { untilS: routeLength(circle) - 200, rest };
+  return route;
 }
 
 /** Retain graph waypoints for leases, while rounding the physical track inside the pavement. */

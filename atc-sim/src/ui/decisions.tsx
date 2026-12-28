@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { departurePreparationSec, departureWindowEstimates, permissionError, runwayWarning } from "../sim/runway";
+import { departurePreparationSec, departureWindowEstimates, permissionError, sightRules, runwayWarning } from "../sim/runway";
 import { summarizePlan, type RunwayPlanEntry } from "../sim/planning";
 import type { Aircraft } from "../sim/types";
 import type { World } from "../sim/world";
@@ -21,7 +21,7 @@ export function DepartureOpportunity({ ac, world }: { ac: Aircraft; world: World
   return <div className={`departure-opportunity ${tone}`} data-margin={margin ?? "none"} data-blocked={!!blocked}>
     <div className="opportunity-heading"><b>{ac.takeoffPending ? T.window.cleared : estimate ? T.window.margin(signedTime(estimate.marginSec)) : T.window.noTraffic}</b><span>{estimate ? T.window.limitedBy(estimate.callsign) : T.window.watch}</span><button aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>{expanded ? T.window.collapse : T.window.expand}</button></div>
     <p className={`guidance ${blocked ? "blocked" : warning ? "warning" : ""}`}>{ac.takeoffPending ? T.window.clearedText : blocked ?? (warning ? T.window.riskText(warning) : estimate ? T.window.estimate(fmtDuration(estimate.arrivalInSec), fmtDuration(estimate.requiredSec)) : T.window.noEstimate(fmtDuration(departurePreparationSec(world, ac))))}</p>
-    {expanded && <div className="opportunity-calculation">{estimate ? <><span>{T.window.arrivalIn} <b>{fmtDuration(estimate.arrivalInSec)}</b></span><span>{T.window.preparation} <b>−{fmtDuration(estimate.preparationSec)}</b></span><span>{T.window.release} <b>−{fmtDuration(estimate.releaseSec)}</b></span><span>{T.window.buffer} <b>−{fmtDuration(estimate.bufferSec)}</b></span><p>{T.window.note}</p></> : <p>{T.window.noteEmpty}</p>}</div>}
+    {expanded && <div className="opportunity-calculation">{estimate ? <><span>{T.window.arrivalIn} <b>{fmtDuration(estimate.arrivalInSec)}</b></span><span>{T.window.preparation} <b>−{fmtDuration(estimate.preparationSec)}</b></span><span>{T.window.release} <b>−{fmtDuration(estimate.releaseSec)}</b></span><span>{T.window.buffer(sightRules(world).spacingNm)} <b>−{fmtDuration(estimate.bufferSec)}</b></span><p>{T.window.note}</p></> : <p>{T.window.noteEmpty}</p>}</div>}
   </div>;
 }
 

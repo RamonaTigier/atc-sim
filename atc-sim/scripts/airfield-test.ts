@@ -33,7 +33,7 @@ test("Schwarze Heide: beide Betriebsrichtungen haben Rollhalt, Aufrollpunkt und 
 test("Kartendaten nennen Quelle und Lizenz, die Hinweise liegen bei", () => {
   assert.equal(field.source?.license, "ODbL-1.0"); assert.match(field.source!.attribution, /OpenStreetMap/); assert.match(field.source!.url, /openstreetmap\.org\/copyright/);
   for (const file of ["../../LICENSE", "../src/data/airports/LICENSE.md", "../../README.md", "../../README.en.md"]) { const text = read(file); assert.match(text, /OpenStreetMap/, file); assert.match(text, /ODbL|Open Database License/, file); }
-  assert.match(read("../../LICENSE"), /^MIT License\n\nCopyright \(c\) 2026 starlake4G\n/m);
+  assert.match(read("../../LICENSE"), /^MIT License\r?\n\r?\nCopyright \(c\) 2026 starlake4G\r?\n/m);
 });
 
 test("Keine Firmen, Vereine, Telefonnummern oder Adressen in den Flughafendaten", () => {

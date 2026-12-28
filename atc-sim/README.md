@@ -33,8 +33,12 @@ npm run airfield:ui:test # Menü, Ansichten und Quellenangabe im Browser
 npm run glider:test # Windenstart, Warnlicht, Landung auf der Grasbahn, Zufallsschichten
 npm run everyday:test # Betriebszeiten, Lärmschutz, Nachtanflug, Platzrunden, Hubschrauber, Fallschirmspringer
 npm run everyday:ui:test # Entscheidungen mit J und K, Hubschrauber, Schirme und Nacht im Browser
+npm run fog:test # Schlechte Sicht: Entscheidungspunkt, Mindestsicht, Abstände, Warten, Zufallsschichten
+npm run fog:ui:test # Anzeige von Sicht, Regeln und Vorhersage im Browser
+npm run sources:test # Umwandlung der Internetdaten und Import, ohne Netz
+npm run airport:fetch -- --icao edld # Daten eines Flugplatzes aus dem Internet holen, siehe ../docs/CONTENT-GUIDE.md §1.8
 npm run airport:import # OpenStreetMap-Export in Flughafendaten umwandeln, siehe ../docs/CONTENT-GUIDE.md §1.8
-npm run accept     # Typprüfung + alle siebzehn Logikgruppen
+npm run accept     # Typprüfung + alle neunzehn Logikgruppen
 npm run ui:test    # erst den Entwicklungsserver starten; Bedienung im Browser (Chrome/Edge nötig)
 npm run build
 ```
@@ -80,6 +84,7 @@ Deutsch ist voreingestellt, im Startmenü lässt sich Englisch wählen. Die Wahl
 - **Schwarze Heide (EDLD)**: Echter Flugplatz, immer als Info-Platz auf 122.705 MHz. Funkbetrieb und Modus sind deshalb fest. Je nach Schicht wird auf 26 oder 08 gestartet und gelandet. Es fliegen Ultraleichte, Ein- und Zweimotorige, sie rollen selbstständig und sehen Verkehr erst ab 2,5 km. Ultraleichte und Einmotorige fliegen die Platzrunde südlich der Piste in 1200 ft: Einflug mit 45 Grad, Gegenanflug, Queranflug, Endanflug. Flugzeuge ab 2 t kommen direkt. Ist der Vordermann zu nah, verlängern sie den Gegenanflug oder fliegen vorher einen Vollkreis. Kennt ein Pilot den Verkehr nicht, weil ein Hinweis fehlt, muss er eher durchstarten. Lage und Umrisse stammen aus OpenStreetMap, Gebäudehöhen, Parkpositionen und Umland sind geschätzt. Nicht für die echte Luftfahrt bestimmt.
 - **Segelflug und Warnlicht**: Nördlich der Piste starten Segelflugzeuge an der Winde. Die Winde bittet um das gelbe Warnlicht. Schaltest du es ein, startet kein Motorflugzeug mehr, bis du es wieder ausschaltest. Der Windenstart beginnt, sobald die Piste frei ist und niemand kurz vor der Landung steht. Liegt das Seil am Boden, meldet die Winde das, dann kann das Licht aus. Wähle also eine Lücke, in der niemand am Rollhalt wartet. Antwortest du nicht, schaltet der Startleiter nach drei Minuten selbst, das kostet Wertung. In der Luft brauchen Segelflugzeuge keine Hilfe. Sie zählen nicht als Starts und Landungen. Dass der Spieler das Licht schaltet, ist eine Vereinfachung fürs Spiel.
 - **Platzregeln, Hubschrauber, Springer**: Außerhalb der regulären Betriebszeit darf auf Schwarze Heide nur landen, wer angemeldet ist. Übungsflüge fragen nach Platzrunden, die der Lärmschutz zeitweise untersagt. Du entscheidest mit J oder K, das Spiel empfiehlt hier nichts. Es zählt die Uhrzeit der Anfrage. Hubschrauber fragen nur nach Wind und nutzen eine eigene Landestelle. Beim Fallschirmsprung legst du den Zeitpunkt fest: Danach startet einige Minuten niemand, Landen bleibt möglich.
+- **Schlechte Sicht**: An Plätzen mit Lotsen muss die Landefreigabe unter 5000 m Sicht 1 km vor der Piste stehen, unter 1500 m 2 km davor. Starts brauchen dann 3 oder 4 NM Abstand. Jets landen ab 600 m, Turboprops ab 1000 m, Kleinflugzeuge fliegen ab 1500 m. Reicht die Sicht nicht, empfiehlt das Spiel die Warteschleife und meldet die Besserung. Auf Schwarze Heide fragen Piloten, ob sich Warten lohnt: höchstens 15 Minuten, sonst Ausweichplatz. Regen verändert nur Bild und Ton.
 - **ATIS**: Wind, Piste, Sicht und Regen auf Band, abrufbar im Funkfenster. Ändert sich das Wetter, gibt es einen neuen Kennbuchstaben. Reine Information ohne Einfluss auf die Regeln.
 - **Funkstimmen**: Bei eingeschaltetem Ton sprechen Lotse und Crews die Sprüche, deine Stimme wählst du im Startmenü unter „Deine Stimme im Funk“ (mit Probe, je Sprache gespeichert). Jedes Flugzeug bekommt eine andere und behält sie, auch nach dem Laden. Sind zu wenige Stimmen da, teilen sich Flugzeuge eine in anderer Tonlage. Es spricht immer nur einer. Durchstarten, zurückgenommene Landefreigaben und „Position halten“ kommen zuerst dran, veraltete Sprüche fallen weg, bei 4× auch normale Rückmeldungen. Pause bricht ab und wiederholt den Spruch danach. Die Stimmen kommen aus Browser und Windows. Edge bietet neben den installierten auch Online-Stimmen an und schickt dafür den Text des Funkspruchs an Microsoft. Unter ▾ lassen sie sich abschalten, ohne Internet übernimmt eine installierte Stimme. Gibt es keine passende Stimme, bleiben die Signaltöne. Die Simulation wartet nie auf den Ton.
 - **Klang**: Zu hören sind die fünf lautesten Flugzeuge, mit Leerlauf, Rollen, Startschub, Anflug, Aufsetzen und Schubumkehr. Jets und Propeller klingen verschieden, Entfernung macht leiser und dumpfer. Nahe am Boden hörst du Vögel, Gras und Vorfeld, nachts Grillen. Mit der Höhe bleibt nur Wind, beim Mitfliegen kommt Fahrtwind dazu. Wind und Böen folgen der Simulation. Während eines Funkspruchs wird alles leiser, in der Pause still.
@@ -92,7 +97,7 @@ Deutsch ist voreingestellt, im Startmenü lässt sich Englisch wählen. Die Wahl
 - **Zeitreserve zum Anflug**: Am Rollhalt siehst du den maßgeblichen Anflug und die Reserve des ganzen Startfensters: Aufrollen/Startlauf, Steigflug, 2 NM und 5 Sekunden Puffer. Es zählt der kleinste Wert aller Flüge im Endanflug, die Rechnung lässt sich aufklappen. Auch bei positiver Reserve können Belegung, Wirbelschleppen, Wind, Kontrolle, Plan oder Zuständigkeit im Weg stehen; ob das zur Ablehnung führt, bestimmt der Schutz. Ohne Anflug wird das klar gesagt und kein unbegrenztes Fenster angezeigt.
 - Eine Landefreigabe reserviert die Piste. „Landefreigabe zurücknehmen“ gibt sie frei. Vor dem Erreichen des Leitstrahls ist keine Landefreigabe möglich. Ob belegte Pisten und andere Risiken warnen oder ablehnen, hängt am Schutz; Gründe stehen im Tooltip.
 - Entfernte Flugzeuge wählst du links im Radar, am Boden auf der Bodenkarte. Unten steht der nächste Schritt zur aktuellen Phase.
-- Die 16 Schichten: Auf Kestrel einzelne Landung, Abflug am Boden, Kreuzungsverkehr, Kurzschicht, Morgenverkehr, dichte Welle, schwere Jets in der Dämmerung, Seed-Modus und Betriebslage. Auf Schwarze Heide „Info geben“, „Wochenende“, „Ostwind“, „Segelflug“, „Frühe Gäste“, „Mittagsruhe“ und „Nachtflug“. Sind alle Flüge abgewickelt, endet die Schicht früher.
+- Die 18 Schichten: Auf Kestrel einzelne Landung, Abflug am Boden, Kreuzungsverkehr, Kurzschicht, Morgenverkehr, Nebelbank, dichte Welle, schwere Jets in der Dämmerung, Seed-Modus und Betriebslage. Auf Schwarze Heide „Info geben“, „Wochenende“, „Ostwind“, „Segelflug“, „Frühe Gäste“, „Mittagsruhe“, „Nachtflug“ und „Nebel“. Sind alle Flüge abgewickelt, endet die Schicht früher.
 - **Übungen** beginnen immer mit Schutz, damit ein Fehler abgelehnt wird und nicht die Schicht beendet. Deine Einstellung für andere Schichten bleibt unberührt.
 - **Kurzschicht „Fliegender Wechsel“**: 7 Flüge in etwa 14 Minuten. Du übernimmst mitten im Betrieb, das Spiel startet dafür pausiert. Was der Vorgänger getan hat, zählt nicht in deine Wertung. Um 12:08 Uhr ist eine Pistenkontrolle geplant. Wer sie nach der Ankündigung in eine Lücke vorzieht, spart Verspätung.
 - **Spielstände**: Laufende Schichten werden alle 10 Sekunden, beim Beenden und beim Schließen der Seite im Browser gespeichert, je Schicht und Seed ein Stand. Das Menü bietet dann „Weiterspielen“ und „Neu beginnen“, geladen wird immer pausiert. Eine beendete Schicht löscht ihren Stand. Passt ein Stand nach einer Spieländerung nicht mehr, wird das gemeldet und er wird entfernt. Per Link geöffnete Schichten (`?level=…`) speichern nicht.
@@ -107,6 +112,23 @@ Deutsch ist voreingestellt, im Startmenü lässt sich Englisch wählen. Die Wahl
 - **Sichtbarer Betrieb**: Der Windsack folgt Richtung und Stärke des simulierten Winds. Bei Kontrollen erscheinen Sperrzeichen auf Karte und Piste, das Fahrzeug fährt nur während der echten Sperrung. Pause und Sprünge in der Wiederholung nutzen dieselbe Simulationszeit.
 - Wirbelschleppen, Bremswerte und Sollzeiten sind Spielparameter. Prüfung, Umsetzung und weitere Physik: [Simulation und Steuerung](../docs/ATC-PHYSICS-AND-CONTROL.md). Lückenanalyse und weiterer Plan: `../docs/ATC-PLAYABILITY-PLAN.md`.
 
+## Flugplatz importieren
+
+| Schritt | Befehl oder Datei | Ergebnis |
+|---|---|---|
+| 1. Daten holen | `npm run airport:fetch -- --icao edle --margin 100` | `atc-sim-json/edle/` neben dem Repository mit `base.json`, `osm.geojson` und `sources.json` |
+| 2. Profil anlegen | `scripts/airports/edle.profile.json` nach dem Muster von `edld.profile.json` | Funk, Rollrichtungen, Parkpositionen, An- und Abflugpunkte, Gebäudehöhen |
+| 3. Umwandeln | `npm run airport:import -- ../../atc-sim-json/edle/osm.geojson scripts/airports/edle.profile.json src/data/airports/edle.json` | Flughafendatei des Spiels |
+| 4. Eintragen | `../docs/CONTENT-GUIDE.md` §1.6 und Lizenzhinweise | Der Platz steht im Spiel zur Verfügung |
+
+- Vorhandene Dateien ersetzen `airport:fetch` und `airport:import` nur nach Rückfrage. Der alte Stand liegt danach in `atc-sim-json/_backup/` neben dem Repository. `--overwrite` überspringt die Frage, nicht die Sicherung.
+- Beide Befehle stehen auch im Menü von `Start_ATC-Sim.ps1` (Punkte 9 und 10).
+- `--margin` legt fest, wie viele Meter Umgebung außerhalb der Platzgrenze mitkommen. In Städten klein wählen, sonst werden es über tausend Gebäude.
+- „Hinweis“ am Ende nennt Unterschiede zwischen OurAirports und OpenStreetMap. Maßgeblich ist das Profil.
+- Alle npm-Befehle laufen in diesem Ordner, nicht in der Wurzel des Repositorys. Meldet npm `Could not read package.json`, zuerst `cd atc-sim` ausführen.
+- Aufbau: `scripts/fetch-airport.ts` lädt und speichert, `scripts/airport-sources.ts` wandelt um, `scripts/import-osm.ts` baut die Flughafendatei, `scripts/overwrite.ts` fragt vor dem Überschreiben und sichert. `npm run sources:test` prüft alles ohne Netz.
+- Quellen, Lizenzen und alle Optionen: `../docs/CONTENT-GUIDE.md` §1.8.
+
 ## Verzeichnisse
 
 Zum Grafikstandard gehören eine Verfolgerkamera passend zur Flugzeuglänge, feine lokale Schatten, Himmelsspiegelungen, maßstäbliche Beläge mit Reifenspuren, gegliedertes Terminalglas mit Positionsschildern sowie gewölbte Cockpits, Lackierungen, Flügel- und Fahrwerksdetails. Tag-, Dämmerungs- und Nachtlicht richten sich nach der Spielzeit beim Erzeugen der Szene. Fließende Übergänge und neue Nachtschichten fehlen noch.
@@ -119,7 +141,7 @@ src/data/     Flughäfen und Schichten (Inhalte hinzufügen: ../docs/CONTENT-GUI
 src/i18n/     Texte auf Deutsch und Englisch
 src/views/    three.js-Szene
 src/ui/       React-Oberfläche
-scripts/      Tests ohne Browser
+scripts/      Tests ohne Browser, Abruf und Import von Flugplätzen
 ```
 
 ## Testparameter

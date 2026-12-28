@@ -19,6 +19,7 @@ export const en: Messages = {
   language: { label: "Language" },
 
   phase: {
+    sight: "Waiting for better visibility",
     jumpers: "Waiting for parachutists",
     touchAndGo: "Touch-and-go",
     diverting: "Turning away",
@@ -94,7 +95,7 @@ export const en: Messages = {
   },
 
   attention: {
-    ruling: { landing: "Allow the landing?", circuits: "Allow circuits?" },
+    ruling: { landing: "Allow the landing?", circuits: "Allow circuits?", weather: "Wait or divert?" },
     drop: "Drop the jumpers?",
     warningLight: "Asks for the warning light",
     lightOff: "Cable down, light off",
@@ -145,7 +146,7 @@ export const en: Messages = {
   },
 
   cmd: {
-    ruling: { landing: { yes: "Allow landing", no: "Refuse landing" }, circuits: { yes: "Allow circuits", no: "Full stop only" } },
+    ruling: { landing: { yes: "Allow landing", no: "Refuse landing" }, circuits: { yes: "Allow circuits", no: "Full stop only" }, weather: { yes: "Recommend waiting", no: "Recommend alternate" } },
     heliLand: "Give wind and landing spot",
     heliDepart: "Give wind",
     dropNow: "Drop now, stop takeoffs",
@@ -185,9 +186,16 @@ export const en: Messages = {
   },
 
   radio: {
+    noRunwayInSight: "runway not in sight, going around",
+    noClearance: "no landing clearance, going around",
+    sight: (text) => `visibility ${text}`,
+    requestWeather: (km) => `${km} kilometres out, visibility is poor, request weather and advice`,
+    useAlternate: (sight) => `visibility ${sight}, no improvement forecast any time soon, alternate recommended`,
+    rbWait: "understood, waiting for better visibility",
+    selfDivert: "visibility is not improving, proceeding to alternate",
     requestPermission: (km) => `${km} kilometres out, request permission to land`,
     requestCircuits: (km, n) => `${km} kilometres out, request ${n === 1 ? "one circuit" : `${n} circuits`} with touch-and-go`,
-    granted: { landing: (info) => `landing possible, ${info}`, circuits: (info) => `circuits possible, ${info}` },
+    granted: { landing: (info) => `landing possible, ${info}`, circuits: (info) => `circuits possible, ${info}`, weather: (info) => `improvement forecast, waiting recommended, ${info}` },
     refused: "landing not possible at this time, please proceed to your alternate",
     rbRefused: "understood, proceeding to alternate",
     fullStop: (info) => `circuits not possible at this time, please make a full stop, ${info}`,
@@ -361,6 +369,8 @@ export const en: Messages = {
   },
 
   ops: {
+    sightBlock: (m, limit, clock) => `Visibility ${m} m, this type needs ${limit} m${clock ? `, expected from ${clock}` : ""}. Let it wait in a holding pattern`,
+    afterFog: "Possible in better visibility · ",
     crosswind: (kt, type, limit) => `Gust crosswind ${kt} kt, the limit for ${type} is ${limit} kt`,
     tailwind: (kt, limit) => `Tailwind ${kt} kt, the limit is ${limit} kt`,
     inspectionStart: (free, sec) => `Runway inspection starting, ${free ? "new clearances carry a warning" : "no new takeoffs or landings"}. Open again in about ${sec} s`,
@@ -401,6 +411,7 @@ export const en: Messages = {
   },
 
   ground: {
+    sight: "Not enough visibility for takeoff",
     jumpers: "Parachutists in the air",
     warningLight: "Warning light on, takeoff after the winch launch",
     yieldTo: (cs) => `Following ${cs} · giving way at junction`,
@@ -411,8 +422,11 @@ export const en: Messages = {
   },
 
   event: {
+    sightVfr: (m, better) => better ? `Visibility above ${m} m again, visual flight possible` : `Visibility below ${m} m, no more visual flight`,
+    sightJets: (m, better) => better ? `Visibility above ${m} m again, jets can land` : `Visibility below ${m} m, nobody can land any more`,
+    sightTurboprops: (m, better) => better ? `Visibility above ${m} m again, turboprops can land too` : `Visibility below ${m} m, turboprops cannot land any more`,
     ruledRight: "Decided correctly by the airfield rules",
-    ruledWrong: { landing: { allowed: "Wrongly refused, the landing was allowed", banned: "Landing allowed although the airfield rules forbid it" }, circuits: { allowed: "Wrongly refused, the circuits were allowed", banned: "Circuits allowed although noise abatement forbids them" } },
+    ruledWrong: { landing: { allowed: "Wrongly refused, the landing was allowed", banned: "Landing allowed although the airfield rules forbid it" }, circuits: { allowed: "Wrongly refused, the circuits were allowed", banned: "Circuits allowed although noise abatement forbids them" }, weather: { allowed: "Sent to the alternate although waiting would have paid off", banned: "Told to wait although no improvement was forecast any time soon" } },
     touchAndGo: "Touched down and took off again",
     diverted: "Proceeds to its alternate",
     nightClosed: (cs) => `${cs} proceeds to its alternate, there are no night approaches here`,
@@ -551,6 +565,11 @@ export const en: Messages = {
   },
 
   guide: {
+    rulingWeather: (clock, m, limit, better, patience) => `It is ${clock}, visibility ${m} m. The pilot needs ${limit} m to land. ${better ? `Forecast: good enough from ${better}.` : "Forecast: no improvement during this shift."} Nobody should wait longer than ${patience} minutes. Decide with J or K.`,
+    waitingWeather: (better) => `Circles outside and waits for better visibility${better ? `, expected from ${better}` : ""}.`,
+    waitingSight: (better) => `Not enough visibility for takeoff${better ? `, better from ${better}` : ""}. The pilot waits without being told.`,
+    sightArrival: (m, limit, clock) => `Visibility ${m} m, this type needs ${limit} m to land${clock ? `, expected from ${clock}` : ""}. Send it into a holding pattern until then, otherwise the crew goes around.`,
+    decision: (km) => `In this visibility the landing clearance has to be given ${km} km before the runway, otherwise the crew goes around.`,
     ruling: (clock, rule) => `It is ${clock}. ${rule} Decide with J or K.`,
     rulingCircuits: (clock, n, type, kg, quiet, rule) => `It is ${clock}. Wants ${n === 1 ? "one circuit" : `${n} circuits`}, ${type}, ${kg} kg, ${quiet ? "with" : "without"} noise certificate. ${rule} Decide with J or K.`,
     diverting: "Proceeds to its alternate and leaves the frequency.",
@@ -626,6 +645,10 @@ export const en: Messages = {
   },
 
   status: {
+    sight: (text, trend) => `Visibility ${text}${trend > 0 ? " ↗" : trend < 0 ? " ↘" : ""}`,
+    sightReduced: (km, nm) => `Reduced visibility · landing clearance by ${km} km out · ${nm} NM spacing`,
+    sightLow: (km, nm, better) => `Fog operations · landing clearance by ${km} km out · ${nm} NM spacing${better ? ` · better from ${better}` : ""}`,
+    sightVfr: (better) => `No visual flight${better ? ` · better from ${better}` : " · no improvement"}`,
     jumpers: "Parachutists · no takeoffs",
     warningLight: (time) => `Warning light on · no powered takeoffs · ${time}`,
     closed: (time) => `Inspection · opens in ${time}`,
@@ -719,7 +742,7 @@ export const en: Messages = {
     arrivalIn: "Arrival in",
     preparation: "Lineup + takeoff roll",
     release: "Climb until runway is free",
-    buffer: "2 NM + 5 s buffer",
+    buffer: (nm) => `${nm} NM + 5 s buffer`,
     note: "Based on current approach speed and a cautious wind component, using the smallest margin of all approaches. Runway occupancy, wake turbulence, wind, inspections, plan and control position still apply.",
     noteEmpty: "Without a flight on approach there is no time margin. Vectored flights, wind and your instructions can still change the window.",
   },
@@ -880,7 +903,7 @@ export const en: Messages = {
       "The “Operations” shift announces runway inspections and gusts. You can start inspections early in a gap and use the time for taxiing or airborne holding. Flights above their wind limit hold short while you send others ahead. Cleared flights always go first, then operations resume automatically.",
       "After the shift, the replay shows every action on a timeline without changing your result. Sound and graphics quality are set at the top.",
       "1× is real time. An instruction only takes effect once the controller has spoken and the crew has read it back in full. Pausing also pauses the radio. Departure can be assigned before takeoff, Ground after touchdown. Taxiing aircraft keep their distance and move on by themselves.",
-      "Space pauses, F1 looks out of the tower at the selected flight and stays on it until you drag. Dragging turns your head and the wheel zooms like binoculars. F2 follows the selected flight, F3 shows everything from above, F4 the whole airport at an angle. Fog and rain only change picture and sound, not the rules. On narrow screens, use the buttons at the bottom to switch between flights, radar, ground and radio.",
+      "Space pauses, F1 looks out of the tower at the selected flight and stays on it until you drag. Dragging turns your head and the wheel zooms like binoculars. F2 follows the selected flight, F3 shows everything from above, F4 the whole airport at an angle. In fog the landing clearance has to come earlier, takeoffs need larger gaps, and nobody lands below the minimum visibility of the aircraft type. Rain only changes picture and sound. On narrow screens, use the buttons at the bottom to switch between flights, radar, ground and radio.",
     ],
     back: "Back to the shift",
   },
@@ -917,6 +940,8 @@ export const en: Messages = {
   },
 
   level: {
+    fog: { name: "Shift 2 · Fog Bank", description: "A fog bank drifts across Kestrel. Clear landings earlier, plan larger gaps and let flights wait until their minimum visibility is back. Jets need less than turboprops." },
+    heideFog: { name: "Schwarze Heide · Fog", description: "No visibility, no visual flight. Pilots ask whether waiting is worth it. Read the forecast and recommend holding or an alternate." },
     heideMorning: { name: "Schwarze Heide · Early Guests", description: "Before 8:00 only registered aircraft may land, and circuits are forbidden until 9:00. You decide by the rules of the airfield who may come." },
     heideNoon: { name: "Schwarze Heide · Quiet Hours", description: "From 13:00 only quiet aircraft may practise circuits. Add a helicopter and parachutists: nobody takes off while they fall." },
     heideNight: { name: "Schwarze Heide · Night Flight", description: "Darkness above runway 26. Regular hours end at 20:30, after that only registered aircraft may land. Circuits are off limits." },

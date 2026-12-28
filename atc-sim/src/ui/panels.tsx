@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fmtAlt, fmtClock, fmtDist, fmtHdg, fmtSpd, phaseLabel } from "../format";
 import { distanceToThreshold } from "../sim/airport";
 import { arrivalETA, attentionFor, predictConflicts } from "../sim/awareness";
-import { wakeRemaining } from "../sim/runway";
+import { improvesAt, landingMinimumM, LOW_M, PATIENCE_SEC, sightStage, VFR_M, weatherAt } from "../sim/sky";
+import { sightRules, wakeRemaining } from "../sim/runway";
 import type { Aircraft, Command, CommandOption, SimState } from "../sim/types";
 import { unseenTraffic } from "../sim/commands";
 import { landingRule, trainingRule } from "../sim/rules";
@@ -16,7 +17,7 @@ import type { ViewMode } from "../views/scene3d";
 import { recommendedCommand } from "../sim/flow";
 import { DispatchSummary, FlightSteps, fmtDuration } from "./experience";
 import { OperationBoard } from "./operations";
-import { runwayWind } from "../sim/operations";
+import { clockOf, runwayWind } from "../sim/operations";
 import { DepartureOpportunity } from "./decisions";
 import { T } from "../i18n";
 import { GAME } from "../about";
@@ -92,6 +93,17 @@ export function RadioLog({ snap, world, audio }: { snap: SimState; world: World;
   </div>;
 }
 
+const sightM = (world: World) => Math.round(world.visibilityM / 50) * 50;
+const better = (world: World, neededM: number) => clockOf(world, improvesAt(world.level, world.time, neededM));
+
+/** Visibility now, where it is heading, and what it means for clearances */
+function SightStatus({ world }: { world: World }) {
+  const now = world.visibilityM, next = weatherAt(world.level, world.time + 180).visibilityM; if (now >= 10_000 && next >= 10_000) return null;
+  const info = world.idx.radio.service === "info", stage = sightStage(now), { decisionM, spacingNm } = sightRules(world), km = T.common.decimal(decisionM / 1000);
+  const rule = info ? now < VFR_M ? T.status.sightVfr(better(world, VFR_M)) : "" : stage === "low" ? T.status.sightLow(km, spacingNm, better(world, LOW_M)) : stage === "reduced" ? T.status.sightReduced(km, spacingNm) : "";
+  return <div className={`sight-status ${info ? now < VFR_M ? "low" : "" : stage}`} role="status"><b>{T.status.sight(T.atis.sight(now / 1000), next > now * 1.05 ? 1 : next < now * .95 ? -1 : 0)}</b>{rule && <span>{rule}</span>}</div>;
+}
+
 export function guidanceFor(ac: Aircraft, world: World): string {
   if (ac.glider) {
     const waiting = world.aircraftList().filter((other) => other.phase === "hold_short").map((other) => other.callsign).join(", ");
@@ -104,17 +116,23 @@ export function guidanceFor(ac: Aircraft, world: World): string {
     return ac.blockedBy ? T.guide.blocked(ac.blockedBy) : kind === "heli" ? wants ? wants === "depart" ? T.guide.heliDepart : T.guide.heliRequest : T.guide.heli : stage === "cleared" ? T.guide.dropCleared : T.guide.jump;
   }
   if (ac.pilot?.diverting) return T.guide.diverting;
+  if (ac.blockedBy === T.ground.sight) return T.guide.waitingSight(better(world, landingMinimumM(ac.typeId)));
   if (ac.pilot?.question && ac.pilot.requestedAt !== null && !ac.pilot.informed && !ac.pilot.missed) {
-    const type = getType(ac.typeId);
+    const type = getType(ac.typeId), limit = landingMinimumM(ac.typeId);
+    if (ac.pilot.question === "weather") return T.guide.rulingWeather(clock, sightM(world), limit, better(world, limit), PATIENCE_SEC / 60);
     return ac.pilot.question === "landing" ? T.guide.ruling(clock, landingRule(world.idx.def, world.level)) : T.guide.rulingCircuits(clock, ac.pilot.circuitsLeft, type.name, type.light?.massKg ?? 0, ac.pilot.quiet, trainingRule(world.idx.def));
   }
+  if (ac.pilot?.weatherSince != null) return T.guide.waitingWeather(better(world, landingMinimumM(ac.typeId)));
   if (ac.pilot?.circuitsLeft && ac.pilot.informed && !unseenTraffic(ac, world).length) return T.guide.training(ac.pilot.circuitsLeft);
   const { radio } = world.idx, mhz = (role: "GND" | "TWR" | "DEP") => radio.mhz(role, { standId: ac.standId });
   if (ac.pilot && !ac.blockedBy) return ac.controller === "DEP" ? T.guide.departed : !ac.pilot.informed && !ac.pilot.missed && ac.pilot.requestedAt !== null ? T.guide.pilotRequest : unseenTraffic(ac, world).length ? T.guide.pilotTraffic : T.guide.pilot;
   if (radio.externalApproach && ac.kind === "arr" && ac.controller === "APP") return T.guide.external;
   const shared = radio.same("GND", "TWR", { standId: ac.standId });
   if (ac.blockedBy) return T.guide.blocked(ac.blockedBy);
+  const minimum = landingMinimumM(ac.typeId), { decisionM } = sightRules(world);
+  if (ac.kind === "arr" && world.visibilityM < minimum && (ac.phase === "arrival" || ac.phase === "approach")) return T.guide.sightArrival(sightM(world), minimum, better(world, minimum));
   if (ac.airHolding) return T.guide.airHolding;
+  if (ac.phase === "approach" && !ac.landCleared && decisionM && ac.approach?.established && (ac.controller === "TWR" || world.mode === "assisted" || radio.same("APP", "TWR"))) return T.guide.decision(T.common.decimal(decisionM / 1000));
   switch (ac.phase) {
     case "arrival": return T.guide.arrival;
     case "approach": return ac.landCleared ? T.guide.landCleared : !ac.approach?.established ? radio.same("APP", "TWR") ? T.guide.interceptingShared : T.guide.intercepting : ac.controller === "APP" && world.mode === "standard" ? T.guide.contactTower(mhz("TWR")) : T.guide.clearLanding;
@@ -160,6 +178,7 @@ export function Operations({ world, snap, onPick, onPlan, onInspect, readOnly = 
   return <div className="operations"><div className={`runway-state ${closure ? "closed" : occupant || wake > 0 ? "occupied" : ""}`}><span className="status-dot" /> RWY {world.idx.runway.id} · {closure ? closure.stage === "active" ? T.status.closed(fmtDuration(closure.endsAt! - snap.time)) : T.status.closing : occupant ? `${occupant.callsign} ${occupant.phase === "approach" ? T.status.reserved : T.status.occupied}` : wake > 0 ? T.status.wake(Math.ceil(wake)) : T.status.free}</div>
     {world.gliders?.lightOn && <div className="warning-light" role="status"><i /> {T.status.warningLight(fmtDuration(snap.time - world.gliders.switchedAt))}</div>}
     {world.visitors?.airClosed && <div className="warning-light" role="status"><i /> {T.status.jumpers}</div>}
+    <SightStatus world={world} />
     <div className="weather"><span className="wind-arrow" style={{ transform: `rotate(${snap.weather.dirDeg + 180}deg)` }}>↑</span> {T.status.wind} {world.windDirDeg}° / {world.windKt}{snap.weather.gustKt! > world.windKt ? `G${snap.weather.gustKt}` : ""}kt · {T.status.crosswind(T.common.decimal(wind.crosswindKt))} · {T.status.remaining(Math.max(0, Math.ceil(world.level.durationMin - snap.time / 60)))}</div>
     <div className="plan-compact">{/* Pilots decide their own order where nobody controls. */ world.idx.radio.service === "control" && <button className="plan-open" onClick={onPlan}>{T.status.plan} <b>{snap.runwayPlan.length || "＋"}</b></button>}{snap.runwayPlan.slice(0, 2).map((entry) => <button key={entry.aircraftId} onClick={() => onPick(entry.aircraftId)}>{entry.position}. {entry.callsign} <span>{entry.kind === "arr" ? "↙" : "↗"}{entry.committed ? ` ${T.status.cleared}` : ""}</span></button>)}{world.level.seed && <span className="seed-label" title={T.status.seedTitle(world.level.seed)}>{T.status.seed} {world.level.seed}</span>}</div>
     {inbound.length > 0 && <div className="arrival-sequence"><span>{T.status.inbound}</span>{inbound.map(({ ac, eta }, i) => <button key={ac.id} onClick={() => onPick(ac.id)}><b>{i + 1}</b> {ac.callsign} <em>{Math.floor(eta! / 60)}:{String(Math.floor(eta! % 60)).padStart(2, "0")}</em></button>)}</div>}

@@ -118,12 +118,37 @@ export const AIRPORTS = { kestrel: kestrel as AirportDef, myport: myport as Airp
 
 ### 1.8 Echter Platz aus OpenStreetMap
 
-1. Den Platz auf overpass-turbo.eu als GeoJSON exportieren (Piste, Rollwege, Vorfeld, Gebäude). Den Export nicht ins Repository legen, er enthält oft Namen und Telefonnummern.
+1. Daten holen (in `atc-sim/`): `npm run airport:fetch -- --icao edld`. Das Ergebnis liegt in `atc-sim-json/edld/` neben dem Repository, siehe unten.
 2. Ein Profil nach dem Muster `scripts/airports/edld.profile.json` anlegen. Darin steht, was die Karte nicht weiß: Funk, Rollrichtungen, Parkpositionen, An- und Abflugpunkte, Gebäudehöhen, Dächer, Wald und Felder. Positionen sind `[längs, südlich]` in Metern ab dem ersten Pistenende.
-3. `npm run airport:import -- <export.geojson> <profil.json> src/data/airports/<id>.json`
+3. `npm run airport:import -- ../../atc-sim-json/<icao>/osm.geojson scripts/airports/<icao>.profile.json src/data/airports/<icao>.json`
 4. Registrieren (1.6), Lizenz in `src/data/airports/LICENSE.md` und `LICENSE` ergänzen.
 
 Der Umwandler übernimmt nur Geometrie. Die erzeugte Datei nicht von Hand ändern, sondern das Profil. Sie steht unter der ODbL 1.0.
+
+**Was `airport:fetch` liefert**
+
+| Datei | Inhalt | Quelle und Lizenz |
+|---|---|---|
+| `base.json` | Name, Lage, Höhe, Pisten, Frequenzen, Funkfeuer und Flugplätze im Umkreis von 25 NM | OurAirports, gemeinfrei |
+| `osm.geojson` | Platzumriss, Pisten, Rollwege, Vorfelder, Gebäude, Rollhalte, Lampen, PAPI, Windsack. Eingabe für `airport:import` | OpenStreetMap, ODbL 1.0 |
+| `sources.json` | Quelle, Lizenz und Abrufdatum je Datei | |
+
+| Option | Wirkung |
+|---|---|
+| `--out <Ordner>` | anderes Ziel. Ordner im Repository lehnt das Skript ab |
+| `--margin <Meter>` | Umgebung außerhalb der Platzgrenze. Ohne Angabe 800 an kleinen Plätzen, sonst 300. In Städten kleiner wählen, sonst kommen über tausend Häuser mit |
+| `--refresh` | OurAirports-Tabellen neu laden. Sonst gelten sie einen Tag, sie liegen in `atc-sim-json/_cache/` |
+| `--overpass <URL>` | anderer Overpass-Server |
+| `--overwrite` | vorhandene Daten ohne Rückfrage ersetzen, gilt auch für `airport:import`. Gesichert wird trotzdem |
+
+- `radio` in `base.json` enthält nur Frequenzen des Platzes und dient als Vorlage für das Profil. Frequenzen, die sich viele Plätze teilen (etwa „Langen Information“), stehen mit `regional: true` unter `otherFrequencies`.
+- Das Profil hat Vorrang. OurAirports ist lückenhaft: Bei EDLD fehlt die versetzte Schwelle, und der Belag ist falsch. Unterschiede zwischen beiden Quellen meldet das Skript als „Hinweis“.
+- Namen, Betreiber, Adressen und Telefonnummern aus OpenStreetMap entfernt das Skript vor dem Speichern. Ein Export von Hand über overpass-turbo.eu geht weiterhin, enthält diese Angaben aber und gehört nie ins Repository.
+- Gibt es schon Daten, fragen `airport:fetch` und `airport:import` nach. Ohne Zustimmung bleibt alles, wie es ist. Vor dem Ersetzen kommt der alte Stand nach `atc-sim-json/_backup/<icao>/` oder `_backup/import/`, je Vorgang in einen eigenen Ordner mit Datum und Uhrzeit. Alte Sicherungen löscht niemand automatisch.
+- Beides geht auch über das Menü von `Start_ATC-Sim.ps1`, Punkte 8 bis 10.
+- Fällt OpenStreetMap aus, wird nur `base.json` erneuert, eine vorhandene `osm.geojson` bleibt.
+- Nicht enthalten sind An- und Abflugverfahren, Betriebszeiten, Rollrichtungen und Parkpositionen.
+- `npm run sources:test` prüft Umwandlung und Import ohne Netz.
 
 ### 1.9 Segelflug
 
@@ -193,7 +218,7 @@ Regeln:
 - Den Flugplan am besten nach `atMin` sortieren. Fällige Flüge werden einzeln geprüft, ein Abflug ohne freie Position blockiert also keine späteren Anflüge
 - Drei Stellschrauben für die Schwierigkeit: `maxAircraft` (gleichzeitiger Druck), Abstand der Flüge (`atMin`), `targetMovements` (Schwelle der Bewertung)
 - `handover?: { atMin, predecessorUntilMin }` lässt eine Schicht mitten im Betrieb beginnen. Bis `predecessorUntilMin` steuert der Bot, danach laufen Anfragen auf, bei `atMin` übernimmt der Spieler. Alle anderen Zeiten zählen weiter ab Minute 0, auch `startClockMin` und `durationMin`. Vor der Übernahme sollte niemand landen oder starten, damit die Wertung bei null beginnt
-- `sky?: [{ atMin, visibilityM, rain }, ...]` beschreibt das sichtbare Wetter: Sicht von 1500 (Nebel) bis 20000 (klar), Regen von 0 bis 1. Zwischen den Zeitpunkten wird übergeblendet. Es wirkt nur auf Bild und Ton. Wer Wind ändern will, nutzt `operations`
+- `sky?: [{ atMin, visibilityM, rain }, ...]` beschreibt das Wetter: Sicht von 300 (dichter Nebel) bis 20000 (klar), Regen von 0 bis 1. Zwischen den Zeitpunkten wird übergeblendet. Die Sicht wirkt auf die Regeln: unter 5000 und unter 1500 m gelten strengere Abstände, Jets landen ab 600, Turboprops ab 1000, Kleinflugzeuge ab 1500 m. Aus denselben Angaben entsteht die Vorhersage. In einer Nebelschicht genug Zeit nach der Besserung einplanen. Winde, Hubschrauber und Springer achten noch nicht auf die Sicht, dort klares Wetter wählen. Wer Wind ändern will, nutzt `operations`
 - `typicalMin?` ist die im Menü angezeigte Spieldauer, falls sie von `durationMin` abweicht
 - `operations?: OperationDef[]` fügt feste Betriebsereignisse hinzu. Jedes braucht eine eindeutige `id`, `name` (ebenfalls als Getter), `announceMin` (Ankündigung), `atMin` (geplanter Beginn) und `durationSec` (Dauer in Spielsekunden). `kind: "inspection"` lässt sich nach der Ankündigung vorziehen. Zum Termin gibt es keine neuen Freigaben, die Kontrolle beginnt nach dem letzten freigegebenen Flug, die Dauer zählt ab dem echten Beginn. `kind: "weather"` hat zusätzlich `wind: { dirDeg, speedKt, gustKt? }`, gilt zu festen Zeiten und stellt danach den Grundwind wieder her. Wetterfenster dürfen sich nicht überschneiden, jedes Ereignis muss innerhalb der Schicht enden.
 - Windanteile auf der Piste und die Seitenwindgrenzen leicht / mittel / schwer 15 / 24 / 28 kt stehen in `sim/operations.ts`. Das sind Spielregeln. Flüge auf der Piste oder mit Landefreigabe werden nicht durch Wetter oder Kontrollen verdrängt. Bei neuen Ereignissen Ankündigung, gemeinsame Freigabeprüfung, Ende, Planprognose und deterministische Wiederholung testen, damit niemand ohne Vorwarnung scheitert.

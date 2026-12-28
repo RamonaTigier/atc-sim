@@ -235,7 +235,7 @@ export interface LevelDef {
   targetMovements: number;
   flights: FlightPlanDef[];
   description?: string;
-  /** Weather over time, interpolated. For picture and sound only, it never affects rules or saved games. */
+  /** Weather over time, interpolated. Visibility is part of the rules (src/sim/sky.ts), rain only of picture and sound. */
   sky?: SkyFrame[];
   lesson?: boolean;
   /** The same seed yields the same traffic; records are kept per seed. */
@@ -258,7 +258,7 @@ export interface LevelDef {
 /** Launch times in minutes, and how long each flight stays up */
 export interface GliderPlanDef { callsign: string; launchesMin: number[]; flightMin: number }
 
-/** Visibility from 1500 m (dense fog) to 20000 m (clear), rain from 0 to 1. */
+/** Visibility from 300 m (dense fog) to 20000 m (clear), rain from 0 to 1. */
 export interface SkyFrame { atMin: number; visibilityM: number; rain: number }
 export interface WeatherDef { dirDeg: number; speedKt: number; gustKt?: number }
 export type OperationDef = { id: string; name: string; announceMin: number; atMin: number; durationSec: number } & (
@@ -395,18 +395,23 @@ export interface PilotState {
   extendingFor: string | null;
   downwindCalled: boolean;
   /** What the player has to decide, and what the rules say (fixed when the pilot asks) */
-  question: "landing" | "circuits" | null;
+  question: "landing" | "circuits" | "weather" | null;
   allowed: boolean;
   circuitsLeft: number;
   quiet: boolean;
   /** Rolling through for another circuit */
   touchAndGo: boolean;
   diverting: boolean;
+  /** Waiting in the air for better visibility since */
+  weatherSince: number | null;
 }
 
 export interface Route {
   /** Minimum arc length already covered, keeps progress monotonic */
   minS: number;
+  /** Only for routes that begin with a full circle */
+  loop?: { untilS: number; rest: Vec2[] };
+  ahead(marginM: number): Vec2[];
   total: number;
   points: Vec2[];
   follow(pos: Vec2, lookaheadM: number): { target: Vec2; s: number; finished: boolean; total: number };

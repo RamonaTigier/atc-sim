@@ -5,7 +5,7 @@ import { T } from "../i18n";
 export const CHALLENGE_ID = "seed-challenge";
 export const DEFAULT_CHALLENGE_SEED = "KESTREL-2026";
 /** Change this when the generator changes, so a shared challenge identifies its rules too. */
-export const CHALLENGE_VERSION = 2;
+export const CHALLENGE_VERSION = 3;
 
 export interface ChallengeFlightPlan extends FlightPlanDef {
   entryFix?: string;
@@ -72,7 +72,7 @@ const AIRLINES = [
   { prefix: "KST", name: "Breeze Air" },
 ] as const;
 
-/** Weather for the picture. Uses its own random numbers, so the traffic of a seed stays the same. */
+/** Uses its own random numbers, so the traffic of a seed stays the same. */
 function challengeSky(value: string | number | null | undefined): SkyFrame[] {
   const rng = new Rng(challengeSeedHash(value) ^ 0x5b1e57), kind = rng.next();
   if (kind < .4) return [];

@@ -23,6 +23,8 @@ export interface SimEnv {
   operations?: OperationsManager;
   gliders?: GliderField | null;
   visitors?: VisitorField | null;
+  /** Visibility at the airport right now */
+  visibilityM: number;
   /** Local time in minutes */
   clockMin: number;
   level: LevelDef;

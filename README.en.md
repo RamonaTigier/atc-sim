@@ -19,16 +19,17 @@ The 3D view, taxi route planner, airspace sequencing, handoffs and results all s
 - **Runway plan with comparison**: drag arrivals and departures into order and compare expected occupancy and delay. Swaps of flights without a clearance can be previewed without side effects.
 - **Operational events**: runway inspections and gusts are announced. Inspections can be moved into a traffic gap. Crosswind limits depend on runway direction and aircraft type.
 - **Two airports**: the fictional Kestrel and the real airfield Schwarze Heide (EDLD) with its buildings, operations on 08 and 26, a traffic circuit, light aircraft, winch-launched gliders, helicopters and parachutists. Opening hours, prior permission and noise abatement matter.
-- **16 shifts and seeded challenges**: from a first landing and a dense 14-minute short shift to traffic waves and three arrival streams. The same seed gives the same schedule, best results are stored per seed and rules version.
+- **18 shifts and seeded challenges**: from a first landing and a dense 14-minute short shift to traffic waves and three arrival streams. The same seed gives the same schedule, best results are stored per seed and rules version.
 - **Saved games**: running shifts are saved automatically and continue at exactly the same point.
 - **Results and replay**: rated by volume, safety and delay, with delay causes per flight. Every action can be stepped through and exported as JSON.
 - **Two modes**: "Assisted" handles routine taxiing, "Standard" leaves everything to you.
 - **Radio you can hear**: controller and crews speak German or English, with clicks and noise. Pick your own voice in the start menu; every aircraft keeps its own.
 - **Radio by airport size**: info airfield without clearances, small tower on one frequency, regional or international with delivery, plus ATIS. Frequencies are part of the airport data.
 - **Airport soundscape**: engines depend on type, thrust and distance, plus birds, apron, crickets and wind to match the camera height. Everything is synthesized in the browser, without audio files.
-- **Tower view and weather**: the view follows the selected aircraft; look around and zoom as with binoculars, with haze, fog and rain. Weather only changes picture and sound.
+- **Tower view and weather**: the view follows the selected aircraft; look around and zoom as with binoculars, with haze, fog and rain. Poor visibility affects the game, too: it decides who may land and how early you have to issue clearances.
 - **Two languages**: German is the default, English can be selected in the start menu.
 - **Data-driven content**: airports and shifts are plain data files, see the [content guide](docs/CONTENT-GUIDE.md) (German).
+- **Import real airfields**: one command fetches runways, taxiways, buildings, frequencies and beacons of an airport from open sources, see [Importing an airfield](#importing-an-airfield).
 
 ## Quick start
 
@@ -40,6 +41,8 @@ cd atc-sim/atc-sim
 npm install
 npm run dev        # http://localhost:5173
 ```
+
+On Windows you can also run `Start_ATC-Sim.ps1` in the main folder. It opens a menu (German) for playing, testing, building and airfield data. Enter starts the game, missing packages are installed automatically. `.\Start_ATC-Sim.ps1 -Aktion Spiel` starts it without the menu.
 
 The dev server is only reachable from your own computer. To test on a phone or another PC in your own Wi-Fi, run `npm run dev:lan` and open `http://<your-ip>:5173` there (on Windows, allow node.exe on private networks). Do not use it on networks you do not trust.
 
@@ -56,6 +59,20 @@ npm run ui:test    # browser tests, needs Chrome/Edge; start npm run dev in a se
 ```
 
 The individual suites and browser tests are described in [atc-sim/README.md](atc-sim/README.md) (German).
+
+## Importing an airfield
+
+Items 9 and 10 in the menu of `Start_ATC-Sim.ps1`, or two commands in the `atc-sim/` folder, shown here for Schwarze Heide (EDLD):
+
+```bash
+npm run airport:fetch -- --icao edld
+npm run airport:import -- ../../atc-sim-json/edld/osm.geojson scripts/airports/edld.profile.json src/data/airports/edld.json
+```
+
+1. `airport:fetch` loads basic data from [OurAirports](https://ourairports.com/data/) (public domain) and the map from [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL 1.0). The result goes to `atc-sim-json/` next to the repository, not into it.
+2. `airport:import` combines the map with a profile and writes the airport file of the game.
+
+The profile holds what no map knows: taxi directions, stands, arrival and departure points and radio. Every new airfield needs one. Names, addresses and phone numbers from the map are not stored. Both commands ask before replacing existing files and keep the old state in `atc-sim-json/_backup/`. The data is meant for the game only, not for real aviation. All options are listed in the [content guide](docs/CONTENT-GUIDE.md), section 1.8 (German).
 
 ## Controls
 
@@ -76,7 +93,7 @@ atc-sim/src/data/    airport and shift data
 atc-sim/src/i18n/    all text: de.ts (template) and en.ts
 atc-sim/src/views/   three.js 3D scene
 atc-sim/src/ui/      React interface
-atc-sim/scripts/     headless tests and screenshot scripts
+atc-sim/scripts/     tests, screenshot scripts and airfield import
 docs/                design documents, roadmap and competitor research (German)
 ```
 

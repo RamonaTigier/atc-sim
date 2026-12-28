@@ -24,6 +24,7 @@ export const de = {
   language: { label: "Sprache" },
 
   phase: {
+    sight: "Wartet auf bessere Sicht",
     jumpers: "Wartet auf Fallschirmspringer",
     touchAndGo: "Setzt auf und startet durch",
     diverting: "Dreht ab",
@@ -99,7 +100,7 @@ export const de = {
   },
 
   attention: {
-    ruling: { landing: "Landung erlauben?", circuits: "Platzrunden erlauben?" },
+    ruling: { landing: "Landung erlauben?", circuits: "Platzrunden erlauben?", weather: "Warten oder ausweichen?" },
     drop: "Springer absetzen?",
     warningLight: "Bittet um Warnlicht",
     lightOff: "Seil liegt, Warnlicht aus",
@@ -151,7 +152,7 @@ export const de = {
   },
 
   cmd: {
-    ruling: { landing: { yes: "Landung erlauben", no: "Landung ablehnen" }, circuits: { yes: "Platzrunden erlauben", no: "Nur Abschlusslandung" } },
+    ruling: { landing: { yes: "Landung erlauben", no: "Landung ablehnen" }, circuits: { yes: "Platzrunden erlauben", no: "Nur Abschlusslandung" }, weather: { yes: "Warten empfehlen", no: "Ausweichplatz empfehlen" } },
     heliLand: "Wind und Landestelle durchgeben",
     heliDepart: "Wind durchgeben",
     dropNow: "Absetzen jetzt, Starts sperren",
@@ -192,9 +193,16 @@ export const de = {
 
   /** Controller transmissions and crew readbacks (`rb…`). */
   radio: {
+    noRunwayInSight: "Piste nicht in Sicht, starten durch",
+    noClearance: "Keine Landefreigabe, starten durch",
+    sight: (text: string) => `Sicht ${text}`,
+    requestWeather: (km: number) => `${km} Kilometer entfernt, Sicht ist schlecht, erbitten Wetter und Empfehlung`,
+    useAlternate: (sight: string) => `Sicht ${sight}, keine baldige Besserung vorhergesagt, Ausweichplatz empfohlen`,
+    rbWait: "Verstanden, warten auf bessere Sicht",
+    selfDivert: "Sicht wird nicht besser, fliegen zum Ausweichplatz",
     requestPermission: (km: number) => `${km} Kilometer entfernt, erbitten Erlaubnis zur Landung`,
     requestCircuits: (km: number, n: number) => `${km} Kilometer entfernt, erbitten ${n === 1 ? "eine Platzrunde" : `${n} Platzrunden`} mit Aufsetzen und Durchstarten`,
-    granted: { landing: (info: string) => `Landung möglich. ${info}`, circuits: (info: string) => `Platzrunden möglich. ${info}` },
+    granted: { landing: (info: string) => `Landung möglich. ${info}`, circuits: (info: string) => `Platzrunden möglich. ${info}`, weather: (info: string) => `Besserung vorhergesagt, Warten empfohlen. ${info}` },
     refused: "Landung zurzeit nicht möglich, bitte Ausweichplatz anfliegen",
     rbRefused: "Verstanden, fliegen zum Ausweichplatz",
     fullStop: (info: string) => `Platzrunden zurzeit nicht möglich, bitte Abschlusslandung. ${info}`,
@@ -369,6 +377,8 @@ export const de = {
   },
 
   ops: {
+    sightBlock: (m: number, limit: number, clock: string | null) => `Sicht ${m} m, für diesen Typ sind ${limit} m nötig${clock ? `, voraussichtlich ab ${clock} Uhr` : ""}. In der Warteschleife warten lassen`,
+    afterFog: "Möglich bei besserer Sicht · ",
     crosswind: (kt: string, type: string, limit: number) => `Seitenwind in Böen ${kt} kt, Grenze für ${type} ist ${limit} kt`,
     tailwind: (kt: string, limit: number) => `Rückenwind ${kt} kt, Grenze ist ${limit} kt`,
     inspectionStart: (free: boolean, sec: number) => `Pistenkontrolle beginnt, ${free ? "neue Freigaben mit Warnung" : "keine neuen Starts und Landungen"}. Wieder offen in etwa ${sec} s`,
@@ -409,6 +419,7 @@ export const de = {
   },
 
   ground: {
+    sight: "Zu wenig Sicht für einen Start",
     jumpers: "Fallschirmspringer in der Luft",
     warningLight: "Warnlicht an, Start erst nach dem Windenstart",
     yieldTo: (cs: string) => `Folgt ${cs} · gibt Vorrang an der Kreuzung`,
@@ -419,8 +430,11 @@ export const de = {
   },
 
   event: {
+    sightVfr: (m: number, better: boolean) => better ? `Sicht wieder über ${m} m, Sichtflug möglich` : `Sicht unter ${m} m, kein Sichtflug mehr`,
+    sightJets: (m: number, better: boolean) => better ? `Sicht wieder über ${m} m, Jets können landen` : `Sicht unter ${m} m, niemand kann mehr landen`,
+    sightTurboprops: (m: number, better: boolean) => better ? `Sicht wieder über ${m} m, auch Turboprops können landen` : `Sicht unter ${m} m, Turboprops können nicht mehr landen`,
     ruledRight: "Richtig nach Platzregeln entschieden",
-    ruledWrong: { landing: { allowed: "Zu Unrecht abgelehnt, die Landung war erlaubt", banned: "Landung erlaubt, obwohl die Platzregeln sie nicht zulassen" }, circuits: { allowed: "Zu Unrecht abgelehnt, die Platzrunden waren erlaubt", banned: "Platzrunden erlaubt, obwohl der Lärmschutz sie untersagt" } },
+    ruledWrong: { landing: { allowed: "Zu Unrecht abgelehnt, die Landung war erlaubt", banned: "Landung erlaubt, obwohl die Platzregeln sie nicht zulassen" }, circuits: { allowed: "Zu Unrecht abgelehnt, die Platzrunden waren erlaubt", banned: "Platzrunden erlaubt, obwohl der Lärmschutz sie untersagt" }, weather: { allowed: "Zum Ausweichplatz geschickt, obwohl sich Warten gelohnt hätte", banned: "Warten empfohlen, obwohl keine baldige Besserung vorhergesagt war" } },
     touchAndGo: "Aufgesetzt und durchgestartet",
     diverted: "Fliegt zum Ausweichplatz",
     nightClosed: (cs: string) => `${cs} fliegt zum Ausweichplatz, hier gibt es keinen Nachtanflug`,
@@ -560,6 +574,11 @@ export const de = {
   },
 
   guide: {
+    rulingWeather: (clock: string, m: number, limit: number, better: string | null, patience: number) => `Es ist ${clock} Uhr, Sicht ${m} m. Für die Landung braucht der Pilot ${limit} m. ${better ? `Vorhersage: ab ${better} Uhr reicht die Sicht.` : "Vorhersage: keine Besserung in dieser Schicht."} Länger als ${patience} Minuten sollte niemand warten. Entscheide mit J oder K.`,
+    waitingWeather: (better: string | null) => `Kreist außerhalb und wartet auf bessere Sicht${better ? `, voraussichtlich ab ${better} Uhr` : ""}.`,
+    waitingSight: (better: string | null) => `Zu wenig Sicht für einen Start${better ? `, besser ab ${better} Uhr` : ""}. Der Pilot wartet von selbst.`,
+    sightArrival: (m: number, limit: number, clock: string | null) => `Sicht ${m} m, dieser Typ braucht ${limit} m zum Landen${clock ? `, voraussichtlich ab ${clock} Uhr` : ""}. Bis dahin in die Warteschleife schicken, sonst startet die Crew durch.`,
+    decision: (km: string) => `Bei dieser Sicht muss die Landefreigabe ${km} km vor der Piste stehen, sonst startet die Crew durch.`,
     ruling: (clock: string, rule: string) => `Es ist ${clock} Uhr. ${rule} Entscheide mit J oder K.`,
     rulingCircuits: (clock: string, n: number, type: string, kg: number, quiet: boolean, rule: string) => `Es ist ${clock} Uhr. ${n === 1 ? "Eine Platzrunde" : `${n} Platzrunden`} gewünscht, ${type}, ${kg} kg, ${quiet ? "mit" : "ohne"} Lärmzeugnis. ${rule} Entscheide mit J oder K.`,
     diverting: "Fliegt zum Ausweichplatz und verlässt den Funk.",
@@ -635,6 +654,10 @@ export const de = {
   },
 
   status: {
+    sight: (text: string, trend: -1 | 0 | 1) => `Sicht ${text}${trend > 0 ? " ↗" : trend < 0 ? " ↘" : ""}`,
+    sightReduced: (km: string, nm: number) => `Mäßige Sicht · Landefreigabe bis ${km} km vor der Piste · ${nm} NM Abstand`,
+    sightLow: (km: string, nm: number, better: string | null) => `Nebelbetrieb · Landefreigabe bis ${km} km vor der Piste · ${nm} NM Abstand${better ? ` · besser ab ${better}` : ""}`,
+    sightVfr: (better: string | null) => `Kein Sichtflug${better ? ` · besser ab ${better}` : " · keine Besserung"}`,
     jumpers: "Fallschirmspringer · keine Starts",
     warningLight: (time: string) => `Warnlicht an · keine Motorstarts · ${time}`,
     closed: (time: string) => `Kontrolle · offen in ${time}`,
@@ -728,7 +751,7 @@ export const de = {
     arrivalIn: "Anflug da in",
     preparation: "Aufrollen + Startlauf",
     release: "Steigflug bis Piste frei",
-    buffer: "2 NM + 5 s Puffer",
+    buffer: (nm: number) => `${nm} NM + 5 s Puffer`,
     note: "Gerechnet mit aktuellem Anflugtempo und vorsichtigem Windanteil. Es zählt die kleinste Reserve aller Anflüge. Belegte Piste, Wirbelschleppen, Wind, Kontrolle, Plan und Zuständigkeit gelten zusätzlich.",
     noteEmpty: "Ohne Flug im Endanflug gibt es keine Zeitreserve. Flüge in der Führung, Wind und deine Anweisungen können das Fenster noch ändern.",
   },
@@ -888,7 +911,7 @@ export const de = {
       "In der Schicht „Betriebslage“ werden Pistenkontrollen und Böen angekündigt. Kontrollen kannst du in eine Lücke vorziehen und solange rollen oder in der Luft warten lassen. Flüge über der Windgrenze warten am Rollhalt, andere ziehst du vor. Freigegebene Flüge sind immer zuerst dran, danach geht es automatisch weiter.",
       "Nach der Schicht zeigt die Wiederholung jede Aktion auf einer Zeitleiste, ohne dein Ergebnis zu ändern. Ton und Grafikqualität stellst du oben ein.",
       "1× ist Echtzeit. Eine Anweisung gilt erst, wenn der Lotse gesprochen und die Crew alles zurückgemeldet hat. In der Pause steht auch der Funk still. Der Abflug kann schon vor dem Start gerufen werden, Boden nach dem Aufsetzen. Rollende Flugzeuge halten von selbst Abstand und fahren wieder an.",
-      "Leertaste für Pause, F1 blickt aus dem Turm auf den gewählten Flug und bleibt an ihm, bis du selbst ziehst. Ziehen dreht den Kopf und das Mausrad zoomt wie ein Fernglas. F2 folgt dem gewählten Flug, F3 zeigt alles von oben, F4 den ganzen Flughafen schräg von oben. Nebel und Regen verändern nur Bild und Ton, nicht die Regeln. Auf schmalen Bildschirmen wechselst du unten zwischen Flügen, Radar, Boden und Funk.",
+      "Leertaste für Pause, F1 blickt aus dem Turm auf den gewählten Flug und bleibt an ihm, bis du selbst ziehst. Ziehen dreht den Kopf und das Mausrad zoomt wie ein Fernglas. F2 folgt dem gewählten Flug, F3 zeigt alles von oben, F4 den ganzen Flughafen schräg von oben. Im Nebel muss die Landefreigabe früher stehen, Starts brauchen größere Lücken, und unter der Mindestsicht eines Flugzeugtyps landet niemand. Regen verändert nur Bild und Ton. Auf schmalen Bildschirmen wechselst du unten zwischen Flügen, Radar, Boden und Funk.",
     ],
     back: "Zurück zur Schicht",
     radio: "Im Startmenü wählst du den Funkbetrieb. Teilen sich Turm und Boden eine Frequenz, entfallen Übergaben, aber jeder Spruch hält die anderen auf. Mit Delivery brauchen Abflüge zuerst eine Streckenfreigabe. Am Info-Platz gibst du keine Freigaben: Beantworte Anfragen innerhalb einer Minute und weise Piloten auf Verkehr hin, den sie noch nicht sehen. ATIS spricht Wetter und Piste auf Band. Bittet die Winde um das gelbe Warnlicht, sperrst du damit alle Motorstarts. Schalte es aus, sobald das Seil am Boden liegt. Fragt jemand außerhalb der Betriebszeit nach einer Landung oder nach Platzrunden, entscheidest du mit J oder K nach den Regeln, die unten stehen. Solange Fallschirmspringer in der Luft sind, startet niemand.",
@@ -926,6 +949,8 @@ export const de = {
   },
 
   level: {
+    fog: { name: "Schicht 2 · Nebelbank", description: "Eine Nebelbank zieht über Kestrel. Gib Landungen früher frei, plane größere Lücken und lass Flüge warten, bis ihre Mindestsicht wieder reicht. Jets brauchen weniger Sicht als Turboprops." },
+    heideFog: { name: "Schwarze Heide · Nebel", description: "Ohne Sicht kein Sichtflug. Piloten fragen, ob sich Warten lohnt. Lies die Vorhersage und empfiehl Warteschleife oder Ausweichplatz." },
     heideMorning: { name: "Schwarze Heide · Frühe Gäste", description: "Vor 8 Uhr darf nur landen, wer angemeldet ist, und Platzrunden sind bis 9 Uhr untersagt. Du entscheidest nach den Regeln des Platzes, wer kommen darf." },
     heideNoon: { name: "Schwarze Heide · Mittagsruhe", description: "Ab 13 Uhr üben nur noch leise Flugzeuge Platzrunden. Dazu ein Hubschrauber und Fallschirmspringer: Solange sie fallen, startet niemand." },
     heideNight: { name: "Schwarze Heide · Nachtflug", description: "Dunkelheit über Piste 26. Um 20:30 Uhr endet der reguläre Betrieb, danach landet nur, wer angemeldet ist. Platzrunden sind tabu." },

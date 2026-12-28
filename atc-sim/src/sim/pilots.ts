@@ -3,14 +3,15 @@ import { executeCommand } from "./commands";
 import type { SimEnv } from "./env";
 import { getType } from "../data/aircraft-types";
 import { pushbackNose } from "./ground";
-import { departureWindowEstimates, groundSpeedFor, runwayTraffic, wakeRemaining } from "./runway";
+import { departureWindowEstimates, fogStack, groundSpeedFor, runwayTraffic, wakeRemaining } from "./runway";
 import type { Aircraft, Controller } from "./types";
 import { angleDiff, ft, kt } from "./units";
 import { bearing, fromBearing } from "./vec";
 import { BASE_M, MAX_BASE_M, circuitLeg, circuitSpeed, descentM, extended, trackToThreshold } from "./circuit";
-import { makeRoute } from "./route";
+import { makeLoopRoute } from "./route";
 import { divert } from "./aircraft";
 import { landingNeedsRuling, mayLand, mayTrain } from "./rules";
+import { landingMinimumM, spottingM, worthWaiting } from "./sky";
 import { T } from "../i18n";
 
 /**
@@ -67,12 +68,13 @@ function tooEarly(ac: Aircraft, env: SimEnv, aware: (other: Aircraft) => boolean
   return { early: free - own, after };
 }
 
-/** A full circle before final, the usual way to make room under visual rules. The planned route continues afterwards. */
+/** A full circle outside the circuit or before final, never on the way round after a go-around, the usual way to make room under visual rules. The planned route continues afterwards. */
 function orbit(ac: Aircraft, env: SimEnv): void {
   const side = ac.id.length % 2 ? 90 : -90, radius = Math.max(450, ac.gs * 10), toCenter = fromBearing(ac.hdg + side, radius), center = { x: ac.pos.x + toCenter.x, y: ac.pos.y + toCenter.y };
   const circle = Array.from({ length: 16 }, (_, i) => { const p = fromBearing(ac.hdg - side + Math.sign(side) * (i + 1) * 22.5, radius); return { x: center.x + p.x, y: center.y + p.y }; });
-  const rest = ac.route ? ac.route.points.slice(1).filter((p) => ac.route!.project(p) > ac.route!.minS + 50) : [];
-  ac.route = makeRoute([ac.pos, ...circle, ...rest]);
+  // Still inside the previous circle: what follows is the route after it, not the rest of the circle.
+  const { route } = ac, rest = !route ? [] : route.loop && route.minS < route.loop.untilS ? route.loop.rest : route.ahead(50);
+  ac.route = makeLoopRoute([ac.pos, ...circle], rest, radius);
   ac.pilot!.orbitUntil = env.time + 2 * Math.PI * radius / Math.max(20, ac.gs);
 }
 
@@ -85,7 +87,7 @@ function flyCircuit(ac: Aircraft, env: SimEnv, aware: (other: Aircraft) => boole
   if (leg === "joining") {
     // The turn for the downwind leg is not the place for a circle.
     const toJoin = ac.route!.remaining(ac.pos) - (BASE_M + 3400);
-    if (early > 100 && toJoin > 3000 && toJoin < 9000) orbit(ac, env);
+    if (!ac.missedApproachNotified && early > 100 && toJoin > 3000 && toJoin < 9000) orbit(ac, env);
     return;
   }
   if (leg === "downwind") {
@@ -130,6 +132,7 @@ function flyApproach(ac: Aircraft, env: SimEnv, aware: (other: Aircraft) => bool
 /** Approach control outside the game: lines arrivals up and sends them to the tower. */
 function externalApproach(ac: Aircraft, env: SimEnv): void {
   if (ac.kind !== "arr" || ac.controller !== "APP" || ac.pendingClearance) return;
+  const hold = ac.phase === "arrival" ? fogStack(env, ac) : null; if (hold) { if (hold !== "wait") executeCommand(env, ac, hold); return; }
   flyApproach(ac, env, () => true);
   if (ac.phase === "approach" && ac.approach?.established && distanceToThreshold(env.idx, ac.pos) < 15_000) {
     ac.controller = "TWR"; env.say("TWR", ac.callsign, T.radio.established(env.idx.runway.id));
@@ -149,8 +152,8 @@ function asked(ac: Aircraft, env: SimEnv, text: string): boolean {
 }
 
 /** Another arrival or departure this pilot takes into account. */
-export function awareOf(ac: Aircraft, other: Aircraft): boolean {
-  return ac.pilot!.known.includes(other.id) || Math.hypot(ac.pos.x - other.pos.x, ac.pos.y - other.pos.y) < (getType(other.typeId).light ? SIGHT_LIGHT_M : SIGHT_M);
+export function awareOf(ac: Aircraft, other: Aircraft, visibilityM: number): boolean {
+  return ac.pilot!.known.includes(other.id) || Math.hypot(ac.pos.x - other.pos.x, ac.pos.y - other.pos.y) < spottingM(getType(other.typeId).light ? SIGHT_LIGHT_M : SIGHT_M, visibilityM);
 }
 
 function runwayClear(ac: Aircraft, env: SimEnv): boolean {
@@ -193,6 +196,8 @@ function fly(ac: Aircraft, env: SimEnv): void {
   switch (ac.phase) {
     case "parked":
       if (ac.kind !== "dep" || !asked(ac, env, T.radio.requestTaxi(ac.standId)) || getType(ac.typeId).light && !laneClear(ac, env)) return;
+      // Whoever knows how bad it is waits on the apron. The others find out at the holding point.
+      ac.blockedBy = pilot.informed && tooFoggy(ac, env) ? T.ground.sight : null; if (ac.blockedBy) return;
       if (executeCommand(env, ac, { kind: "pushback", hdg: pushbackNose(env, ac.standId) }).ok) wait(4);
       return;
     case "taxi_ready":
@@ -200,12 +205,12 @@ function fly(ac: Aircraft, env: SimEnv): void {
       return;
     case "hold_short": {
       // The yellow light means a cable may be in the air.
-      ac.blockedBy = env.gliders?.lightOn ? T.ground.warningLight : env.visitors?.airClosed ? T.ground.jumpers : null; if (ac.blockedBy) return;
+      ac.blockedBy = env.gliders?.lightOn ? T.ground.warningLight : env.visitors?.airClosed ? T.ground.jumpers : tooFoggy(ac, env) ? T.ground.sight : null; if (ac.blockedBy) return;
       if (!runwayClear(ac, env) || wakeRemaining(env, ac) > 0) return;
       // Under visual rules a pilot needs the runway to himself, not the radar spacing a controller would keep.
       const inTheWay = departureWindowEstimates(env, ac).filter((window) => window.arrivalInSec < window.preparationSec + window.releaseSec + VISUAL_BUFFER_SEC)
         .map((window) => env.aircraftList().find((other) => other.id === window.aircraftId)!);
-      if (inTheWay.some((other) => awareOf(ac, other)) || !executeCommand(env, ac, { kind: "takeoff" }).ok) return;
+      if (inTheWay.some((other) => awareOf(ac, other, env.visibilityM)) || !executeCommand(env, ac, { kind: "takeoff" }).ok) return;
       say(env, ac, T.radio.selfTakeoff(rwy));
       if (inTheWay.length) env.countRequest(ac, false, T.event.unaware(inTheWay[0]!.callsign));
       return;
@@ -214,10 +219,11 @@ function fly(ac: Aircraft, env: SimEnv): void {
       if (pilot.diverting) { if (!ac.route || ac.route.remaining(ac.pos) < 400) env.finish(ac); return; }
       const km = Math.round(distanceToThreshold(env.idx, ac.pos) / 1000);
       if (pilot.requestedAt === null) judge(ac, env);
-      asked(ac, env, pilot.question === "landing" ? T.radio.requestPermission(km) : pilot.question === "circuits" ? T.radio.requestCircuits(km, pilot.circuitsLeft) : T.radio.requestLanding(km));
+      asked(ac, env, pilot.question === "weather" ? T.radio.requestWeather(km) : pilot.question === "landing" ? T.radio.requestPermission(km) : pilot.question === "circuits" ? T.radio.requestCircuits(km, pilot.circuitsLeft) : T.radio.requestLanding(km));
       // Without an answer pilots play it safe: no permission, no landing, and no training.
       if (pilot.missed && pilot.question && !pilot.informed) { pilot.informed = true; if (pilot.question === "circuits") pilot.circuitsLeft = 0; else if (!pilot.allowed) { divert(ac, env); return; } }
-      if (ac.pendingClearance?.command.kind !== "traffic") flyApproach(ac, env, (other) => awareOf(ac, other));
+      if (waitForWeather(ac, env)) return;
+      if (ac.pendingClearance?.command.kind !== "traffic") flyApproach(ac, env, (other) => awareOf(ac, other, env.visibilityM));
       if (ac.phase !== "approach") return;
       const distance = -alongRunway(env.idx, ac.pos);
       if (distance < (getType(ac.typeId).light ? 3500 : 7000) && !pilot.finalCalled) { pilot.finalCalled = true; say(env, ac, T.radio.selfFinal(rwy)); }
@@ -229,10 +235,28 @@ function fly(ac: Aircraft, env: SimEnv): void {
   }
 }
 
+const tooFoggy = (ac: Aircraft, env: SimEnv): boolean => env.visibilityM < landingMinimumM(ac.typeId);
+
+/** Circles outside until the visibility is good enough. Whoever is already on the circuit has the runway in sight and lands. */
+function waitForWeather(ac: Aircraft, env: SimEnv): boolean {
+  const pilot = ac.pilot!, leg = circuitLeg(ac); if (ac.phase !== "arrival" || leg === "downwind" || leg === "base" || ac.missedApproachNotified) return false;
+  if (!tooFoggy(ac, env)) { pilot.weatherSince = null; return false; }
+  const left = leg === "joining" ? ac.route!.remaining(ac.pos) - (BASE_M + 3400) : distanceToThreshold(env.idx, ac.pos) - 4000;
+  if (left < 1500) return false;
+  pilot.weatherSince ??= env.time;
+  // Everybody waits at a height of his own, the first one lowest.
+  const first = (other: Aircraft) => other.spawnedAt < ac.spawnedAt || other.spawnedAt === ac.spawnedAt && other.id < ac.id;
+  ac.clearedAltM = ft(1500) + 150 * env.aircraftList().filter((other) => other.id !== ac.id && other.phase === "arrival" && other.pilot?.weatherSince != null && !other.pilot.diverting && first(other)).length;
+  if (!worthWaiting(env.level, env.time, landingMinimumM(ac.typeId)) && env.time - pilot.weatherSince > 60) { say(env, ac, T.radio.selfDivert); divert(ac, env); return true; }
+  if (left > 5000 || env.time < pilot.orbitUntil) return env.time < pilot.orbitUntil;
+  ac.targetGs = kt(getType(ac.typeId).light?.cruiseKt ?? 200); orbit(ac, env); return true;
+}
+
 /** What the player will have to decide. The rules at the moment of the call count, not those at touchdown. */
 function judge(ac: Aircraft, env: SimEnv): void {
   const pilot = ac.pilot!, airport = env.idx.def, clock = env.clockMin;
   if (landingNeedsRuling(airport, clock)) { pilot.question = "landing"; pilot.allowed = mayLand(airport, clock, !!env.level.ppr?.includes(ac.callsign)); pilot.circuitsLeft = 0; }
+  else if (tooFoggy(ac, env)) { pilot.question = "weather"; pilot.allowed = worthWaiting(env.level, env.time, landingMinimumM(ac.typeId)); pilot.circuitsLeft = 0; }
   else if (pilot.circuitsLeft) { pilot.question = "circuits"; pilot.allowed = mayTrain(airport, clock, { quiet: pilot.quiet, massKg: getType(ac.typeId).light?.massKg ?? Infinity }); }
 }
 

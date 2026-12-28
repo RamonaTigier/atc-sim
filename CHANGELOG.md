@@ -2,6 +2,23 @@
 
 Versionen folgen dem Muster Major.Minor.Patch. Bis auf Weiteres erhöht jede neue Version nur den Patch. Die Nummer steht in `atc-sim/package.json`.
 
+## 0.2.9 (2026-12-28)
+
+- Schlechte Sicht wirkt jetzt auf das Spiel. Über der Ansicht stehen Sicht, Tendenz, geltende Regeln und Vorhersage.
+- Plätze mit Lotsen: Unter 5000 m muss die Landefreigabe 1 km vor der Piste stehen, unter 1500 m schon 2 km davor, sonst startet die Crew durch. Starts brauchen 3 oder 4 statt 2 NM Abstand zum nächsten Anflug, im Nebel wird langsamer gerollt.
+- Mindestsicht zum Landen: Jets 600 m, Turboprops 1000 m, Kleinflugzeuge 1500 m.
+- Schwarze Heide: Unter 1500 m gibt es keinen Sichtflug. Piloten fragen, ob sich Warten lohnt, du empfiehlst Warten oder Ausweichplatz.
+- Piloten sehen anderen Verkehr im Dunst später und brauchen öfter Hinweise.
+- Zwei neue Schichten: „Nebelbank“ auf Kestrel und „Nebel“ auf Schwarze Heide.
+- Warten auf das Wetter zählt nicht als Verspätung.
+- Behoben: Kleinflugzeuge fliegen angekündigte Vollkreise jetzt wirklich. Zwei Kleinflugzeuge blockieren sich an einer Einmündung nicht mehr gegenseitig.
+- Neues Werkzeug `npm run airport:fetch -- --icao edld`: holt Stammdaten von OurAirports und die Karte aus OpenStreetMap in den Ordner `atc-sim-json` neben dem Repository. `airport:import` kann die Karte direkt verarbeiten. Am Spiel ändert sich nichts.
+- Neue Prüfgruppe `npm run sources:test`, Teil von `npm run accept`.
+- `Start_ATC-Sim.ps1` ist jetzt ein Menü: Spiel starten, WLAN, Tests, Build und Flugplatzdaten. Enter startet wie bisher das Spiel, `-Aktion Spiel` überspringt das Menü.
+- `airport:fetch` und `airport:import` überschreiben vorhandene Dateien nur nach Rückfrage und sichern den alten Stand.
+- Schwarze Heide nutzt den Kartenstand vom 28.12.2026, am Rand des Platzes stehen 18 zusätzliche Häuser.
+- Behoben: `airfield:test` scheiterte unter Windows an den Zeilenenden der Lizenzdatei.
+
 ## 0.2.8 (2026-12-28)
 
 - Betriebszeiten und Voranmeldung auf Schwarze Heide: Außerhalb der regulären Zeit bitten Piloten um Erlaubnis zur Landung. Du entscheidest mit J oder K, die Regeln und die Liste der Angemeldeten stehen beim Flug.

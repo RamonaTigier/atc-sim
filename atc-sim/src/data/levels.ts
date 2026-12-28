@@ -92,6 +92,19 @@ const HANDOVER: LevelDef = {
     f({ callsign: "SKY452", airline: "Skyline Air", typeId: "A320", kind: "dep", atMin: 11.2, standId: "S2" }),
   ],
 };
+/** A fog bank: early flights still land, the ones in the middle have to wait, turboprops longest */
+const FOG: LevelDef = {
+  ...MORNING_RUSH, id: "fog-bank", get name() { return T.level.fog.name; }, get description() { return T.level.fog.description; },
+  startClockMin: 6 * 60 + 40, durationMin: 50, typicalMin: 38, maxAircraft: 10, targetMovements: 10, wind: { dirDeg: 250, speedKt: 3 },
+  sky: [{ atMin: 0, visibilityM: 3000, rain: 0 }, { atMin: 6, visibilityM: 1300, rain: 0 }, { atMin: 11, visibilityM: 450, rain: 0 }, { atMin: 17, visibilityM: 450, rain: 0 }, { atMin: 20, visibilityM: 800, rain: 0 }, { atMin: 25, visibilityM: 1400, rain: 0 }, { atMin: 32, visibilityM: 6000, rain: 0 }],
+  flights: [
+    f({ callsign: "AUR311", airline: "Aurora Air", typeId: "A320", kind: "arr", atMin: 0 }), f({ callsign: "NRD322", airline: "Nordic Air", typeId: "B738", kind: "dep", atMin: 1, standId: "S1" }),
+    f({ callsign: "SKY333", airline: "Skyline Air", typeId: "E190", kind: "arr", atMin: 4 }), f({ callsign: "VLT344", airline: "Northwind", typeId: "A320", kind: "dep", atMin: 6, standId: "S3" }),
+    f({ callsign: "KST355", airline: "Breeze Air", typeId: "AT72", kind: "arr", atMin: 9 }), f({ callsign: "AUR366", airline: "Aurora Air", typeId: "B738", kind: "dep", atMin: 11, standId: "S4" }),
+    f({ callsign: "NRD377", airline: "Nordic Air", typeId: "A21N", kind: "arr", atMin: 13 }), f({ callsign: "SKY388", airline: "Skyline Air", typeId: "E190", kind: "dep", atMin: 17, standId: "S2" }),
+    f({ callsign: "VLT399", airline: "Northwind", typeId: "A320", kind: "arr", atMin: 20 }), f({ callsign: "KST412", airline: "Breeze Air", typeId: "AT72", kind: "dep", atMin: 22, standId: "S5" }),
+  ],
+};
 const PEAK: LevelDef = {
   ...MORNING_RUSH, id: "peak-flow", sky: [{ atMin: 0, visibilityM: 7000, rain: .45 }, { atMin: 12, visibilityM: 5000, rain: .8 }, { atMin: 26, visibilityM: 9000, rain: .3 }], get name() { return T.level.peakFlow.name; }, durationMin: 38, maxAircraft: 12, targetMovements: 11,
   get description() { return T.level.peakFlow.description; },
@@ -211,8 +224,20 @@ const FIELD_NIGHT: LevelDef = {
     light("D-EXNW", "SEP", "arr", 20, "BOTTROP"), light("D-MXNQ", "UL", "arr", 21, "DINSLAKEN"), light("D-EYXN", "SEP", "dep", 21.5, "P1"), light("D-EQXN", "SEPL", "arr", 23, "DINSLAKEN"),
   ],
 };
+/** Fog lifts for a while and comes back: some flights should wait, others should not */
+const FIELD_FOG: LevelDef = {
+  id: "heide-fog", get name() { return T.level.heideFog.name; }, get description() { return T.level.heideFog.description; },
+  airportId: "edld", startClockMin: 9 * 60 + 5, durationMin: 50, typicalMin: 42, runwayId: "26", wind: { dirDeg: 240, speedKt: 3 },
+  maxAircraft: 10, targetMovements: 7,
+  sky: [{ atMin: 0, visibilityM: 700, rain: 0 }, { atMin: 12, visibilityM: 900, rain: 0 }, { atMin: 20, visibilityM: 2200, rain: 0 }, { atMin: 23, visibilityM: 5500, rain: 0 }, { atMin: 32, visibilityM: 5000, rain: 0 }, { atMin: 36, visibilityM: 900, rain: 0 }],
+  flights: [
+    light("D-EXFQ", "SEP", "arr", 0, "DINSLAKEN"), light("D-EHXF", "SEPL", "dep", 4, "P3"), light("D-EXFH", "SEPL", "arr", 7, "DINSLAKEN"), light("D-MXFQ", "UL", "arr", 11, "BOTTROP"),
+    light("D-EWXF", "SEP", "dep", 13, "P1"), light("D-MQXF", "UL", "dep", 17, "W1"), light("D-EQXF", "SEP", "arr", 21, "GLADBECK"), light("D-EXFW", "SEPL", "dep", 23, "P5"),
+    light("D-EYXF", "SEP", "arr", 37, "DINSLAKEN"),
+  ],
+};
 
-export const LEVELS: LevelDef[] = [TUTORIAL, GROUND_SCHOOL, MERGE, HANDOVER, MORNING_RUSH, PEAK, HEAVY, createChallenge(), OPERATIONS, FIELD_LESSON, FIELD_WEEKEND, FIELD_EAST, FIELD_GLIDERS, FIELD_MORNING, FIELD_NOON, FIELD_NIGHT];
+export const LEVELS: LevelDef[] = [TUTORIAL, GROUND_SCHOOL, MERGE, HANDOVER, MORNING_RUSH, FOG, PEAK, HEAVY, createChallenge(), OPERATIONS, FIELD_LESSON, FIELD_WEEKEND, FIELD_EAST, FIELD_GLIDERS, FIELD_MORNING, FIELD_NOON, FIELD_NIGHT, FIELD_FOG];
 
 export function getLevel(id: string): LevelDef {
   const lvl = LEVELS.find((l) => l.id === id);

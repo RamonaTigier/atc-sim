@@ -2,6 +2,7 @@ import { distanceToThreshold } from "./airport";
 import type { Aircraft, CommandOption } from "./types";
 import type { RadioPlan } from "./frequencies";
 import type { World } from "./world";
+import { mustHoldForSight } from "./runway";
 import { T } from "../i18n";
 
 /** Only explicit workflow permissions; speed and vectors remain player choices. */
@@ -11,6 +12,7 @@ export function recommendedCommand(world: World, ac: Aircraft): CommandOption | 
   const first = choices.find((option) => ["clearance", "field-info"].includes(option.key) || option.command.kind === "traffic");
   if (ac.glider || ac.visitor) return choices.find((option) => !option.hotkey) ?? null;
   if (first || ac.pilot) return first ?? null;
+  if (ac.phase === "arrival" && mustHoldForSight(world, ac)) return choices.find((option) => option.key === "hold-air") ?? null;
   const key = ac.airHolding ? "direct-iaf" : ac.phase === "parked" ? "push-180" :
     ac.phase === "taxi_ready" ? choices.some((option) => option.key === "contact-gnd") ? "contact-gnd" : "taxi-main" :
     ac.phase === "hold_short" ? choices.some((option) => option.key === "contact-twr") ? "contact-twr" : "takeoff" :

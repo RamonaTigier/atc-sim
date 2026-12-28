@@ -16,6 +16,9 @@
 
 - `edld.json` und `edld.profile.json` enthalten Daten aus OpenStreetMap und stehen unter der ODbL 1.0, der Code unter MIT. Quelle und Lizenz gehören in `AirportDef.source`, `LICENSE`, `src/data/airports/LICENSE.md` und auf den Bildschirm (`DataSource` in Startmenü und 3D-Ansicht). `npm run airfield:test` prüft das.
 - Keine Namen von Firmen oder Vereinen, keine Adressen und Telefonnummern ins Repository. OSM-Exporte enthalten solche Angaben, deshalb nie den Export selbst ablegen.
+- `npm run airport:fetch -- --icao <code>` holt Daten nach `atc-sim-json/` neben dem Repository. `scripts/airport-sources.ts` ist die reine Umwandlung und lässt nur Angaben aus `KEEP` durch, neue Felder dort bewusst eintragen. OurAirports (gemeinfrei) und OpenStreetMap (ODbL) bleiben in getrennten Dateien.
+- Wer erzeugte Dateien ersetzt, nutzt `confirmOverwrite` und `backup` aus `scripts/overwrite.ts`. Ohne Tastatur bricht das Skript ab, nur `--overwrite` erlaubt es.
+- `Start_ATC-Sim.ps1` ist ein Menü über den npm-Befehlen und muss mit Windows PowerShell 5.1 laufen (UTF-8 mit BOM, CRLF). Schutz und Logik gehören in die npm-Skripte, nicht ins Menü.
 
 ## Flughäfen und Kleinflugzeuge
 
@@ -53,7 +56,9 @@
 
 ## Wetter und Ansichten
 
-- `LevelDef.sky` ist reine Optik (`src/views/sky.ts`) und darf nie in Regeln einfließen. `src/sim/save.ts` nimmt es deshalb vom Vergleich der Spielstände aus.
+- `LevelDef.sky` gehört seit 0.2.9 zu den Regeln: `src/sim/sky.ts` rechnet Sicht, Mindestsicht und Vorhersage aus, `src/views/sky.ts` macht daraus das Bild. Spielstände vergleichen es mit. Regen bleibt Optik und Ton.
+- `sightRules(env)` in `runway.ts` gilt nur an Plätzen mit Lotsen. Am Info-Platz entscheiden Piloten in `pilots.ts` (`waitForWeather`).
+- Routen mit Vollkreis immer mit `makeLoopRoute` bauen. `makeRoute` sucht den nächsten Punkt auf der ganzen Route und überspringt den Kreis.
 - Der Turmblick folgt der Auswahl (`gazeId` in `scene3d.ts`), bis der Spieler zieht. Das ist reine Ansicht und steht nicht im Spielstand.
 - `AirportDef.tower` ist optional. Code, der die Turmposition nutzt, braucht einen Weg ohne sie.
 
@@ -72,9 +77,9 @@
 
 - `npm run dev`: Vite-Entwicklungsserver auf http://localhost:5173, nur auf diesem Rechner erreichbar. `npm run dev:lan` öffnet ihn bewusst für das lokale Netz.
 - `npm run accept`: das Prüftor (läuft auch in der CI), Typprüfung + alle Logiktests. Vor jedem „fertig“ ausführen.
-- Einzelne Logiktests (ohne Browser): `npm run sim:test`, `gameplay:test`, `planning:test`, `challenge:test`, `edge:test`, `experience:test`, `operations:test`, `decisions:test`, `control:test`, `i18n:test`, `save:test`, `radio:test`, `view:test`, `stations:test`, `airfield:test`, `glider:test`, `everyday:test`. Jeder ist ein `tsx`-Skript in `scripts/`. Für neue Tests die Hilfsfunktionen und das Muster der passenden Gruppe übernehmen. Bei Fehlern endet das Skript mit einem Code ungleich null.
+- Einzelne Logiktests (ohne Browser): `npm run sim:test`, `gameplay:test`, `planning:test`, `challenge:test`, `edge:test`, `experience:test`, `operations:test`, `decisions:test`, `control:test`, `i18n:test`, `save:test`, `radio:test`, `view:test`, `stations:test`, `airfield:test`, `glider:test`, `everyday:test`, `fog:test`, `sources:test`. Jeder ist ein `tsx`-Skript in `scripts/`. Für neue Tests die Hilfsfunktionen und das Muster der passenden Gruppe übernehmen. Bei Fehlern endet das Skript mit einem Code ungleich null.
 - `npm run typecheck`: `tsc --noEmit` mit `strict` + `noUnusedLocals`.
-- Browsertests: `npm run dev` in einem Terminal starten, dann `npm run ui:test` (Varianten: `planning:ui:test`, `experience:ui:test`, `operations:ui:test`, `decisions:ui:test`, `control:ui:test`, `visual:ui:test`, `save:ui:test`, `sound:ui:test`, `view:ui:test`, `stations:ui:test`, `airfield:ui:test`, `everyday:ui:test`). Benötigt lokales Chrome/Edge (Pfad per Umgebungsvariable `CHROME_PATH`), dauert Minuten, Screenshots landen in `.tmp/`. Andere Adresse als Argument: `npm run ui:test -- http://localhost:5174`. Die Tests suchen nach deutschen Texten, bei Textänderungen also mit anpassen.
+- Browsertests: `npm run dev` in einem Terminal starten, dann `npm run ui:test` (Varianten: `planning:ui:test`, `experience:ui:test`, `operations:ui:test`, `decisions:ui:test`, `control:ui:test`, `visual:ui:test`, `save:ui:test`, `sound:ui:test`, `view:ui:test`, `stations:ui:test`, `airfield:ui:test`, `everyday:ui:test`, `fog:ui:test`). Benötigt lokales Chrome/Edge (Pfad per Umgebungsvariable `CHROME_PATH`), dauert Minuten, Screenshots landen in `.tmp/`. Andere Adresse als Argument: `npm run ui:test -- http://localhost:5174`. Die Tests suchen nach deutschen Texten, bei Textänderungen also mit anpassen.
 - `npm run build` = Typprüfung + `vite build`. Die CI (`.github/workflows/deploy.yml`, bei Push auf `main`) führt `npm run accept` und danach `vite build --base=/atc-sim/` für GitHub Pages aus. Lokale Builds brauchen `--base` nicht.
 - Es gibt weder Linter noch Formatter. Typprüfung und Testskripte sind das ganze Prüftor.
 

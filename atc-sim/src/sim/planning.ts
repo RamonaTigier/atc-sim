@@ -1,7 +1,7 @@
 import { getType } from "../data/aircraft-types";
 import { alongRunway, distanceToThreshold, findTaxiPath, lateralOffset, pickExit } from "./airport";
 import type { SimEnv } from "./env";
-import { departurePreparationSec, departureWindow, wakeSeparationSec } from "./runway";
+import { departurePreparationSec, departureWindow, wakeSeparationSec, taxiFactor } from "./runway";
 import type { Aircraft } from "./types";
 import { ft, kt } from "./units";
 import { dist } from "./vec";
@@ -79,7 +79,7 @@ function taxiRemainingSec(ac: Aircraft, env: SimEnv): number | null {
   for (let i = 1; i < path.length; i++) {
     const a = env.idx.nodes.get(path[i - 1]!)!, b = env.idx.nodes.get(path[i]!)!;
     const edge = env.idx.adjacency.get(a.id)?.find((item) => item.to === b.id);
-    const speed = a.kind === "stand" ? 5 : edge?.kt ?? 15;
+    const speed = a.kind === "stand" ? 5 : (edge?.kt ?? 15) * taxiFactor(env);
     seconds += dist(a.pos, b.pos) / kt(speed);
   }
   if (ac.phase === "pushback" && ac.route) {

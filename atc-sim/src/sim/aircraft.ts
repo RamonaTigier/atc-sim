@@ -4,7 +4,8 @@ import type { SimEnv } from "./env";
 import { BASE_M, goAroundPoints, joiningPoints, joinsCircuit } from "./circuit";
 import { makeRoute } from "./route";
 import { advanceGround, exitRoute, releaseGround, taxiRoute } from "./ground";
-import { runwayCollisionAhead, runwayErrorReason } from "./runway";
+import { runwayCollisionAhead, runwayErrorReason, sightRules } from "./runway";
+import { landingMinimumM, VFR_M } from "./sky";
 import type { Aircraft, AircraftTypeDef, Phase } from "./types";
 import { DEG, RAD, angleDiff, clamp, ft, kt, norm360 } from "./units";
 import { bearing, dist, fromBearing, type Vec2 } from "./vec";
@@ -83,7 +84,7 @@ function touchdown(ac: Aircraft, env: SimEnv): void {
   ac.pendingHandoff = null;
   const { pilot } = ac;
   // While the yellow light flashes or parachutists fall nobody may lift off again, so training ends here.
-  if (pilot?.circuitsLeft && (env.gliders?.lightOn || env.visitors?.airClosed)) { pilot.circuitsLeft = 0; env.say("INFO", ac.callsign, T.radio.selfFullStop); }
+  if (pilot?.circuitsLeft && (env.gliders?.lightOn || env.visitors?.airClosed || env.visibilityM < VFR_M)) { pilot.circuitsLeft = 0; env.say("INFO", ac.callsign, T.radio.selfFullStop); }
   if (pilot?.circuitsLeft) { pilot.touchAndGo = true; env.say("INFO", ac.callsign, T.radio.selfTouchAndGo(env.idx.runway.id)); return; }
   env.countLanding(ac);
 }
@@ -266,6 +267,13 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
       const before = -along;
       if (before <= 0 && (!ac.landCleared || Math.abs(lateralOffset(idx, ac.pos)) > idx.runway.widthM / 2 || ac.altM > elev + 18 || Math.abs(angleDiff(ac.hdg, idx.runway.hdg)) > 10 || ac.gs - windComponent(ac, env) > kt(getType(ac.typeId).vappKt + 15))) { goAround(ac, env); return; }
 
+      // In poor visibility the crew decides earlier: cleared to land and able to see the runway, or go around.
+      const { decisionM } = sightRules(env);
+      if (decisionM && before > 0 && before <= decisionM) {
+        const crossing = before > decisionM - ac.gs * dt * 1.5, blind = crossing && env.visibilityM < landingMinimumM(ac.typeId);
+        if (!ac.landCleared || blind) { env.say("TWR", ac.callsign, blind ? T.radio.noRunwayInSight : T.radio.noClearance); goAround(ac, env); return; }
+      }
+
       // Past the threshold: touch down if cleared to land, otherwise go around
       if (before <= -250) {
         const stable = Math.abs(lateralOffset(idx, ac.pos)) <= idx.runway.widthM / 2 &&
@@ -422,7 +430,7 @@ function baseAircraft(env: SimEnv, spec: SpawnSpec, type: AircraftTypeDef): Airc
     phase: "parked",
     controller: spec.kind === "dep" ? env.mode === "standard" && env.idx.radio.has("DEL") ? "DEL" : "GND" : "APP",
     routeCleared: false,
-    pilot: env.idx.radio.service === "info" ? { requestedAt: null, informed: false, missed: false, known: [], waitUntil: env.time + 6, finalCalled: false, orbitUntil: 0, baseM: null, extendingFor: null, downwindCalled: false, question: null, allowed: true, circuitsLeft: 0, quiet: false, touchAndGo: false, diverting: false } : null,
+    pilot: env.idx.radio.service === "info" ? { requestedAt: null, informed: false, missed: false, known: [], waitUntil: env.time + 6, finalCalled: false, orbitUntil: 0, baseM: null, extendingFor: null, downwindCalled: false, question: null, allowed: true, circuitsLeft: 0, quiet: false, touchAndGo: false, diverting: false, weatherSince: null } : null,
     pendingClearance: null,
     pendingHandoff: null,
     touchdownAt: null,

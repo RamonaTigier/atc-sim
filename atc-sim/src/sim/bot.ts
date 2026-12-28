@@ -1,7 +1,7 @@
 import { alongRunway, distanceToThreshold } from "./airport";
 import type { World } from "./world";
 import { angleDiff, ft, kt } from "./units";
-import { runwayWarning } from "./runway";
+import { fogStack, runwayWarning } from "./runway";
 
 /**
  * Simple controller for headless tests and for the predecessor in shifts with a handover.
@@ -49,6 +49,7 @@ export function botTick(world: World): void {
     }
 
     if (ac.phase === "arrival") {
+      const hold = fogStack(world, ac); if (hold) { if (hold !== "wait") world.issue(ac.id, hold); continue; }
       if (ac.targetGs > kt(225)) world.issue(ac.id, { kind: "speed", kt: 220 });
       else if (d < 26000 && alongRunway(world.idx, ac.pos) < -2500 && Math.abs(angleDiff(ac.hdg, world.idx.runway.hdg)) < 65) world.issue(ac.id, { kind: "approach", runwayId: world.idx.runway.id });
       continue;

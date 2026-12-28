@@ -16,6 +16,7 @@ import { delayReason, emptyDelays } from "./debrief";
 import { botTick } from "./bot";
 import { GliderField } from "./gliders";
 import { VisitorField } from "./visitors";
+import { landingMinimumM, LOW_M, VFR_M, weatherAt } from "./sky";
 import { checkRules, isNight, nightApproach } from "./rules";
 import type { JournalAction, PlanEdit, ReplayRecord } from "./journal";
 import type { AirportSize, Aircraft, Command, CommandOption, CommandResult, ControlMode, LevelDef, MovementReport, RadioLine, SafetyMode, Seat, SimEvent, SimState } from "./types";
@@ -132,6 +133,7 @@ export class World implements SimEnv {
 
   /** Powered traffic and gliders. Rules of the runway only look at `aircraftList`. */
   everyone(): Aircraft[] { return [...this.aircraft.values(), ...this.gliders?.gliders ?? [], ...this.visitors?.list ?? []]; }
+  get visibilityM(): number { return weatherAt(this.level, this.time).visibilityM; }
   get clockMin(): number { return this.level.startClockMin + this.time / 60; }
   /** Who answers for traffic that never uses the runway */
   private side(ac: Aircraft): GliderField | VisitorField | null { return ac.glider ? this.gliders : ac.visitor ? this.visitors : null; }
@@ -239,6 +241,18 @@ export class World implements SimEnv {
     report.delays[delayReason(ac, false)] += Math.max(0, this.time - report.targetAt - accounted);
   }
 
+  /** Waiting for the weather is not a delay: fog operations at airports with controllers, no visual flight at airfields. */
+  private excuseWeather(): void {
+    if (!this.level.sky) return;
+    const { visibilityM } = this, before = weatherAt(this.level, this.time - TICK).visibilityM;
+    for (const [limit, text] of this.idx.radio.service === "info" ? [[VFR_M, T.event.sightVfr]] as const : [[600, T.event.sightJets], [1000, T.event.sightTurboprops]] as const) {
+      if (before >= limit !== visibilityM >= limit) this.notify(text(limit, visibilityM >= limit), "warn");
+    }
+    for (const ac of this.aircraft.values()) if (visibilityM < (ac.pilot ? landingMinimumM(ac.typeId) : LOW_M) && !ac.scored.landed && !ac.scored.departed) {
+      ac.scheduledMovementAt += TICK; const report = this.reports.get(ac.callsign); if (report) report.targetAt += TICK;
+    }
+  }
+
   private updateDelays(): void {
     for (const report of this.reports.values()) {
       if (report.closed || report.actualAt !== null || this.time <= report.targetAt) continue;
@@ -311,6 +325,7 @@ export class World implements SimEnv {
     this.operations.update(this);
 
     this.spawnDue();
+    this.excuseWeather();
     this.updateDelays();
     this.flushRadio();
     for (const ac of this.aircraftList()) { if (this.status !== "running") break; ac.lastPos = { ...ac.pos }; completeHandoff(ac, this); stepAircraft(ac, this); completeHandoff(ac, this); if (this.aircraft.has(ac.id)) syncController(ac, this); }

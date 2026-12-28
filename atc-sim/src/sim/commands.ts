@@ -7,6 +7,7 @@ import { taxiRoute, lineupRoute, pushbackRoute } from "./ground";
 import { fromBearing } from "./vec";
 import { permissionError, runwayWarning } from "./runway";
 import { completeHandoff } from "./radio";
+import { REDUCED_M } from "./sky";
 import { awareOf } from "./pilots";
 import type { Aircraft, Command, CommandOption, CommandResult, Controller, Seat } from "./types";
 import { ft, kt, norm360, toFt } from "./units";
@@ -18,11 +19,17 @@ const freq = (env: SimEnv, ac: Aircraft, role: Controller) => env.idx.radio.mhz(
 /** Is somebody else responsible right now, or are pilots on their own? */
 const hands = (ac: Aircraft, env: SimEnv) => env.idx.radio.service === "info" || env.idx.radio.externalApproach && ac.kind === "arr" && ac.controller === "APP";
 
+/** Runway and wind, in haze also the visibility */
+function fieldReport(env: SimEnv): string {
+  const text = T.radio.fieldInfo(env.idx.runway.id, pad3(env.windDirDeg), Math.round(env.windKt), Math.round(env.windGustKt ?? env.windKt));
+  return env.visibilityM < REDUCED_M ? `${text}, ${T.radio.sight(T.atis.sight(env.visibilityM / 1000))}` : text;
+}
+
 /** Traffic worth mentioning to a pilot who has not seen it and has not been told. */
 export function unseenTraffic(ac: Aircraft, env: SimEnv): Aircraft[] {
   if (!ac.pilot || !["taxi_out", "hold_short", "arrival", "approach"].includes(ac.phase)) return [];
   const { idx } = env, own = trackToThreshold(idx, ac);
-  return env.aircraftList().filter((other) => other.id !== ac.id && ["arrival", "approach"].includes(other.phase) && !other.pilot?.diverting && !awareOf(ac, other) &&
+  return env.aircraftList().filter((other) => other.id !== ac.id && ["arrival", "approach"].includes(other.phase) && !other.pilot?.diverting && !awareOf(ac, other, env.visibilityM) &&
     (ac.kind === "dep" ? trackToThreshold(idx, other) < 16_000 : trackToThreshold(idx, other) < own && own - trackToThreshold(idx, other) < 12_000))
     .sort((a, b) => ac.kind === "dep" ? trackToThreshold(idx, a) - trackToThreshold(idx, b) : trackToThreshold(idx, b) - trackToThreshold(idx, a)).slice(0, 2);
 }
@@ -354,10 +361,10 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
 
     case "permit": {
       const { pilot } = ac; if (!pilot?.question || pilot.informed || pilot.missed) return reject(T.reject.noRequest);
-      const { question } = pilot, text = T.radio.fieldInfo(rwy, pad3(env.windDirDeg), Math.round(env.windKt), Math.round(env.windGustKt ?? env.windKt));
+      const { question } = pilot, text = fieldReport(env);
       env.countRuling(ac, pilot.allowed === cmd.granted); pilot.informed = true; pilot.waitUntil = env.time + 5;
-      if (!cmd.granted) { if (question === "landing") divert(ac, env); else pilot.circuitsLeft = 0; }
-      return { ok: true, seat: "INFO", radio: cmd.granted ? T.radio.granted[question](text) : question === "landing" ? T.radio.refused : T.radio.fullStop(text) };
+      if (!cmd.granted) { if (question === "circuits") pilot.circuitsLeft = 0; else divert(ac, env); }
+      return { ok: true, seat: "INFO", radio: cmd.granted ? T.radio.granted[question](text) : question === "circuits" ? T.radio.fullStop(text) : question === "weather" ? T.radio.useAlternate(T.atis.sight(env.visibilityM / 1000)) : T.radio.refused };
     }
 
     // Helicopters and jump aircraft are handled by VisitorField.
@@ -367,7 +374,7 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
       if (!ac.pilot || ac.pilot.question || ac.pilot.informed) return reject(T.reject.noRequest);
       ac.pilot.informed = true; ac.pilot.waitUntil = env.time + 5;
       if (!ac.pilot.missed) env.countRequest(ac, true);
-      return { ok: true, seat: "INFO", radio: T.radio.fieldInfo(rwy, pad3(env.windDirDeg), Math.round(env.windKt), Math.round(env.windGustKt ?? env.windKt)) };
+      return { ok: true, seat: "INFO", radio: fieldReport(env) };
     }
 
     case "traffic": {
@@ -465,7 +472,7 @@ export function readbackText(ac: Aircraft, cmd: Command, env: SimEnv): string {
     case "clearance": return reply(T.radio.rbClearance(env.idx.def.departure[0]!, 5000, squawk(ac.callsign)));
     case "fieldInfo": return reply(T.radio.rbFieldInfo(env.idx.runway.id));
     case "traffic": return reply(T.radio.rbTraffic);
-    case "permit": return reply(cmd.granted ? T.radio.rbFieldInfo(env.idx.runway.id) : ac.pilot?.question === "landing" ? T.radio.rbRefused : T.radio.rbFullStop);
+    case "permit": return reply(cmd.granted ? ac.pilot?.question === "weather" ? T.radio.rbWait : T.radio.rbFieldInfo(env.idx.runway.id) : ac.pilot?.question === "circuits" ? T.radio.rbFullStop : T.radio.rbRefused);
     case "heli": return reply(T.radio.rbHeli);
     case "drop": return reply(cmd.now ? T.radio.rbDropNow : T.radio.rbDropLater);
     case "winch": return reply(T.radio.rbLightOn);

@@ -1,12 +1,42 @@
 import { circuitLeg, trackToThreshold } from "./circuit";
 import { getType } from "../data/aircraft-types";
-import { alongRunway, lateralOffset } from "./airport";
+import { alongRunway, distanceToThreshold, lateralOffset } from "./airport";
 import type { SimEnv } from "./env";
-import type { Aircraft } from "./types";
+import type { Aircraft, Command } from "./types";
 import { ft, kt, nm } from "./units";
 import { dist } from "./vec";
 import { lineupRoute } from "./ground";
+import { improvesAt, landingMinimumM, SIGHT_RULES, sightStage } from "./sky";
 import { T } from "../i18n";
+
+/** Poor visibility changes procedures only where controllers give clearances. */
+export const sightRules = (env: SimEnv) => SIGHT_RULES[env.idx.radio.service === "control" ? sightStage(env.visibilityM) : "good"];
+/** Crews taxi slowly when they cannot see the next junction. */
+export const taxiFactor = (env: SimEnv): number => sightRules(env).taxi;
+
+/** The fog lasts longer than this arrival needs to the runway, so it has to wait in the air. */
+export function mustHoldForSight(env: SimEnv, ac: Aircraft): boolean {
+  if (ac.kind !== "arr" || env.idx.radio.service !== "control" || !env.level.sky) return false;
+  const better = improvesAt(env.level, env.time, landingMinimumM(ac.typeId));
+  return better === null || better > env.time + distanceToThreshold(env.idx, ac.pos) / kt(200);
+}
+
+/**
+ * How approach control stacks arrivals while the fog is too dense for them: turboprops on top because they wait longest, released one by one.
+ * Used by approach control outside the game and by the test controller. Null: nothing to do with fog, carry on.
+ */
+export function fogStack(env: SimEnv, ac: Aircraft): Command | "wait" | null {
+  const wait = mustHoldForSight(env, ac), list = env.aircraftList(); if (!wait && !env.level.sky?.some((frame) => frame.visibilityM < 1000)) return null;
+  const waiting = list.filter((other) => other.id !== ac.id && other.airHolding), d = distanceToThreshold(env.idx, ac.pos), next = !waiting.some((other) => other.altM < ac.altM && !mustHoldForSight(env, other));
+  const crowded = list.some((other) => other.id !== ac.id && !other.airHolding && ["arrival", "approach"].includes(other.phase) && distanceToThreshold(env.idx, other.pos) > d - 12_000 && (ac.airHolding || other.spawnedAt < ac.spawnedAt));
+  if (!wait && !crowded && next && ac.altM < ft(5600)) return ac.airHolding ? { kind: "direct", fix: env.idx.def.arrival.iafFix } : null;
+  // The last one in the stack comes down early, otherwise it would be too high for the approach.
+  if (ac.airHolding && ac.altM > ft(5600) && !waiting.some((other) => other.altM < ac.altM) && !crowded) return (ac.clearedAltM ?? 0) > ft(5000) ? { kind: "altitude", altFt: 5000 } : "wait";
+  if (ac.airHolding) return "wait";
+  const taken = (altFt: number) => list.some((other) => other.id !== ac.id && other.phase === "arrival" && Math.abs((other.clearedAltM ?? other.altM) - ft(altFt)) < ft(900));
+  const slots = getType(ac.typeId).shape === "turboprop" ? [8000, 9000, 10_000] : [5000, 7000, 4000], slot = slots.find((altFt) => !taken(altFt)) ?? slots.at(-1)!;
+  return Math.abs((ac.clearedAltM ?? ac.altM) - ft(slot)) > 1 ? { kind: "altitude", altFt: slot } : { kind: "holdAir" };
+}
 
 export interface RunwayUse { callsign: string; typeId: string; at: number }
 
@@ -55,7 +85,7 @@ export function departureWindowEstimates(env: SimEnv, ac: Aircraft): DepartureWi
     .map((other) => {
       const arrivalInSec = approachRunwayETA(env, other);
       const arrivalSpeed = Math.max(other.gs, groundSpeedFor(env, kt(getType(other.typeId).vappKt)));
-      const bufferSec = nm(2) / Math.max(1, arrivalSpeed) + 5;
+      const bufferSec = nm(sightRules(env).spacingNm) / Math.max(1, arrivalSpeed) + 5;
       const requiredSec = preparationSec + releaseSec + bufferSec;
       return { aircraftId: other.id, callsign: other.callsign, arrivalInSec, requiredSec, preparationSec, releaseSec, bufferSec, marginSec: arrivalInSec - requiredSec };
     }).sort((a, b) => a.marginSec - b.marginSec || a.arrivalInSec - b.arrivalInSec);
@@ -80,7 +110,7 @@ export function approachRunwayETA(env: SimEnv, ac: Aircraft): number {
 
 /**
  * Permission must leave room for the whole departure, not merely an empty runway now.
- * These are conservative game margins: release height plus a 2 NM approach buffer.
+ * These are conservative game margins: release height plus an approach buffer of 2 NM, more in poor visibility.
  */
 export function departureWindow(env: SimEnv, ac: Aircraft): DepartureWindow | null {
   // Keep the existing nearest insufficient approach as the rejection message.

@@ -2,9 +2,7 @@ import assert from "node:assert/strict";
 import { AIRPORTS } from "../src/data/airports";
 import { LEVELS } from "../src/data/levels";
 import { createChallenge } from "../src/sim/challenge";
-import { restoreShift, saveShift } from "../src/sim/save";
-import type { Aircraft, LevelDef } from "../src/sim/types";
-import { World } from "../src/sim/world";
+import type { Aircraft } from "../src/sim/types";
 import { lampsFor } from "../src/views/aircraft-lights";
 import { gazeAt, runwayYaw } from "../src/views/scene3d";
 import { CLEAR_M, MIN_VISIBILITY_M, fogRange, skyAt } from "../src/views/sky";
@@ -40,24 +38,16 @@ test("Wetter: ohne Angabe klar, dazwischen gleitend, nie unter der Mindestsicht"
   assert(skyAt(LEVELS.find((level) => level.id === "operating-windows")!, 11 * 60).rain > .5);
 });
 
-test("Nebel: klarer Tag wie bisher, Piste vom Turm aus erkennbar, von oben dünner", () => {
+test("Nebel: klarer Tag wie bisher, Piste vom Turm aus erst ab mäßiger Sicht erkennbar, von oben dünner", () => {
   const clear = fogRange(CLEAR_M, 40); assert.equal(Math.round(clear.near), 4800); assert.equal(Math.round(clear.far), 26_000);
   const dense = fogRange(MIN_VISIBILITY_M, 36), above = fogRange(MIN_VISIBILITY_M, 3000);
-  assert(dense.near < 100 && dense.far > 900, "Schwelle ist 870 m entfernt"); assert(above.far > 6000);
+  assert(dense.far < 300 && above.far > 6000); const usual = fogRange(1800, 36); assert(usual.near < 100 && usual.far > 900, "Schwelle ist 870 m entfernt");
 });
 
 test("Seeds: Wetter ist wiederholbar und verschieden", () => {
   assert.deepEqual(createChallenge("TEST").sky, createChallenge("TEST").sky);
   const kinds = new Set(Array.from({ length: 40 }, (_, i) => { const sky = createChallenge(i + 1).sky!; return sky.some((frame) => frame.rain > 0) ? "Regen" : sky.some((frame) => frame.visibilityM < 4000) ? "Nebel" : sky.length ? "Dunst" : "klar"; }));
   assert.equal(kinds.size, 4);
-});
-
-test("Wetter ändert keinen Spielstand", () => {
-  const level = LEVELS.find((item) => item.id === "morning-rush")!, world = new World(level, { mode: "standard" });
-  for (let i = 0; i < 1200; i++) world.step();
-  const save = JSON.parse(JSON.stringify(saveShift(world, level.id, 1)));
-  const changed = { ...level, sky: [{ atMin: 0, visibilityM: 9000, rain: 1 }] } as LevelDef;
-  assert.equal(restoreShift(save, changed).ok, true); delete save.record.level.sky; assert.equal(restoreShift(save, level).ok, true);
 });
 
 test("Lichter: am Stand aus, Landescheinwerfer im Anflug, Blitze nur auf der Piste und in der Luft", () => {

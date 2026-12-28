@@ -2,7 +2,11 @@ import { getType } from "../data/aircraft-types";
 import type { SimEnv } from "./env";
 import type { Aircraft, LevelDef, OperationDef, OperationState, WeatherDef } from "./types";
 import type { PlanChangeResult } from "./planning";
+import { improvesAt, landingMinimumM } from "./sky";
 import { T } from "../i18n";
+
+/** A time of the shift as local time, "06:24" */
+export const clockOf = (env: SimEnv, at: number | null): string | null => { if (at === null) return null; const minute = Math.ceil(env.level.startClockMin + at / 60) % 1440; return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`; };
 
 /** Shared by the rendered vehicle and collision detection. */
 export function inspectionVehiclePose(event: OperationState, time: number) {
@@ -110,6 +114,8 @@ export class OperationsManager {
     if (runwayCommitted(ac)) return undefined;
     const closure = this.entries.find(({ state }) => state.kind === "inspection" && (state.stage === "active" || state.stage === "pending"))?.state;
     if (closure) return closure.stage === "pending" ? T.ops.blockPending : T.ops.blockActive(Math.ceil(Math.max(0, closure.endsAt! - env.time)));
+    const minimum = landingMinimumM(ac.typeId);
+    if (ac.kind === "arr" && env.visibilityM < minimum && env.idx.radio.service === "control") return T.ops.sightBlock(env.visibilityM, minimum, clockOf(env, improvesAt(env.level, env.time, minimum)));
     const reason = windRestriction({ dirDeg: env.windDirDeg, speedKt: env.windKt, gustKt: env.windGustKt }, env.idx.runway.hdg, ac.typeId);
     if (!reason) return;
     const weather = this.entries.find(({ state }) => state.kind === "weather" && state.stage === "active")?.state;
@@ -131,6 +137,9 @@ export class OperationsManager {
         if (restricted && at >= start - 1e-6 && at < end - 1e-6) { at = end; reason = T.ops.after(state.name); moved = true; }
       }
       if (!moved) break;
+    }
+    if (ac.kind === "arr" && env.idx.radio.service === "control") {
+      const better = improvesAt(env.level, at, landingMinimumM(ac.typeId)); if (better !== null && better > at) { at = better; reason = T.ops.afterFog; }
     }
     return { at, reason };
   }
