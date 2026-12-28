@@ -1,0 +1,19 @@
+# Lizenz der eigenen Inhalte
+
+© 2026 CAMASS. Alle Rechte vorbehalten. Dieser Ordner steht **nicht** unter der MIT-Lizenz.
+
+| Datei | Inhalt |
+|---|---|
+| `final-vector.svg` | Titelbild mit Schriftzug und Logo |
+| `schwarze-heide.ts` | Schichten auf Schwarze Heide: Ablauf, Flugpläne, Aufgaben |
+| `schwarze-heide-texts.ts` | Namen und Beschreibungen dieser Schichten |
+
+Neue Grafiken, Musik, Klänge und Geschichten von CAMASS kommen ebenfalls in diesen Ordner und in diese Tabelle.
+
+- **Erlaubt:** das Spiel mit diesen Dateien spielen, das Repository auf GitHub ansehen und dort forken, das Projekt zum eigenen Ausprobieren bauen. Bilder und Videos aus dem Spiel dürfen gezeigt werden.
+- **Nur mit Erlaubnis von CAMASS:** die Dateien außerhalb davon weitergeben, veröffentlichen, verändern oder verkaufen, auch als Teil eines anderen Spiels.
+- **Eigene Fassungen des Spiels:** den Ordner durch eigene Inhalte ersetzen und einen eigenen Namen verwenden. Der übrige Code bleibt unter MIT frei nutzbar.
+
+Diese Regeln gelten auch für dieselben Inhalte in früheren Commits dieses Repositorys, wo sie noch an anderer Stelle lagen.
+
+Nicht betroffen sind die Kartendaten in `../data/airports`, siehe [Lizenz der Flughafendaten](../data/airports/LICENSE.md), und alles, was starlake4G geschaffen hat.

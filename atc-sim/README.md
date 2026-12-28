@@ -175,6 +175,7 @@ Die Stufe „Sparsam“ und der Testparameter `lite=1` schalten Spiegelungen, Re
 ```
 src/sim/      reine Simulationslogik (10 Hz, fester Schritt, three/react verboten)
 src/data/     Flughäfen und Schichten (Inhalte hinzufügen: ../docs/CONTENT-GUIDE.md)
+src/content/  eigene Inhalte von CAMASS, nicht unter MIT
 src/i18n/     Texte auf Deutsch und Englisch
 src/views/    three.js-Szene
 src/ui/       React-Oberfläche
@@ -209,4 +210,4 @@ Schwarze Heide: `npm run airfield:ui:test -- http://localhost:5174`. Prüft Star
 
 ## Lizenz
 
-Code unter MIT, siehe `../LICENSE`. Die Daten von Schwarze Heide enthalten Informationen aus OpenStreetMap, © OpenStreetMap-Mitwirkende, und stehen unter der ODbL 1.0, siehe [Lizenz der Flughafendaten](src/data/airports/LICENSE.md).
+Code unter MIT, siehe `../LICENSE`. Eigene Inhalte von CAMASS liegen in `src/content/`, alle Rechte vorbehalten, siehe [Lizenz der eigenen Inhalte](src/content/LICENSE.md). Die Daten von Schwarze Heide enthalten Informationen aus OpenStreetMap, © OpenStreetMap-Mitwirkende, und stehen unter der ODbL 1.0, siehe [Lizenz der Flughafendaten](src/data/airports/LICENSE.md).

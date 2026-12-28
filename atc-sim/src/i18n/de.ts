@@ -1,3 +1,5 @@
+import { heideDe } from "../content/schwarze-heide-texts";
+
 /**
  * German: the default language and the template for all others.
  * Add new texts here first. `npm run typecheck` fails if en.ts lacks the key.
@@ -994,7 +996,7 @@ export const de = {
   },
 
   menu: {
-    credits: (developer: string, original: string, author: string) => `Weiterentwickelt von ${developer} · Basiert auf ${original} von ${author} · MIT-Lizenz`,
+    credits: (developer: string, original: string, author: string) => `Weiterentwickelt von ${developer} · Basiert auf ${original} von ${author} · Code unter MIT-Lizenz · Eigene Inhalte © ${developer}`,
     tagline: "Zwei Plätze, je eine Piste. Jede Entscheidung verändert, was als Nächstes kommt.",
     lesson: "Übung",
     shift: "Volle Schicht",
@@ -1104,14 +1106,7 @@ export const de = {
 
   level: {
     fog: { name: "Schicht 2 · Nebelbank", description: "Eine Nebelbank zieht über Kestrel. Gib Landungen früher frei, plane größere Lücken und lass Flüge warten, bis ihre Mindestsicht wieder reicht. Jets brauchen weniger Sicht als Turboprops." },
-    heideFog: { name: "Schwarze Heide · Nebel", description: "Ohne Sicht kein Sichtflug. Piloten fragen, ob sich Warten lohnt. Lies die Vorhersage und empfiehl Warteschleife oder Ausweichplatz." },
-    heideMorning: { name: "Schwarze Heide · Frühe Gäste", description: "Vor 8 Uhr darf nur landen, wer angemeldet ist, und Platzrunden sind bis 9 Uhr untersagt. Du entscheidest nach den Regeln des Platzes, wer kommen darf." },
-    heideNoon: { name: "Schwarze Heide · Mittagsruhe", description: "Ab 13 Uhr üben nur noch leise Flugzeuge Platzrunden. Dazu ein Hubschrauber und Fallschirmspringer: Solange sie fallen, startet niemand." },
-    heideNight: { name: "Schwarze Heide · Nachtflug", description: "Dunkelheit über Piste 26. Um 20:30 Uhr endet der reguläre Betrieb, danach landet nur, wer angemeldet ist. Platzrunden sind tabu." },
-    heideFirst: { name: "Schwarze Heide · Info geben", description: "Ein kleiner Flugplatz ohne Lotsen. Drei Flugzeuge fragen nach Piste und Wind und entscheiden selbst. Antworte schnell und weise auf Verkehr hin." },
-    heideWeekend: { name: "Schwarze Heide · Wochenende", description: "Betrieb auf Piste 26: Ultraleichte und Einmotorige fliegen südlich die Platzrunde, Zweimotorige kommen direkt. Dazu Abflüge vom Vorfeld und von der westlichen Halle." },
-    heideEast: { name: "Schwarze Heide · Ostwind", description: "Abendbetrieb auf Piste 08, die Platzrunde bleibt südlich. Alles rollt andersherum, die Wege zum Start sind länger. Später zieht Dunst auf." },
-    heideGliders: { name: "Schwarze Heide · Segelflug", description: "Windenbetrieb neben Piste 26. Bittet die Winde um das gelbe Warnlicht, sperrt es alle Motorstarts. Nutze Lücken und schalte es danach wieder aus." },
+    ...heideDe,
     tutorial: { name: "Übung 1 · Erste Landung", description: "Vom Auswählen des Fluges bis zu Landung, Abrollen und Parken. Ein einzelnes Flugzeug, die Übung endet danach sofort." },
     groundSchool: { name: "Übung 2 · Abflug am Boden", description: "Pushback freigeben, Rollroute ansehen, Turm rufen lassen, starten und übergeben. Der komplette Ablauf eines Abflugs." },
     intersection: { name: "Übung 3 · Wer darf zuerst?", description: "Zwei Abflüge und ein Anflug teilen sich eine Piste. Du entscheidest, wer zuerst dran ist." },

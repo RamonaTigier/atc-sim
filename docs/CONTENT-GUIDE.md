@@ -250,6 +250,8 @@ Regeln:
 - `operations?: OperationDef[]` fügt feste Betriebsereignisse hinzu. Jedes braucht eine eindeutige `id`, `name` (ebenfalls als Getter), `announceMin` (Ankündigung), `atMin` (geplanter Beginn) und `durationSec` (Dauer in Spielsekunden). `kind: "inspection"` lässt sich nach der Ankündigung vorziehen. Zum Termin gibt es keine neuen Freigaben, die Kontrolle beginnt nach dem letzten freigegebenen Flug, die Dauer zählt ab dem echten Beginn. `kind: "weather"` hat zusätzlich `wind: { dirDeg, speedKt, gustKt? }`, gilt zu festen Zeiten und stellt danach den Grundwind wieder her. Wetterfenster dürfen sich nicht überschneiden, jedes Ereignis muss innerhalb der Schicht enden.
 - Windanteile auf der Piste und die Seitenwindgrenzen leicht / mittel / schwer 15 / 24 / 28 kt stehen in `sim/operations.ts`. Das sind Spielregeln. Flüge auf der Piste oder mit Landefreigabe werden nicht durch Wetter oder Kontrollen verdrängt. Bei neuen Ereignissen Ankündigung, gemeinsame Freigabeprüfung, Ende, Planprognose und deterministische Wiederholung testen, damit niemand ohne Vorwarnung scheitert.
 
+Eigene Schichten von CAMASS liegen in `src/content/` (Vorbild `schwarze-heide.ts` mit `schwarze-heide-texts.ts`) und stehen nicht unter MIT. Jede neue Datei dort in `src/content/LICENSE.md` eintragen.
+
 Zum Schluss die Schicht im Array `LEVELS` in `src/data/levels.ts` eintragen, dann erscheint sie im Offenen Sektor, Schichten auf `kestrel` unter Kestrel Klassik.
 
 ---

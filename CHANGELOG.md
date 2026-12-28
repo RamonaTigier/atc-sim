@@ -2,6 +2,13 @@
 
 Versionen folgen dem Muster Major.Minor.Patch. Nach 0.3.0 erhöht jede neue Version wieder nur den Patch. Die Nummer steht in `atc-sim/package.json`.
 
+## 0.3.1 (2026-12-28)
+
+- Lizenz: Eigene Inhalte von CAMASS stehen nicht mehr unter MIT, alle Rechte sind vorbehalten. Das betrifft Titelbild, Name und Logo „Final Vector“ und die Schichten auf Schwarze Heide, dazu alle künftigen Grafiken und Musik.
+- Diese Inhalte liegen jetzt in `atc-sim/src/content/` mit eigener `LICENSE.md`. Der Code und alles von starlake4G bleiben unter MIT, die Kartendaten unter ODbL.
+- `LICENSE`, READMEs und die Fußzeile im Menü nennen die Trennung.
+- `radio:test` prüft, dass jede Datei im neuen Ordner in der Liste steht.
+
 ## 0.3.0 (2026-12-28)
 
 - Kestrel ist jetzt der echte Kestrel Airpark in Texas (K1T7), mit Piste 13/31, Rollwegen, Hallen und Häusern aus OpenStreetMap. Er arbeitet als Info-Platz mit UNICOM auf 122,975 MHz.

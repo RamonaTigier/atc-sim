@@ -1,3 +1,4 @@
+import { heideEn } from "../content/schwarze-heide-texts";
 import type { Messages } from "./de";
 
 const compass = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"] as const;
@@ -985,7 +986,7 @@ export const en: Messages = {
   },
 
   menu: {
-    credits: (developer, original, author) => `Further developed by ${developer} · Based on ${original} by ${author} · MIT License`,
+    credits: (developer, original, author) => `Further developed by ${developer} · Based on ${original} by ${author} · Code under the MIT License · Own content © ${developer}`,
     tagline: "Two airports, one runway each. Every decision changes what comes next.",
     lesson: "Training",
     shift: "Full shift",
@@ -1095,14 +1096,7 @@ export const en: Messages = {
 
   level: {
     fog: { name: "Shift 2 · Fog Bank", description: "A fog bank drifts across Kestrel. Clear landings earlier, plan larger gaps and let flights wait until their minimum visibility is back. Jets need less than turboprops." },
-    heideFog: { name: "Schwarze Heide · Fog", description: "No visibility, no visual flight. Pilots ask whether waiting is worth it. Read the forecast and recommend holding or an alternate." },
-    heideMorning: { name: "Schwarze Heide · Early Guests", description: "Before 8:00 only registered aircraft may land, and circuits are forbidden until 9:00. You decide by the rules of the airfield who may come." },
-    heideNoon: { name: "Schwarze Heide · Quiet Hours", description: "From 13:00 only quiet aircraft may practise circuits. Add a helicopter and parachutists: nobody takes off while they fall." },
-    heideNight: { name: "Schwarze Heide · Night Flight", description: "Darkness above runway 26. Regular hours end at 20:30, after that only registered aircraft may land. Circuits are off limits." },
-    heideFirst: { name: "Schwarze Heide · Give information", description: "A small airfield without controllers. Three aircraft ask for runway and wind and decide for themselves. Answer quickly and point out traffic." },
-    heideWeekend: { name: "Schwarze Heide · Weekend", description: "Runway 26 in use: microlights and singles fly the circuit south of the field, twins come straight in. There are departures from the apron and the western hangar." },
-    heideEast: { name: "Schwarze Heide · East wind", description: "Evening on runway 08, with the circuit still south of the field. Everything taxis the other way round and the way to takeoff is longer. Haze moves in later." },
-    heideGliders: { name: "Schwarze Heide · Gliding", description: "Winch launches beside runway 26. When the winch asks for the yellow warning light, it stops all powered takeoffs. Use the gaps and switch it off again afterwards." },
+    ...heideEn,
     tutorial: { name: "Lesson 1 · First landing", description: "From selecting the flight to landing, vacating and parking. A single aircraft, and the lesson ends right after." },
     groundSchool: { name: "Lesson 2 · Ground departure", description: "Approve pushback, preview the taxi route, contact Tower, take off and hand off. The complete flow of a departure." },
     intersection: { name: "Lesson 3 · Who goes first?", description: "Two departures and one arrival share a runway. You decide who goes first." },

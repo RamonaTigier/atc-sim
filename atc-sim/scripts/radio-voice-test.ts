@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { GAME } from "../src/about";
 import { LEVELS } from "../src/data/levels";
 import { setLanguage, type Language } from "../src/i18n";
@@ -194,6 +194,13 @@ test("Lizenz nennt den ursprünglichen Autor unverändert und CAMASS", () => {
   const license = readFileSync(new URL("../../LICENSE", import.meta.url), "utf8");
   assert(license.includes("Copyright (c) 2026 starlake4G")); assert(license.includes("CAMASS"));
   assert(license.includes("The above copyright notice and this permission notice shall be included"));
+});
+
+test("Eigene Inhalte sind von der MIT-Lizenz getrennt, jede Datei steht in der Liste", () => {
+  const folder = new URL("../src/content/", import.meta.url), list = readFileSync(new URL("LICENSE.md", folder), "utf8"), license = readFileSync(new URL("../../LICENSE", import.meta.url), "utf8");
+  assert.match(license, /Own content \(not covered by the MIT License above\)/); assert.match(license, /atc-sim\/src\/content\//); assert.match(list, /Alle Rechte vorbehalten/);
+  for (const file of readdirSync(folder)) if (file !== "LICENSE.md") assert(list.includes(`\`${file}\``), `${file} fehlt in src/content/LICENSE.md`);
+  assert(!license.slice(0, license.indexOf("-----")).includes("content"), "Der MIT-Text selbst bleibt unverändert");
 });
 
 console.log(`\nFunk- und Versionstests bestanden: ${passed}`);

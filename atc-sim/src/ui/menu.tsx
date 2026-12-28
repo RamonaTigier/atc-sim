@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { GAME } from "../about";
-import splashSvg from "../assets/final-vector.svg?raw";
+import splashSvg from "../content/final-vector.svg?raw";
 import { CLASSIC, REAL_AIRPORTS } from "../data/airports";
 import { LEVELS } from "../data/levels";
 import { AIRLINES } from "../sim/challenge";

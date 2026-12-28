@@ -1,6 +1,6 @@
 # Final Vector: Air Traffic Control Strategy
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Code: MIT](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
 
 **Deutsch** · [English](README.en.md)
 
@@ -115,6 +115,7 @@ Das komplette Spiel, die Regeln der Befehlsleiste und die Testparameter stehen i
 ```
 atc-sim/src/sim/     reine Simulationslogik: 10 Hz mit festem Zeitschritt, deterministisch, three/react verboten
 atc-sim/src/data/    Daten für Flughäfen und Schichten
+atc-sim/src/content/ eigene Inhalte von CAMASS, nicht unter MIT
 atc-sim/src/i18n/    alle Texte: de.ts (Vorlage) und en.ts
 atc-sim/src/views/   3D-Szene mit three.js
 atc-sim/src/ui/      Oberfläche mit React
@@ -134,7 +135,7 @@ Simulation, Darstellung und Oberfläche sind strikt getrennt. Echtzeit, Vorspule
 
 ## Lizenz
 
-[MIT](LICENSE)
+Der Code steht unter [MIT](LICENSE). Titelbild, Name und Logo „Final Vector“ und die Schichten auf Schwarze Heide gehören CAMASS, [alle Rechte vorbehalten](atc-sim/src/content/LICENSE.md). Eigene Fassungen des Spiels brauchen eigene Inhalte und einen eigenen Namen.
 
 - Ursprüngliches Projekt [atc-sim](https://github.com/starlake4G/atc-sim): © 2026 starlake4G
 - Weiterentwicklung als Final Vector: © 2026 CAMASS

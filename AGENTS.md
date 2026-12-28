@@ -14,6 +14,7 @@
 - In `LICENSE` bleibt die Zeile `Copyright (c) 2026 starlake4G` samt Lizenztext immer unverändert stehen, das verlangt die MIT-Lizenz. Auch die Nennung in den Menüs (`Credits`) bleibt.
 - Speicherschlüssel im Browser beginnen mit `final-vector.`. Daten mit dem alten Präfix `kestrel.` werden nicht mehr übernommen, `src/ui/storage.ts` löscht sie beim Start. Der erfundene Flughafen (`kestrel`, im Menü „Kestrel Klassik“) und der Standard-Seed behalten ihre Bezeichner, sonst passen Spielstände und Bestwerte nicht mehr.
 
+- Eigene Grafiken, Musik, Klänge und Schichten von CAMASS gehören nach `atc-sim/src/content/` und in die Tabelle in `src/content/LICENSE.md`: alle Rechte vorbehalten, nicht MIT. Code, der nur Inhalte lädt, bleibt außerhalb. Name „Final Vector“ und Logo gehören ebenfalls CAMASS. `radio:test` prüft die Tabelle.
 - `edld.json` und `edld.profile.json` enthalten Daten aus OpenStreetMap und stehen unter der ODbL 1.0, der Code unter MIT. Quelle und Lizenz gehören in `AirportDef.source`, `LICENSE`, `src/data/airports/LICENSE.md` und auf den Bildschirm (`DataSource` in Auswahl, Optionen und 3D-Ansicht). `npm run airfield:test` prüft das.
 - Keine Namen von Firmen oder Vereinen, keine Adressen und Telefonnummern ins Repository. OSM-Exporte enthalten solche Angaben, deshalb nie den Export selbst ablegen.
 - `npm run airport:fetch -- --icao <code>` holt Daten nach `atc-sim-json/` neben dem Repository. `scripts/airport-sources.ts` ist die reine Umwandlung und lässt nur Angaben aus `KEEP` durch, neue Felder dort bewusst eintragen. OurAirports (gemeinfrei) und OpenStreetMap (ODbL) bleiben in getrennten Dateien.
@@ -100,7 +101,7 @@
 
 ## Konventionen
 
-- Kommentare im Code auf Englisch. Dokumente, Testnamen und Testausgaben auf Deutsch. Commit-Nachrichten seit 0.3.0 auf Englisch: übliches Präfix (`feat:` / `fix:` / `docs:` / `chore:` / `polish:`) + englische Zusammenfassung.
+- Kommentare im Code auf Englisch. Dokumente, Testnamen und Testausgaben auf Deutsch. Commit-Nachrichten seit 0.3.0 auf Englisch: übliches Präfix (`feat:` / `fix:` / `docs:` / `chore:` / `polish:`) + englische Zusammenfassung, oder die englische Release Note der Version aus dem Projektdokument unverändert.
 - Farben nur als Rollen aus `src/ui/themes.css` verwenden, Schriftgrößen immer mit `--text-scale`, Zustände nie nur durch Farbe zeigen. Regeln und Grenzen: `docs/BARRIEREFREIHEIT.md`. `npm run access:test` prüft Kontraste und Schriftgrößen.
 - Höhen für Kleinflugzeuge gelten über dem Platz: `lightAltM` in `src/sim/airport.ts` rechnet sie an hoch gelegenen Plätzen um.
 - Die Zahl der Prüfungen ändert sich mit jeder Änderung. Angaben in READMEs oder CI-Kommentaren nicht trauen, maßgeblich ist das Skript `accept` in `atc-sim/package.json`.

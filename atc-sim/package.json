@@ -1,9 +1,9 @@
 {
   "name": "final-vector",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Final Vector: Air Traffic Control Strategy",
-  "license": "MIT",
+  "license": "SEE LICENSE IN ../LICENSE",
   "author": "CAMASS",
   "contributors": [
     "starlake4G (original project: https://github.com/starlake4G/atc-sim)"

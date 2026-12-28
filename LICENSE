@@ -38,3 +38,22 @@ Affected files:
 
 If you change and pass on these files, keep this notice and offer them under
 the ODbL again. Details: atc-sim/src/data/airports/LICENSE.md
+
+--------------------------------------------------------------------------------
+Own content (not covered by the MIT License above)
+
+Copyright (c) 2026 CAMASS. All rights reserved.
+
+  - everything in the folder atc-sim/src/content/, such as the title picture and
+    the shifts on Schwarze Heide, also where the same works appear in earlier
+    commits of this repository
+  - the name "Final Vector" together with the logo and lettering of the title
+    picture
+
+You may play the game with this content, view and fork the repository on GitHub
+and build it for your own use. Any other use needs permission from CAMASS. If you
+publish your own version, replace this content and choose your own name. Saying
+that your version is based on Final Vector is fine.
+
+The code and everything created by starlake4G stay under the MIT License.
+Details: atc-sim/src/content/LICENSE.md

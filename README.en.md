@@ -1,6 +1,6 @@
 # Final Vector: Air Traffic Control Strategy
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Code: MIT](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
 
 [Deutsch](README.md) · **English**
 
@@ -113,6 +113,7 @@ The profile holds what no map knows: taxi directions, stands, arrival and depart
 ```
 atc-sim/src/sim/     pure simulation: fixed 10 Hz step, deterministic, must not import three/react
 atc-sim/src/data/    airport and shift data
+atc-sim/src/content/ own content by CAMASS, not under MIT
 atc-sim/src/i18n/    all text: de.ts (template) and en.ts
 atc-sim/src/views/   three.js 3D scene
 atc-sim/src/ui/      React interface
@@ -128,7 +129,7 @@ Please report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
 
 ## License
 
-[MIT](LICENSE)
+The code is under the [MIT License](LICENSE). The title picture, the name and logo "Final Vector" and the shifts on Schwarze Heide belong to CAMASS, [all rights reserved](atc-sim/src/content/LICENSE.md) (German, summary in LICENSE). Your own version of the game needs its own content and its own name.
 
 - Original project [atc-sim](https://github.com/starlake4G/atc-sim): © 2026 starlake4G
 - Further development as Final Vector: © 2026 CAMASS
