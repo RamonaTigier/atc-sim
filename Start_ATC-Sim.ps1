@@ -12,7 +12,7 @@
     .\Start_ATC-Sim.ps1 -Aktion Daten -Icao edle -Umkreis 100
 #>
 param(
-    [ValidateSet('Menue', 'Spiel', 'WLAN', 'Pruefen', 'Test', 'Browsertest', 'Build', 'Vorschau', 'Uebersicht', 'Daten', 'Import')]
+    [ValidateSet('Menue', 'Spiel', 'WLAN', 'Pruefen', 'Test', 'Browsertest', 'Build', 'Vorschau', 'Uebersicht', 'Daten', 'Import', 'Itch', 'Schluessel')]
     [string]$Aktion = 'Menue',
     # Vierstelliger ICAO-Code für Daten und Import
     [string]$Icao = '',
@@ -166,6 +166,19 @@ function Start-Preview {
     Invoke-NpmScript 'preview'
 }
 
+function Start-ItchBuild {
+    if (-not (Test-Path (Join-Path $appDir 'save-keys.json'))) { throw 'Es fehlt ein eigener Schlüssel für die Spielstände. Bitte zuerst Punkt 12 ausführen.' }
+    Invoke-NpmScript 'build:itch'
+}
+
+function New-SaveKey {
+    if ((Test-Path (Join-Path $appDir 'save-keys.json')) -and -not (Confirm-Step 'Es gibt schon einen Schlüssel. Zusätzlich einen neuen anlegen und ab jetzt benutzen?')) {
+        Write-Host 'Abgebrochen, es wurde nichts geändert.'
+        return
+    }
+    Invoke-NpmScript 'save:key'
+}
+
 function Read-Icao {
     $code = $Icao
     if (-not $code) { $code = Read-Host 'ICAO-Code des Flugplatzes, zum Beispiel edle' }
@@ -241,8 +254,10 @@ $actions = @{
     Uebersicht  = { Show-Airports }
     Daten       = { Get-AirportData }
     Import      = { Import-Airport }
+    Itch        = { Start-ItchBuild }
+    Schluessel  = { New-SaveKey }
 }
-$menu = @{ '1' = 'Spiel'; '2' = 'WLAN'; '3' = 'Pruefen'; '4' = 'Test'; '5' = 'Browsertest'; '6' = 'Build'; '7' = 'Vorschau'; '8' = 'Uebersicht'; '9' = 'Daten'; '10' = 'Import' }
+$menu = @{ '1' = 'Spiel'; '2' = 'WLAN'; '3' = 'Pruefen'; '4' = 'Test'; '5' = 'Browsertest'; '6' = 'Build'; '7' = 'Vorschau'; '8' = 'Uebersicht'; '9' = 'Daten'; '10' = 'Import'; '11' = 'Itch'; '12' = 'Schluessel' }
 
 function Show-Menu {
     Write-Host ''
@@ -258,6 +273,8 @@ function Show-Menu {
     Write-Host '  Veröffentlichen'
     Write-Host '     6  Build erstellen'
     Write-Host '     7  Build ansehen'
+    Write-Host '    11  ZIP für itch.io erstellen'
+    Write-Host '    12  Neuen Schlüssel für Spielstände anlegen'
     Write-Host '  Flugplätze'
     Write-Host '     8  Übersicht der vorhandenen Daten'
     Write-Host '     9  Daten eines Flugplatzes aus dem Internet holen'

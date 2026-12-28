@@ -41,13 +41,25 @@ npm run airport:import # OpenStreetMap-Export in Flughafendaten umwandeln, siehe
 npm run surroundings:test # Umgebungsdaten: Abfrage, Umwandlung, keine Namen
 npm run scenario:test # Eigene Szenarien: Codes, Grenzen, 81 Schichten mit dem Bot
 npm run menu:ui:test # Splashscreen, Hauptmenü, Offener Sektor, Optionen, Umgebung im Browser
-npm run accept     # Typprüfung + alle einundzwanzig Logikgruppen
+npm run savefile:test # Spielstanddatei: Prüfung, Schlüsselwechsel, Ersetzen, ZIP
+npm run savefile:ui:test # Herunterladen, Laden in einem anderen Browser, Fehlermeldungen
+npm run save:key   # neuen Schlüssel für Spielstanddateien anlegen, siehe „Veröffentlichen auf itch.io“
+npm run build:itch # Spiel bauen und als ZIP für itch.io packen
+npm run accept     # Typprüfung + alle Logikgruppen
 npm run ui:test    # erst den Entwicklungsserver starten; Bedienung im Browser (Chrome/Edge nötig)
 npm run build
 ```
 
 > Der Server läuft absichtlich nur auf `localhost`. Mit `npm run dev:lan` öffnest du ihn für Handy oder zweiten PC im eigenen WLAN: `http://<eigene-IP>:5173`.
 > Kommt das andere Gerät nicht durch, blockiert meist die Windows-Firewall node.exe. Freigabe für „Private Netzwerke“ genügt.
+
+## Veröffentlichen auf itch.io
+
+1. `npm run save:key` legt einmalig `save-keys.json` mit einem eigenen Schlüssel an. **Davon eine Kopie an einem sicheren Ort ablegen.** Die Datei steht in `.gitignore`, GitHub sichert sie also nicht. Geht sie verloren, lassen sich ältere Spielstanddateien nicht mehr laden.
+2. `npm run build:itch` baut das Spiel und legt `dist-itch/final-vector-<Version>.zip` an. Ohne eigene Schlüsseldatei bricht der Befehl ab.
+3. Die ZIP auf itch.io als Browserspiel hochladen.
+
+Ein weiteres `npm run save:key` macht einen neuen Schlüssel aktiv, frühere bleiben zum Lesen in der Datei. Der Entwicklungsserver nimmt die Datei ebenfalls und braucht nach einer Änderung einen Neustart. Ohne eigene Datei, also auch auf GitHub Pages, gilt ein öffentlicher Testschlüssel. Spielstände von dort passen nicht zur Fassung auf itch.io und umgekehrt. Der Schlüssel steckt im fertigen Spiel und verhindert kein gezieltes Schummeln.
 
 ## Sprache
 
@@ -107,6 +119,7 @@ Deutsch ist voreingestellt, in den Optionen lässt sich Englisch wählen. Die Wa
 - **Übungen** beginnen immer mit Schutz, damit ein Fehler abgelehnt wird und nicht die Schicht beendet. Deine Einstellung für andere Schichten bleibt unberührt.
 - **Kurzschicht „Fliegender Wechsel“**: 7 Flüge in etwa 14 Minuten. Du übernimmst mitten im Betrieb, das Spiel startet dafür pausiert. Was der Vorgänger getan hat, zählt nicht in deine Wertung. Um 12:08 Uhr ist eine Pistenkontrolle geplant. Wer sie nach der Ankündigung in eine Lücke vorzieht, spart Verspätung.
 - **Spielstände**: Laufende Schichten werden alle 10 Sekunden, beim Beenden und beim Schließen der Seite im Browser gespeichert, je Schicht und Seed ein Stand. Das Menü bietet dann „Weiterspielen“ und „Neu beginnen“, geladen wird immer pausiert. Eine beendete Schicht löscht ihren Stand. Passt ein Stand nach einer Spieländerung nicht mehr, wird das gemeldet und er wird entfernt. Per Link geöffnete Schichten (`?level=…`) speichern nicht.
+- **Spielstand als Datei** (`src/ui/savefile.ts`, `src/ui/savegame.tsx`): In den Optionen lädst du laufende Schichten, Bestwerte und Optionen als `.fvsave` herunter und wieder ins Spiel. Laden ersetzt nach einer Rückfrage alles und geht nur aus dem Hauptmenü. Nach einer neuen Spielversion bleiben Bestwerte und Optionen lesbar, laufende Schichten vielleicht nicht.
 - **Härtetest Betriebslage**: 32 Spielminuten, 8 Flüge. Die Pistenkontrolle wird angekündigt und lässt sich mit „Lücke nutzen · jetzt kontrollieren“ vorziehen. Zum geplanten Zeitpunkt gibt es keine neuen Starts und Landungen, freigegebene Flüge räumen die Piste, dann beginnt die Kontrolle. Danach geht es automatisch weiter; Rollen und Warteschleifen sind währenddessen möglich.
 - **Böen**: In dieser Schicht dauern die Böen aus Südwest 4 Spielminuten. Neue Pistenfreigaben werden nach Böenanteil und Typ geprüft: Seitenwind leicht 15, mittel 24, schwer 28 kt, Rückenwind 10 kt. Eine betroffene AT72 kann warten, verfügbare Jets ziehst du im Plan vor. Flüge auf der Piste oder mit Landefreigabe behalten ihr Fenster.
 - **Härtetest Drei Ströme**: 35 Spielminuten Verkehr, 12 Flüge aus ORVIN / ESTRA / SOVIN auf getrennten Höhen. Im Menü lässt sich der Seed eingeben oder wechseln. Gleicher Seed ergibt denselben Flugplan, Bestwerte werden je Seed, Regelversion und Modus gespeichert.

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import { readKeys } from "./scripts/save-keys.ts";
 
 /** MIT requires the copyright notices in every copy, so a published build carries them too. */
 const projectLicense: Plugin = {
@@ -11,6 +12,8 @@ const projectLicense: Plugin = {
 
 export default defineConfig({
   plugins: [react(), projectLicense],
+  // Key for saved game files. Without an own save-keys.json the game falls back to its public test key.
+  define: { __SAVE_KEYS__: JSON.stringify(readKeys()) },
   // Only reachable from this computer. Use `npm run dev:lan` deliberately to test within your own network.
   server: { host: "localhost", port: 5173 },
   preview: { host: "localhost", port: 4173 },

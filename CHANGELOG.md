@@ -2,6 +2,19 @@
 
 Versionen folgen dem Muster Major.Minor.Patch. Bis auf Weiteres erhöht jede neue Version nur den Patch. Die Nummer steht in `atc-sim/package.json`.
 
+## 0.2.12 (2026-12-28)
+
+- Spielstand als Datei: In den Optionen lädst du laufende Schichten, Bestwerte und Optionen als eine Datei herunter und in einem anderen Browser oder auf einem anderen PC wieder ins Spiel. Umgebungsdaten sind nicht enthalten, das Spiel lädt sie neu.
+- Das Spiel prüft die Datei zuerst, zeigt ihren Inhalt und fragt, bevor es etwas ersetzt. Fremde oder beschädigte Dateien, neuere Formate und unbekannte Schlüssel bekommen je eine eigene Meldung und ändern nichts.
+- Laden geht nur aus dem Hauptmenü. Herunterladen geht auch in der laufenden Schicht und in der Auswertung.
+- Hauptmenü, Optionen und Auswertung weisen darauf hin, dass der Spielstand nur im Browser liegt.
+- Die Datei ist mit einem einfachen Schlüssel unleserlich gemacht. Das schützt nicht vor gezieltem Schummeln.
+- Eigene Schlüssel: `npm run save:key` legt `atc-sim/save-keys.json` an und behält frühere Schlüssel. Die Datei kommt nicht zu GitHub und braucht eine eigene Sicherungskopie. Ohne sie gilt ein öffentlicher Testschlüssel, auch auf GitHub Pages.
+- `npm run build:itch` baut das Spiel und packt es als ZIP für itch.io nach `atc-sim/dist-itch/`. Fehlt die eigene Schlüsseldatei, bricht der Befehl ab.
+- `Start_ATC-Sim.ps1`: neue Punkte 11 (ZIP für itch.io) und 12 (neuer Schlüssel).
+- Behoben: Teilt OpenStreetMap eine Piste in mehrere Stücke und tragen die Enden keine Nummer, zählen sie jetzt mit. Düsseldorf wäre sonst rund 600 m zu kurz importiert worden, und der Abruf meldete falsche Längen.
+- Neue Prüfungen: `savefile:test` (Teil von `accept`), `savefile:ui:test` im Browser.
+
 ## 0.2.11 (2026-12-28)
 
 - Startstrecken sind länger und je Flugzeugtyp verschieden. Bisher beschleunigten alle gleich stark. Ohne Wind rollen Ultraleichte jetzt 150 m, Einmotorige 290 bis 310 m, die leichte Zweimotorige 430 m, Jets 1500 bis 2050 m.

@@ -4,9 +4,14 @@ refs/
 # Dependencies and build output
 node_modules/
 dist/
+dist-itch/
 
 # Local tool state and temporary backups
 .workbuddy/
+
+# Own keys for saved game files. Keep a copy elsewhere, GitHub does not back them up
+save-keys.json
+save-keys.json.part
 
 # Miscellaneous
 *.log

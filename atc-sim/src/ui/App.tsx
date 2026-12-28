@@ -23,6 +23,8 @@ import { advanceToDecision, decisionFlights, recommendedCommand } from "../sim/f
 import { ReplayPlayer } from "../sim/replay";
 import { DataSource, ReplayTransport, ShiftGoals, fmtDuration } from "./experience";
 import { RadioAudio, readSound, writeSound, type SoundSettings } from "./audio";
+import { downloadText } from "./savefile";
+import { justLoaded } from "./savegame";
 import { SoundControl } from "./sound";
 import { T, chooseLanguage, language } from "../i18n";
 
@@ -45,8 +47,9 @@ export default function App() {
   const [saves, setSaves] = useState(readSaves);
   const [initialSave] = useState(() => latestSave(saves));
   const [screen, setScreen] = useState<Screen>(MENU === "sector" || MENU === "tutorials" ? MENU : "main");
-  const [splash, setSplash] = useState(() => MENU === null && !new URLSearchParams(location.search).get("level"));
-  const [optionsOpen, setOptionsOpen] = useState(MENU === "options");
+  const [fileLoaded] = useState(justLoaded);
+  const [splash, setSplash] = useState(() => !fileLoaded && MENU === null && !new URLSearchParams(location.search).get("level"));
+  const [optionsOpen, setOptionsOpen] = useState(MENU === "options"), [savegameFirst, setSavegameFirst] = useState(false);
   const [scenario, setScenario] = useState(() => parseScenario(initialSave?.levelId === SCENARIO_ID ? initialSave.record.level.seed : null) ?? readScenario());
   const [mapRevision, setMapRevision] = useState(0);
   const [levelId, setLevelId] = useState(() => { const id = initialSave?.levelId ?? DEFAULT_LEVEL_ID; return MENU === "sector" || MENU === "tutorials" ? fitting(MENU, id) : id; });
@@ -161,6 +164,8 @@ export default function App() {
     return () => { scene.dispose(); sceneRef.current = null; };
   }, [session, quality]);
 
+  useEffect(() => { if (fileLoaded) showToast(T.savegame.loaded, "success"); }, []);
+
   // Woods, water, roads and houses arrive while the shift already runs. The simulation does not know about them.
   useEffect(() => {
     const airport = session?.world.idx.def, scene = sceneRef.current; if (!airport?.geo || !scene) return;
@@ -221,7 +226,7 @@ export default function App() {
   function closeOverlay() { setRouteOpen(false); setHelpOpen(false); setPlanOpen(false); setOptionsOpen(false); setPaused(overlayWasPaused.current); }
   function openRoute() { overlayWasPaused.current = pausedRef.current; setPaused(true); setRouteOpen(true); }
   function openHelp() { overlayWasPaused.current = pausedRef.current; setPaused(true); setHelpOpen(true); }
-  function openOptions() { overlayWasPaused.current = pausedRef.current; setPaused(true); setOptionsOpen(true); }
+  function openOptions() { overlayWasPaused.current = pausedRef.current; setPaused(true); setSavegameFirst(false); setOptionsOpen(true); }
   function openPlan() { overlayWasPaused.current = pausedRef.current; setPaused(true); setPlanOpen(true); }
 
   useEffect(() => {
@@ -359,8 +364,7 @@ export default function App() {
   function closeReview() { reviewRef.current = null; setReview(null); setReviewPlaying(false); activeWorld.current = session?.world ?? null; if (session) setSnap(session.world.snapshot()); }
   function exportReview() {
     if (!session) return;
-    const url = URL.createObjectURL(new Blob([JSON.stringify(session.world.exportReplay(), null, 2)], { type: "application/json" }));
-    const link = document.createElement("a"); link.href = url; link.download = `final-vector-${session.levelId}-${session.world.level.seed ?? "shift"}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadText(`final-vector-${session.levelId}-${session.world.level.seed ?? "shift"}.json`, JSON.stringify(session.world.exportReplay(), null, 2), "application/json");
   }
   async function changeSound(next: SoundSettings) {
     const switchedOn = next.enabled && !sound.enabled;
@@ -405,9 +409,9 @@ export default function App() {
       {review && <ReplayTransport record={review.record} start={session.world.startedAt} time={snap.time} playing={reviewPlaying} onPlay={() => { if (review.ended) seekReview(session.world.startedAt); setReviewPlaying((value) => !value); }} onSeek={seekReview} onClose={closeReview} />}
       {!review && snap.status !== "running" && <Result world={session.world} snap={snap} onRestart={() => start(levelId)} onMenu={backToMenu} onNext={next && snap.status !== "failed" ? () => start(next.id) : undefined} onReplay={beginReview} onExport={exportReview} />}
     </>}
-    {!session && <><Backdrop splash={splash} onDone={() => setSplash(false)} />{splash || optionsOpen ? null : screen === "main" ? <MainMenu save={latestSave(saves)} onResume={resume} onScreen={openScreen} onOptions={() => setOptionsOpen(true)} />
+    {!session && <><Backdrop splash={splash} onDone={() => setSplash(false)} />{splash || optionsOpen ? null : screen === "main" ? <MainMenu save={latestSave(saves)} onResume={resume} onScreen={openScreen} onOptions={() => { setSavegameFirst(false); setOptionsOpen(true); }} onSaveGame={() => { setSavegameFirst(true); setOptionsOpen(true); }} />
       : <StartScreen screen={screen} onBack={() => setScreen("main")} onOptions={() => setOptionsOpen(true)} scenario={scenario} onScenario={changeScenario} levelId={levelId} mode={mode} records={records} saves={saves} onResume={resume} seed={challengeSeed} onSeed={setChallengeSeed} onNewSeed={() => setChallengeSeed(`KEKS-${crypto.getRandomValues(new Uint32Array(1))[0]!.toString(36).toUpperCase()}`)} onNormalizeSeed={() => setChallengeSeed(normalizeChallengeSeed(challengeSeed))} onPick={setLevelId} onMode={setMode} onStart={() => start(levelId)} radio={radio} onRadio={changeRadio} />}</>}
-    {optionsOpen && <Options playing={!!session} onClose={session ? closeOverlay : () => setOptionsOpen(false)} onLanguage={(next) => { audio.clear(); chooseLanguage(next); setLanguage(next); }} sound={sound} audio={audio} onSound={(next) => void changeSound(next)} quality={quality} onQuality={changeQuality} safety={safetyMode} onSafety={changeSafety}
+    {optionsOpen && <Options playing={!!session} savegameFirst={savegameFirst} onBeforeDownload={() => autosave()} onClose={session ? closeOverlay : () => setOptionsOpen(false)} onLanguage={(next) => { audio.clear(); chooseLanguage(next); setLanguage(next); }} sound={sound} audio={audio} onSound={(next) => void changeSound(next)} quality={quality} onQuality={changeQuality} safety={safetyMode} onSafety={changeSafety}
       onMapChanged={() => setMapRevision((value) => value + 1)} onResetLayout={() => { clearLayout(); setLayoutReset((value) => value + 1); }} onResetRecords={() => { writeRecords({}); setRecords({}); }} />}
     {toast && <div className={`toast ${toastTone}`} role={toastTone === "danger" ? "alert" : "status"}>{toast}</div>}
   </div>;

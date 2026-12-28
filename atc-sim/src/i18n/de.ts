@@ -9,6 +9,8 @@ const compass = ["Nord", "Nordost", "Ost", "Südost", "Süd", "Südwest", "West"
 /** Spoken names of the tasks. Frequencies come from the airport data. */
 const station: Record<string, string> = { DEL: "Delivery", GND: "Boden", TWR: "Turm", APP: "Anflug", DEP: "Abflug", INFO: "Info", ATIS: "ATIS" };
 
+const savegameCount = (shifts: number, records: number) => `${shifts} ${shifts === 1 ? "laufende Schicht" : "laufende Schichten"} und ${records} ${records === 1 ? "Bestwert" : "Bestwerte"}`;
+
 export const de = {
   common: {
     undecided: "offen",
@@ -855,7 +857,7 @@ export const de = {
     tutorials: "Tutorials",
     tutorialsInfo: (n: number) => `${n} Übungen mit Anleitung`,
     options: "Optionen",
-    optionsInfo: "Sprache, Ton, Grafik, Umgebungsdaten",
+    optionsInfo: "Sprache, Ton, Grafik, Spielstand",
     back: "Hauptmenü",
     skip: "Taste oder Klick: weiter",
     airport: "Flugplatz",
@@ -889,7 +891,7 @@ export const de = {
   options: {
     title: "Optionen",
     done: "Fertig",
-    open: "Optionen: Sprache, Ton, Grafik, Umgebungsdaten",
+    open: "Optionen: Sprache, Ton, Grafik, Spielstand",
     paused: "Die Schicht ist so lange angehalten.",
     sound: "Ton",
     on: "An",
@@ -915,6 +917,33 @@ export const de = {
     resetRecords: "Bestwerte löschen",
     resetRecordsSure: "Wirklich alle löschen?",
     resetRecordsDone: "Bestwerte gelöscht",
+  },
+
+  savegame: {
+    title: "Spielstand",
+    info: "Laufende Schichten, Bestwerte und Optionen liegen nur in diesem Browser. Löschst du seine Daten, sind sie weg. Mit der Datei sicherst du sie oder nimmst sie auf einen anderen PC mit. Umgebungsdaten sind nicht enthalten, das Spiel lädt sie neu.",
+    here: (shifts: number, records: number): string => `In diesem Browser: ${savegameCount(shifts, records)}`,
+    download: "Spielstand herunterladen",
+    downloaded: "Datei erstellt, noch einmal?",
+    downloadFailed: "Der Browser erlaubt das nicht",
+    load: "Spielstand laden",
+    notWhilePlaying: "Laden geht nur im Hauptmenü, weil es die laufende Schicht ersetzt.",
+    found: (date: string, version: string) => `Spielstand vom ${date}, Version ${version}`,
+    content: (shifts: number, records: number): string => `Enthält ${savegameCount(shifts, records)}.`,
+    warning: (shifts: number, records: number): string => `Ersetzt alles in diesem Browser: ${savegameCount(shifts, records)} sowie deine Optionen.`,
+    otherVersion: "Die Datei stammt aus einer anderen Spielversion. Bestwerte und Optionen bleiben, laufende Schichten lassen sich vielleicht nicht fortsetzen.",
+    replace: "Spielstand ersetzen",
+    cancel: "Abbrechen",
+    loaded: "Spielstand geladen",
+    hint: "Dein Spielstand liegt nur in diesem Browser.",
+    hintButton: "Sichern oder laden",
+    problem: {
+      foreign: "Das ist keine Spielstanddatei von Final Vector. Es wurde nichts geändert.",
+      damaged: "Die Datei ist beschädigt oder unvollständig. Es wurde nichts geändert.",
+      key: "Die Datei ist mit einem Schlüssel gespeichert, den diese Fassung des Spiels nicht kennt. Lade sie in der Fassung, aus der sie stammt. Es wurde nichts geändert.",
+      newer: "Die Datei stammt aus einer neueren Spielversion. Es wurde nichts geändert.",
+      storage: "Der Browser hat das Speichern abgelehnt, zum Beispiel weil der Platz nicht reicht. Dein bisheriger Stand ist noch da.",
+    },
   },
 
   surroundings: {

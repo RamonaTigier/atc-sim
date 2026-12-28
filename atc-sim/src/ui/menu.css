@@ -37,6 +37,9 @@
 .map-auto { display:flex; align-items:center; gap:8px; margin:12px 0; font-size:12px; cursor:pointer; }
 .map-row { display:flex; align-items:center; gap:8px; padding:10px 12px; background:#17313d; border-radius:7px; }.map-row>div { flex:1; min-width:0; }.map-row b { font-size:13px; font-weight:550; }.map-row span { display:block; margin-top:3px; color:#a9c4cc; font-size:12px; }
 .reset-row { display:flex; flex-wrap:wrap; gap:8px; }.reset-row .danger { color:#ffc1be; border-color:var(--red); }
+.save-hint { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; color:#a9c4cc; font-size:12px; }.save-hint button { padding:6px 12px; font-size:12px; }.main-menu .save-hint { margin:-8px 0 22px; }.result .save-hint { justify-content:center; margin-top:14px; }
+.option-savegame p:first-child { margin-top:5px; }.savegame .reset-row { margin-top:12px; }.option .savegame-here { color:#dbe9e6; }.option .savegame-problem { color:#ffc1be; }
+.savegame-found { margin-top:14px; padding:12px 14px; background:#17313d; border-left:3px solid var(--red); border-radius:7px; }.savegame-found b { font-size:13px; font-weight:550; }
 .options-button { font-size:14px !important; line-height:1; }
 
 @media(max-width:760px) {

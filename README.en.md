@@ -21,7 +21,7 @@ The 3D view, taxi route planner, airspace sequencing, handoffs and results all s
 - **Two airports**: the fictional Kestrel and the real airfield Schwarze Heide (EDLD) with its buildings, operations on 08 and 26, a traffic circuit, light aircraft, winch-launched gliders, helicopters and parachutists. Opening hours, prior permission and noise abatement matter.
 - **Your own scenario**: in the open sector you set airport, time, traffic, wind and visibility yourself. The same code gives the same schedule.
 - **18 shifts and seeded challenges**: from a first landing and a dense 14-minute short shift to traffic waves and three arrival streams. The same seed gives the same schedule, best results are stored per seed and rules version.
-- **Saved games**: running shifts are saved automatically and continue at exactly the same point.
+- **Saved games**: running shifts are saved automatically and continue at exactly the same point. Download everything as a file to back it up or move it to another computer.
 - **Results and replay**: rated by volume, safety and delay, with delay causes per flight. Every action can be stepped through and exported as JSON.
 - **Two modes**: "Assisted" handles routine taxiing, "Standard" leaves everything to you.
 - **Radio you can hear**: controller and crews speak German or English, with clicks and noise. Pick your own voice in the options; every aircraft keeps its own.

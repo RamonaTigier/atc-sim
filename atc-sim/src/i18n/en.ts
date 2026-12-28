@@ -4,6 +4,8 @@ const compass = ["north", "northeast", "east", "southeast", "south", "southwest"
 const station: Record<string, string> = { DEL: "Delivery", GND: "Ground", TWR: "Tower", APP: "Approach", DEP: "Departure", INFO: "Info", ATIS: "ATIS" };
 
 /** English translation. The `Messages` type forces every key from de.ts to exist here. */
+const savegameCount = (shifts: number, records: number) => `${shifts} running ${shifts === 1 ? "shift" : "shifts"} and ${records} best ${records === 1 ? "result" : "results"}`;
+
 export const en: Messages = {
   common: {
     undecided: "pending",
@@ -846,7 +848,7 @@ export const en: Messages = {
     tutorials: "Tutorials",
     tutorialsInfo: (n: number) => `${n} guided lessons`,
     options: "Options",
-    optionsInfo: "Language, sound, graphics, map data",
+    optionsInfo: "Language, sound, graphics, saved game",
     back: "Main menu",
     skip: "Press a key or click to continue",
     airport: "Airport",
@@ -880,7 +882,7 @@ export const en: Messages = {
   options: {
     title: "Options",
     done: "Done",
-    open: "Options: language, sound, graphics, map data",
+    open: "Options: language, sound, graphics, saved game",
     paused: "The shift is paused meanwhile.",
     sound: "Sound",
     on: "On",
@@ -906,6 +908,33 @@ export const en: Messages = {
     resetRecords: "Delete best results",
     resetRecordsSure: "Really delete all?",
     resetRecordsDone: "Best results deleted",
+  },
+
+  savegame: {
+    title: "Saved game",
+    info: "Running shifts, best results and options exist only in this browser. If you clear its data, they are gone. The file is your backup and takes them to another computer. Map data is not included, the game loads it again.",
+    here: (shifts: number, records: number): string => `In this browser: ${savegameCount(shifts, records)}`,
+    download: "Download saved game",
+    downloaded: "File created, once more?",
+    downloadFailed: "The browser does not allow this",
+    load: "Load saved game",
+    notWhilePlaying: "Loading is only possible in the main menu, because it replaces the running shift.",
+    found: (date: string, version: string) => `Saved game from ${date}, version ${version}`,
+    content: (shifts: number, records: number): string => `Contains ${savegameCount(shifts, records)}.`,
+    warning: (shifts: number, records: number): string => `Replaces everything in this browser: ${savegameCount(shifts, records)} as well as your options.`,
+    otherVersion: "The file comes from another version of the game. Best results and options remain, running shifts may not continue.",
+    replace: "Replace saved game",
+    cancel: "Cancel",
+    loaded: "Saved game loaded",
+    hint: "Your saved game exists only in this browser.",
+    hintButton: "Back up or load",
+    problem: {
+      foreign: "This is not a saved game of Final Vector. Nothing was changed.",
+      damaged: "The file is damaged or incomplete. Nothing was changed.",
+      key: "The file was saved with a key this edition of the game does not know. Load it in the edition it came from. Nothing was changed.",
+      newer: "The file comes from a newer version of the game. Nothing was changed.",
+      storage: "The browser refused to store the data, for example because there is not enough space. Your previous progress is still there.",
+    },
   },
 
   surroundings: {
