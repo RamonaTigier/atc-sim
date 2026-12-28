@@ -12,6 +12,12 @@ The 3D view, taxi route planner, airspace sequencing, handoffs and results all s
 
 ![Final Vector gameplay](docs/screenshot.png)
 
+## About This Fork
+
+This project is an independently maintained fork of [starlake4G/atc-sim](https://github.com/starlake4G/atc-sim). Its architecture, features and functionality have been modified substantially, and it is developed independently of the upstream project.
+
+The original MIT License and copyright notices are retained.
+
 ## Features
 
 - **Full flow**: vectors → ILS approach → landing clearance → vacate → contact Ground → stand; pushback → taxi clearance → hold short → takeoff → handoff to Departure.
@@ -82,7 +88,9 @@ The profile holds what no map knows: taxi directions, stands, arrival and depart
 | Click an aircraft / label / the list on the right | Select a flight |
 | E / N | Issue the highlighted clearance / select the next open request |
 | Space · 1 / 2 / 4 | Pause / time acceleration |
-| F1 / F2 / F3 / F4 | Tower / follow / top view / overview |
+| A / S / D / F | Tower / follow / top view / overview |
+| H | Help |
+| Options → Keyboard | Change every key, choose QWERTZ, QWERTY or AZERTY |
 | V | Focus view (larger 3D picture, requests and clearances stay visible) |
 | Wheel / drag | Zoom / orbit |
 
@@ -99,6 +107,10 @@ docs/                design documents, roadmap and competitor research (German)
 ```
 
 Simulation, rendering and interface are strictly separated. Live play, fast-forward and replay share one simulation path, so a replay reproduces every action of a shift exactly. Built with Vite, React 19, three.js and TypeScript (strict).
+
+## Security
+
+Please report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
 
 ## License
 

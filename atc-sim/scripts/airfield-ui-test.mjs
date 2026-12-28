@@ -39,7 +39,7 @@ try {
     assert.match(await text("#root"), new RegExp(`RWY ${runway}`)); assert.doesNotMatch(await text("#root"), /RWY 27/); await page.screenshot({ path: `.tmp/airfield-${runway}-tower.png` });
     const model = await page.evaluate(() => { const { scene, towerModel } = window.scene; let meshes = 0; scene.traverse((item) => { if (item.isMesh) meshes++; }); return { tower: towerModel.name, meshes }; });
     assert.equal(model.tower, "tower"); assert(model.meshes < 500, `Zu viele Objekte: ${model.meshes}`);
-    for (const [key, name] of [["F3", "top"], ["F4", "overview"]]) { await page.keyboard.press(key); await settle(); await page.screenshot({ path: `.tmp/airfield-${runway}-${name}.png` }); } assert.equal((await camera()).tower, true);
+    for (const [key, name] of [["d", "top"], ["f", "overview"]]) { await page.keyboard.press(key); await settle(); await page.screenshot({ path: `.tmp/airfield-${runway}-${name}.png` }); } assert.equal((await camera()).tower, true);
   }
   console.log("✓ 26 und 08: Blick aus dem Turm, Turmmodell von außen, aktive Piste richtig angezeigt");
 

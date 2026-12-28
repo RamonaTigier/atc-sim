@@ -1,3 +1,4 @@
+import { keyLabel } from "./key-text";
 import { fmtClock } from "../format";
 import { attentionFor } from "../sim/awareness";
 import { recommendedCommand, decisionFlights, flightProgress } from "../sim/flow";
@@ -31,7 +32,7 @@ export function FlightSteps({ ac, world }: { ac: Aircraft; world: World }) {
 
 export function DispatchSummary({ world, onPick }: { world: World; onPick: (id: string) => void }) {
   const decisions = decisionFlights(world), next = decisions[0];
-  return <div className="dispatch-summary"><div><span className={`dispatch-dot ${decisions.length ? "active" : ""}`} /><b>{decisions.length ? T.flights.todo(decisions.length) : T.flights.allBusy}</b><kbd>N</kbd></div>
+  return <div className="dispatch-summary"><div><span className={`dispatch-dot ${decisions.length ? "active" : ""}`} /><b>{decisions.length ? T.flights.todo(decisions.length) : T.flights.allBusy}</b><kbd>{keyLabel("nextRequest")}</kbd></div>
     {next ? <button className="next-decision" onClick={() => onPick(next.id)}><strong>{next.callsign}</strong><span>{recommendedCommand(world, next)?.label ?? (world.commandOptions(next).some((option) => option.hotkey) ? attentionFor(next, world.idx).text : T.flights.check)}</span><em>→</em></button> : <p>{T.flights.idle}</p>}
   </div>;
 }

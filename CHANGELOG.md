@@ -2,6 +2,20 @@
 
 Versionen folgen dem Muster Major.Minor.Patch. Bis auf Weiteres erhöht jede neue Version nur den Patch. Die Nummer steht in `atc-sim/package.json`.
 
+## 0.2.14 (2026-12-28)
+
+- Neue Tasten für die Ansichten: A Turm, S Verfolgen, D Von oben, F Überblick. F1 bis F4 gehören wieder dem Browser.
+- Neuer Bildschirm „Tastaturbelegung“ in den Optionen, auch im laufenden Spiel: gezeichnete Tastatur, Liste aller Aktionen und Knöpfe für QWERTZ, QWERTY und AZERTY.
+- Jede Taste lässt sich ändern. Ist sie schon vergeben, tauschen beide Aktionen. „Standardbelegung“ stellt alles wieder her.
+- F-Tasten, Enter, Esc und Kombinationen mit Strg oder Alt lassen sich nicht belegen.
+- Die Belegung gehört zum Platz auf der Tastatur. Beim Umschalten ändert sich nur die Beschriftung. Beim ersten Start erkennt das Spiel die Tastatur in Edge und Chrome, sonst schätzt es nach der Sprache.
+- Hilfe, Hinweise und Knöpfe nennen immer die eingestellte Taste.
+- Neu: H öffnet die Hilfe. Die Belegung liegt auch in der Spielstanddatei.
+- Behoben: Die Flugplatz-Werkzeuge nehmen auch Codes mit Ziffern an, zum Beispiel K1T7 (Kestrel Airpark, Texas). Bei solchen kleinen US-Plätzen werden jetzt auch UNICOM-Frequenz und FAA-Daten gefunden.
+- README: neuer Abschnitt „Über diesen Fork“, auf Deutsch und Englisch.
+- Neu: `SECURITY.md` auf Englisch. Sie erklärt, wie Schwachstellen vertraulich gemeldet werden und was dazugehört.
+- Neue Prüfungen: `keys:test` (Teil von `accept`), `keys:ui:test` im Browser.
+
 ## 0.2.13 (2026-12-28)
 
 - Die eigene Schlüsseldatei für Spielstände liegt jetzt außerhalb des Repositorys in `atc-sim-json/save-keys.json`, also bei den Flugplatzdaten. So kann sie nicht zu GitHub gelangen. `save:key`, `build:itch`, der Entwicklungsserver und `Start_ATC-Sim.ps1` nutzen den neuen Ort.

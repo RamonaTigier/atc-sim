@@ -20,7 +20,7 @@ const score = () => page.evaluate(() => ({ ...window.scene.world.score }));
 const shoot = (name) => page.screenshot({ path: `.tmp/fog-${name}.png` });
 try {
   await open("level=fog-bank&fast=60&bot=1&paused=1"); assert.match(await text(".sight-status"), /Sicht 2600 Meter ↘.*Mäßige Sicht.*1,0 km.*3 NM/); await shoot("reduced");
-  await open("level=fog-bank&fast=560&bot=1&view=tower&paused=1"); assert.match(await text(".sight-status.low"), /Nebelbetrieb.*2,0 km.*4 NM.*besser ab 07:0\d/); await shoot("tower"); await page.keyboard.press("F4"); await settle(); await shoot("overview");
+  await open("level=fog-bank&fast=560&bot=1&view=tower&paused=1"); assert.match(await text(".sight-status.low"), /Nebelbetrieb.*2,0 km.*4 NM.*besser ab 07:0\d/); await shoot("tower"); await page.keyboard.press("f"); await settle(); await shoot("overview");
   console.log("✓ Kestrel: Sicht, Regeln und Vorhersage stehen über der Ansicht");
   await open("level=fog-bank&fast=545&bot=0&paused=1"); await pick("KST355"); assert.match(await text(".recommended-command"), /Warteschleife/); assert.match(await text(".guidance"), /dieser Typ braucht 1000 m zum Landen, voraussichtlich ab 07:0\d Uhr/); await shoot("hold");
   await page.evaluate(() => { const { world } = window.scene; for (let i = 0; i < 20000 && !world.alerts.some((alert) => /Jets können landen/.test(alert.text)); i++) world.step(); }); await settle(); assert(await page.evaluate(() => /Sicht wieder über 600 m, Jets können landen/.test(document.querySelector("#root").textContent))); console.log("✓ Unter der Mindestsicht empfiehlt das Spiel die Warteschleife und meldet die Besserung");

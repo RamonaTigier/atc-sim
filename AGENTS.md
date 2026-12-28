@@ -74,6 +74,13 @@
 - Texte immer erst bei Gebrauch über `T.bereich.schluessel` lesen, nie in einer Modulkonstante speichern. In Datenobjekten Getter verwenden (`get name() { return T.level.tutorial.name; }`).
 - Texte dürfen den Ablauf nie beeinflussen. Die Dauer von Funksprüchen berechnet `transmissionSeconds()` in `src/sim/radio.ts` aus der Art des Befehls, nicht aus dem Text. Neue Befehle dort eintragen. `npm run i18n:test` prüft, dass beide Sprachen auf den Tick gleich ablaufen.
 
+## Tastatur
+
+- Alle Tasten stehen in `src/ui/keys.ts` als `KeyboardEvent.code`, also als Platz auf der Tastatur. Nie `event.key` mit Buchstaben vergleichen und nie F-Tasten benutzen, sie gehören Browser und Windows.
+- Texte nennen Tasten nur als Platzhalter wie `{clearance}` und laufen durch `withKeys()` aus `src/ui/key-text.ts`. `npm run keys:test` prüft beides.
+- Neue Aktion: in `ACTION_GROUPS`, `DEFAULT_KEYS` und in beiden Sprachdateien (`action`, `short`) eintragen.
+- Browsertests drücken Buchstaben, Puppeteer nutzt die Plätze der US-Tastatur.
+
 ## Spielstände und Übernahme
 
 - Ein Spielstand ist das Aktionsprotokoll, kein Abbild der Welt (`src/sim/save.ts`). Beim Laden wird die Schicht nachgerechnet und mit gespeicherten Positionen verglichen. Ändert sich Physik, Bot oder Flugplan, lehnt das Laden alte Stände ab, statt falsch weiterzuspielen. Neue Spieleraktionen gehören deshalb immer ins Protokoll (`JournalAction` und `World.applyAction()`).
@@ -85,9 +92,9 @@
 
 - `npm run dev`: Vite-Entwicklungsserver auf http://localhost:5173, nur auf diesem Rechner erreichbar. `npm run dev:lan` öffnet ihn bewusst für das lokale Netz.
 - `npm run accept`: das Prüftor (läuft auch in der CI), Typprüfung + alle Logiktests. Vor jedem „fertig“ ausführen.
-- Einzelne Logiktests (ohne Browser): `npm run sim:test`, `gameplay:test`, `planning:test`, `challenge:test`, `edge:test`, `experience:test`, `operations:test`, `decisions:test`, `control:test`, `i18n:test`, `save:test`, `radio:test`, `view:test`, `stations:test`, `airfield:test`, `glider:test`, `surroundings:test`, `scenario:test`, `savefile:test`, `everyday:test`, `fog:test`, `sources:test`. Jeder ist ein `tsx`-Skript in `scripts/`. Für neue Tests die Hilfsfunktionen und das Muster der passenden Gruppe übernehmen. Bei Fehlern endet das Skript mit einem Code ungleich null.
+- Einzelne Logiktests (ohne Browser): `npm run sim:test`, `gameplay:test`, `planning:test`, `challenge:test`, `edge:test`, `experience:test`, `operations:test`, `decisions:test`, `control:test`, `i18n:test`, `save:test`, `radio:test`, `view:test`, `stations:test`, `airfield:test`, `glider:test`, `surroundings:test`, `scenario:test`, `savefile:test`, `keys:test`, `everyday:test`, `fog:test`, `sources:test`. Jeder ist ein `tsx`-Skript in `scripts/`. Für neue Tests die Hilfsfunktionen und das Muster der passenden Gruppe übernehmen. Bei Fehlern endet das Skript mit einem Code ungleich null.
 - `npm run typecheck`: `tsc --noEmit` mit `strict` + `noUnusedLocals`.
-- Browsertests: `npm run dev` in einem Terminal starten, dann `npm run ui:test` (Varianten: `planning:ui:test`, `experience:ui:test`, `operations:ui:test`, `decisions:ui:test`, `control:ui:test`, `visual:ui:test`, `save:ui:test`, `sound:ui:test`, `view:ui:test`, `stations:ui:test`, `airfield:ui:test`, `menu:ui:test`, `savefile:ui:test`, `everyday:ui:test`, `fog:ui:test`). Benötigt lokales Chrome/Edge (Pfad per Umgebungsvariable `CHROME_PATH`), dauert Minuten, Screenshots landen in `.tmp/`. Andere Adresse als Argument: `npm run ui:test -- http://localhost:5174`. Die Tests suchen nach deutschen Texten, bei Textänderungen also mit anpassen.
+- Browsertests: `npm run dev` in einem Terminal starten, dann `npm run ui:test` (Varianten: `planning:ui:test`, `experience:ui:test`, `operations:ui:test`, `decisions:ui:test`, `control:ui:test`, `visual:ui:test`, `save:ui:test`, `sound:ui:test`, `view:ui:test`, `stations:ui:test`, `airfield:ui:test`, `menu:ui:test`, `savefile:ui:test`, `keys:ui:test`, `everyday:ui:test`, `fog:ui:test`). Benötigt lokales Chrome/Edge (Pfad per Umgebungsvariable `CHROME_PATH`), dauert Minuten, Screenshots landen in `.tmp/`. Andere Adresse als Argument: `npm run ui:test -- http://localhost:5174`. Die Tests suchen nach deutschen Texten, bei Textänderungen also mit anpassen.
 - `npm run build` = Typprüfung + `vite build`. Die CI (`.github/workflows/deploy.yml`, bei Push auf `main`) führt `npm run accept` und danach `vite build --base=/atc-sim/` für GitHub Pages aus. Lokale Builds brauchen `--base` nicht.
 - Es gibt weder Linter noch Formatter. Typprüfung und Testskripte sind das ganze Prüftor.
 

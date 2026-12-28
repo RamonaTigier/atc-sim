@@ -30,8 +30,8 @@ try {
   const turned = await camera(); assert.deepEqual(turned.position, now.position); assert(turned.direction[0] > now.direction[0] + .1, "Ziehen nach rechts dreht nach links, also nach Osten");
   for (let i = 0; i < 10; i++) await page.mouse.wheel({ deltaY: -120 }); await settle();
   const zoomed = await camera(); assert(zoomed.fov < 12 && zoomed.fov >= 7); assert.deepEqual(zoomed.position, now.position); await page.screenshot({ path: ".tmp/view-binoculars.png" });
-  await page.keyboard.press("F4"); await settle(); now = await camera(); assert(!now.seated && now.tower === true && now.fov === 48 && now.position[1] === 560);
-  await page.keyboard.press("F1"); await settle(); now = await camera(); assert.equal(now.fov, 58); assert(now.seated);
+  await page.keyboard.press("f"); await settle(); now = await camera(); assert(!now.seated && now.tower === true && now.fov === 48 && now.position[1] === 560);
+  await page.keyboard.press("a"); await settle(); now = await camera(); assert.equal(now.fov, 58); assert(now.seated);
   console.log("✓ Umschauen und Fernglas ohne Ortswechsel, Überblick und Rückkehr setzen die Ansicht zurück");
 
   const target = await page.evaluate(() => { const s = window.scene, rect = s.renderer.domElement.getBoundingClientRect(); for (const [id, mesh] of s.meshes) { const p = mesh.position.clone().project(s.camera); if (p.z < 1 && Math.abs(p.x) < .9 && Math.abs(p.y) < .5) return { id, x: rect.x + (p.x + 1) / 2 * rect.width, y: rect.y + (1 - p.y) / 2 * rect.height + 12 }; } });
@@ -47,12 +47,12 @@ try {
   await row(2); await onTarget(); const second = await camera(); assert.deepEqual(second.position, first.position); assert(Math.hypot(...second.direction.map((value, i) => value - first.direction[i])) > .02, "Zweite Auswahl dreht weiter");
   await page.mouse.move(box.x, box.y); await page.mouse.down(); await page.mouse.move(box.x + 160, box.y, { steps: 5 }); await page.mouse.up(); await settle(); const free = await aim(); assert(free > .1, "Ziehen löst den Blick"); await settle(); assert(Math.abs(await aim() - free) < .02);
   for (const button of await page.$$(".camera-controls button")) if (await button.evaluate((el) => el.textContent) === "Turm") await button.click(); await onTarget();
-  await page.keyboard.press("F4"); await settle(); await page.keyboard.press("F1"); await settle(); assert(await aim() < .06, "Turm zeigt sofort den gewählten Flug");
+  await page.keyboard.press("f"); await settle(); await page.keyboard.press("a"); await settle(); assert(await aim() < .06, "Turm zeigt sofort den gewählten Flug");
   console.log("✓ Turm folgt der Auswahl in der Flugliste, Ziehen löst den Blick, „Turm“ holt ihn zurück");
 
   await page.goto(`${base}/?level=peak-flow&fast=600&bot=1&lite=1&paused=1`); await page.waitForSelector(".topbar"); await watch(); await page.waitForFunction(() => window.scene); await settle();
   const wet = await camera(); assert(wet.rain && wet.fog < 8000); await page.screenshot({ path: ".tmp/view-rain.png" });
-  await page.keyboard.press("F3"); await settle(); const above = await camera(); assert(!above.rain && above.fog > 20000);
+  await page.keyboard.press("d"); await settle(); const above = await camera(); assert(!above.rain && above.fog > 20000);
   console.log("✓ Regen und Dunst vom Turm aus, Ansicht von oben bleibt klar");
 
   // Same airport without a tower in its data.

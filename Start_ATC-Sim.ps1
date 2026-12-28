@@ -183,7 +183,7 @@ function Read-Icao {
     $code = $Icao
     if (-not $code) { $code = Read-Host 'ICAO-Code des Flugplatzes, zum Beispiel edle' }
     $code = $code.Trim().ToLowerInvariant()
-    if ($code -notmatch '^[a-z]{4}$') { throw 'Ein ICAO-Code besteht aus genau vier Buchstaben, zum Beispiel EDLD.' }
+    if ($code -notmatch '^[a-z0-9]{4}$') { throw 'Der Code besteht aus genau vier Buchstaben oder Ziffern, zum Beispiel EDLD oder K1T7.' }
     return $code
 }
 
@@ -198,7 +198,7 @@ function Get-AirportFiles([string]$Code) {
 
 function Show-Airports {
     $codes = @()
-    if (Test-Path $dataDir) { $codes += Get-ChildItem $dataDir -Directory | Where-Object { $_.Name -match '^[a-z]{4}$' } | ForEach-Object { $_.Name } }
+    if (Test-Path $dataDir) { $codes += Get-ChildItem $dataDir -Directory | Where-Object { $_.Name -match '^[a-z0-9]{4}$' } | ForEach-Object { $_.Name } }
     if (Test-Path $profileDir) { $codes += Get-ChildItem $profileDir -Filter '*.profile.json' | ForEach-Object { $_.Name -replace '\.profile\.json$', '' } }
     $codes = @($codes | ForEach-Object { $_.ToLowerInvariant() } | Sort-Object -Unique)
     if (-not $codes.Count) { Write-Host 'Es gibt noch keine Daten echter Flugplätze.'; return }

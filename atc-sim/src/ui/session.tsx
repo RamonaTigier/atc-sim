@@ -13,6 +13,7 @@ import { Metric } from "./panels";
 import { AirportPreview, DataSource, Debrief, ShiftGoals } from "./experience";
 import { OperationReview } from "./operations";
 import { Credits, lessons, type Screen } from "./menu";
+import { withKeys } from "./key-text";
 import { DownloadSave } from "./savegame";
 import { T, language } from "../i18n";
 
@@ -75,7 +76,7 @@ export function StartScreen({ screen, onBack, onOptions, scenario, onScenario, l
     </div></div>
     {save ? <><p className="save-info">{T.menu.saveInfo(fmtClock(save.record.level.startClockMin + save.record.endedAt / 60), `${save.movements}/${selected.targetMovements}`, save.record.mode === "standard" ? T.menu.standard : T.menu.assisted, new Date(save.savedAt).toLocaleString(language(), { dateStyle: "short", timeStyle: "short" }))}</p>
       <div className="save-actions"><button className="primary" onClick={() => onResume(save)}>{T.menu.resume} <span>→</span></button><button className="ghost restart-shift" onClick={onStart}>{T.menu.restart}</button></div></> :
-    <button className="primary" onClick={onStart}>{T.menu.start} <span>→</span></button>}<div className="help menu-keys">{T.menu.keys}</div><Credits>{airport.source && <span className="data-credit"><DataSource airport={airport} full /></span>}</Credits>
+    <button className="primary" onClick={onStart}>{T.menu.start} <span>→</span></button>}<div className="help menu-keys">{withKeys(T.menu.keys)}</div><Credits>{airport.source && <span className="data-credit"><DataSource airport={airport} full /></span>}</Credits>
   </div></div>;
 }
 
@@ -98,5 +99,5 @@ export function Result({ world, snap, onRestart, onMenu, onNext, onReplay, onExp
 }
 
 export function Help({ onClose }: { onClose: () => void }) {
-  return <div className="overlay"><div className="modal help-modal"><h2>{T.help.title}</h2><p>{T.help.intro}</p><div className="help-flow"><b>{T.help.departure}</b><p>{T.help.departureFlow}</p><b>{T.help.arrival}</b><p>{T.help.arrivalFlow}</p></div>{T.help.paragraphs.map((text, i) => <p key={i}>{text}</p>)}<p>{T.help.radio}</p><button className="primary" onClick={onClose}>{T.help.back}</button></div></div>;
+  return <div className="overlay"><div className="modal help-modal"><h2>{T.help.title}</h2><p>{withKeys(T.help.intro)}</p><div className="help-flow"><b>{T.help.departure}</b><p>{T.help.departureFlow}</p><b>{T.help.arrival}</b><p>{T.help.arrivalFlow}</p></div>{T.help.paragraphs.map((text, i) => <p key={i}>{withKeys(text)}</p>)}<p>{T.help.radio}</p><button className="primary" onClick={onClose}>{T.help.back}</button></div></div>;
 }

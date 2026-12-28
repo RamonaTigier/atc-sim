@@ -12,6 +12,12 @@
 
 ![Spielansicht von Final Vector](docs/screenshot.png)
 
+## Über diesen Fork
+
+Dieses Projekt ist ein eigenständig gepflegter Fork von [starlake4G/atc-sim](https://github.com/starlake4G/atc-sim). Aufbau, Umfang und Funktionen wurden wesentlich verändert, die Entwicklung läuft unabhängig vom ursprünglichen Projekt.
+
+Die ursprüngliche MIT-Lizenz und alle Urheberrechtsvermerke bleiben erhalten.
+
 ## Funktionen
 
 - **Kompletter Ablauf**: Führung → ILS-Anflug → Landefreigabe → Abrollen → Boden rufen → Parkposition; Pushback → Rollfreigabe → Rollhalt → Start → Übergabe an den Abflug.
@@ -82,7 +88,9 @@ Das Profil enthält, was keine Karte weiß: Rollrichtungen, Parkpositionen, An- 
 | Flugzeug / Schild / Liste rechts anklicken | Flug auswählen |
 | E / N | Hervorgehobene Freigabe erteilen / nächste offene Anfrage auswählen |
 | Leertaste · 1 / 2 / 4 | Pause / Zeitraffer |
-| F1 / F2 / F3 / F4 | Turm / Verfolgen / Von oben / Überblick |
+| A / S / D / F | Turm / Verfolgen / Von oben / Überblick |
+| H | Hilfe |
+| Optionen → Tastatur | Alle Tasten ändern, QWERTZ, QWERTY oder AZERTY wählen |
 | V | Fokus-Ansicht (größeres 3D-Bild, Anfragen und Freigaben bleiben sichtbar) |
 | Mausrad / Ziehen | Zoomen (im Turm wie ein Fernglas) / Ansicht drehen |
 
@@ -108,6 +116,7 @@ Simulation, Darstellung und Oberfläche sind strikt getrennt. Echtzeit, Vorspule
 - [Anleitung für Inhalte](docs/CONTENT-GUIDE.md): Flughäfen und Schichten hinzufügen, echte Plätze importieren
 - [Fahrplan zur Testversion](docs/ATC-RELEASE-ROADMAP.md): Planung der nächsten Phase
 - [Plan zur Spielbarkeit](docs/ATC-PLAYABILITY-PLAN.md), [Konkurrenzanalyse](docs/ATC-COMPETITOR-SCAN.md)
+- [Schwachstellen melden](SECURITY.md) (Englisch)
 
 ## Lizenz
 

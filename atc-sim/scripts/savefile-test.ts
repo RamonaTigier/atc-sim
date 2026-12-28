@@ -35,7 +35,7 @@ test("Alles Wichtige kommt in die Datei, Fremdes bleibt draußen", () => {
   assert(!belongsInFile("final-vector.surroundings.failed") && belongsInFile("final-vector.surroundings"));
 });
 test("Jeder Speicherschlüssel im Quelltext ist entweder in der Datei oder bewusst ausgenommen", () => {
-  const files = ["App.tsx", "audio.ts", "saves.ts", "session.tsx", "surroundings.ts", "savegame.tsx", "window.tsx"].map((name) => readFileSync(new URL(`../src/ui/${name}`, import.meta.url), "utf8")).join("\n") + readFileSync(new URL("../src/i18n/index.ts", import.meta.url), "utf8");
+  const files = ["App.tsx", "keys.ts", "audio.ts", "saves.ts", "session.tsx", "surroundings.ts", "savegame.tsx", "window.tsx"].map((name) => readFileSync(new URL(`../src/ui/${name}`, import.meta.url), "utf8")).join("\n") + readFileSync(new URL("../src/i18n/index.ts", import.meta.url), "utf8");
   const used = [...new Set([...files.matchAll(/["`](final-vector\.[\w.-]+)/g)].map((match) => match[1]!))], outside = ["final-vector.surroundings.failed", "final-vector.loaded-file"]; assert(used.length >= 11, used.join());
   for (const key of used) assert.equal(belongsInFile(key), !outside.includes(key), key);
 });

@@ -16,7 +16,7 @@ mkdirSync(".tmp", { recursive: true });
 try {
   if (!process.argv.includes("--lighting-only")) {
   await page.goto(`${base}/?level=ground-school&mode=standard&paused=1&focus=1`); await page.waitForSelector(".flights .row");
-  await page.click(".flights .row"); await page.keyboard.press("F2"); await settle();
+  await page.click(".flights .row"); await page.keyboard.press("s"); await settle();
   await page.evaluate(async () => {
     const source = performance.getEntriesByType("resource").find((e) => e.name.includes("/src/views/scene3d.ts"));
     const { Scene3D } = await import(source.name), original = Scene3D.prototype.update;
@@ -81,7 +81,7 @@ try {
 
   await page.setViewport({ width: 1440, height: 900 });
   await page.goto(`${base}/?level=heavy-wave&mode=standard&paused=1&focus=1`); await page.waitForSelector(".flights .row");
-  await page.click(".flights .row"); await page.keyboard.press("F2"); await settle();
+  await page.click(".flights .row"); await page.keyboard.press("s"); await settle();
   await page.screenshot({ path: ".tmp/visual-dusk-focus.png" });
   // Isolated rendering fixture; night is a lighting sample, not a new shipped mission.
   await page.evaluate(async () => {
@@ -91,7 +91,7 @@ try {
   });
   await page.click(".quality-button"); await settle();
   await page.screenshot({ path: ".tmp/visual-night-sample.png" });
-  await page.keyboard.press("F3"); await settle(); await page.screenshot({ path: ".tmp/visual-night-top.png" });
+  await page.keyboard.press("d"); await settle(); await page.screenshot({ path: ".tmp/visual-night-top.png" });
   assert.equal(await page.$$eval(".stage canvas", (els) => els.length), 1);
   assert.equal(await page.$("vite-error-overlay"), null); assert.deepEqual(errors, []);
   console.log("✓ Tag, Dämmerung, Nacht und Ansicht von oben korrekt, keine doppelten Flächen oder Browserfehler");

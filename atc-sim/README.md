@@ -45,6 +45,8 @@ npm run savefile:test # Spielstanddatei: Prüfung, Schlüsselwechsel, Ersetzen, 
 npm run savefile:ui:test # Herunterladen, Laden in einem anderen Browser, Fehlermeldungen
 npm run save:key   # neuen Schlüssel für Spielstanddateien anlegen, siehe „Veröffentlichen auf itch.io“
 npm run build:itch # Spiel bauen und als ZIP für itch.io packen
+npm run keys:test  # Tastaturbelegung: Beschriftung, Tauschen, Speichern, Texte
+npm run keys:ui:test # Tasten im Spiel, Bildschirm „Tastaturbelegung“
 npm run accept     # Typprüfung + alle Logikgruppen
 npm run ui:test    # erst den Entwicklungsserver starten; Bedienung im Browser (Chrome/Edge nötig)
 npm run build
@@ -76,11 +78,13 @@ Deutsch ist voreingestellt, in den Optionen lässt sich Englisch wählen. Die Wa
 | Leertaste | Pause / weiter (auch der Funk hält an) |
 | Schutz | An: riskante Freigaben werden abgelehnt. Aus: Warnung, Freigabe möglich, echte Kollision oder Überschießen der Piste beendet die Schicht. Voreingestellt aus, die Wahl wird gespeichert |
 | 1 / 2 / 4 | Zeitraffer (1× = Echtzeit, 1 reale Sekunde = 1 Spielsekunde) |
-| F1 / F2 / F3 / F4 | Turm / Verfolgen / Von oben / Überblick (ganzer Flughafen). Der Turm blickt zum ausgewählten Flugzeug und bleibt an ihm, ohne Auswahl zur Piste. Ziehen dreht den Kopf und löst den Blick, F1 holt ihn zurück, das Mausrad zoomt wie ein Fernglas |
+| A / S / D / F | Turm / Verfolgen / Von oben / Überblick (ganzer Flughafen). Der Turm blickt zum ausgewählten Flugzeug und bleibt an ihm, ohne Auswahl zur Piste. Ziehen dreht den Kopf und löst den Blick, A holt ihn zurück, das Mausrad zoomt wie ein Fernglas |
 | V / Fokus | Vergrößert am Desktop das Flughafenbild. Anfragen rechts und Freigaben unten bleiben, Boden/Radar/Funk öffnest du bei Bedarf; die Wahl wird gespeichert |
 | Tab | Flüge durchschalten |
 | Esc | Fenster schließen / Auswahl aufheben |
+| H | Hilfe |
 | Mausrad / Ziehen | Zoomen / Ansicht drehen |
+| Optionen → Tastatur | Alle Tasten außer Esc ändern, Beschriftung für QWERTZ, QWERTY oder AZERTY wählen. F-Tasten bleiben beim Browser |
 | Layout | Fenster am Titel verschieben, unten rechts skalieren; wird gespeichert, „Zurücksetzen“ stellt den Standard her |
 | Grafik / Ton | Grafik in drei Stufen: Sparsam, Mittel, Hoch. Ton ist zunächst aus und lässt sich in den Optionen oder oben einschalten, ▾ öffnet die Lautstärken. Beides wird gespeichert |
 

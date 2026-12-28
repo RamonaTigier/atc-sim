@@ -4,6 +4,8 @@ import type { AirportDef, SafetyMode } from "../sim/types";
 import { LANGUAGES, T, language, type Language } from "../i18n";
 import type { RadioAudio, SoundSettings } from "./audio";
 import { DataSource } from "./experience";
+import { KeyboardScreen } from "./keyboard";
+import { isDefault, layout } from "./keys";
 import { SaveGame } from "./savegame";
 import { OwnVoice, Volumes } from "./sound";
 import { airportsWithSurroundings, deleteSurroundings, downloadSurroundings, isLoading, mayRetry, readAutoLoad, storedSurroundings, writeAutoLoad } from "./surroundings";
@@ -16,7 +18,7 @@ interface Props {
   sound: SoundSettings; audio: RadioAudio; onSound: (settings: SoundSettings) => void;
   quality: Quality; onQuality: (quality: Quality) => void; safety: SafetyMode; onSafety: (mode: SafetyMode) => void;
   /** The menu note leads straight to the saved game. */
-  savegameFirst?: boolean; onBeforeDownload: () => void; onMapChanged: () => void; onResetLayout: () => void; onResetRecords: () => void;
+  savegameFirst?: boolean; onBeforeDownload: () => void; onKeysChanged: () => void; onMapChanged: () => void; onResetLayout: () => void; onResetRecords: () => void;
 }
 const Choice = <V extends string>({ label, value, options, onPick, className = "" }: { label: string; value: V; options: readonly { id: V; label: string; lang?: string }[]; onPick: (value: V) => void; className?: string }) =>
   <div className={`choice ${className}`} role="group" aria-label={label}>{options.map((item) => <button key={item.id} lang={item.lang} className={item.id === value ? "on" : ""} aria-pressed={item.id === value} onClick={() => onPick(item.id)}>{item.label}</button>)}</div>;
@@ -43,14 +45,16 @@ function MapRow({ airport, onChanged }: { airport: AirportDef; onChanged: () => 
 
 /** Opened from the main menu and from a running shift, which is paused meanwhile. */
 export function Options(props: Props) {
-  const [auto, setAuto] = useState(readAutoLoad), [layoutDone, setLayoutDone] = useState(false), [records, setRecords] = useState<"idle" | "sure" | "done">("idle");
+  const [auto, setAuto] = useState(readAutoLoad), [layoutDone, setLayoutDone] = useState(false), [records, setRecords] = useState<"idle" | "sure" | "done">("idle"), [keyboard, setKeyboard] = useState(false);
   useEffect(() => { if (props.savegameFirst) document.querySelector(".option-savegame")?.scrollIntoView({ block: "center" }); }, []);
   const airports = airportsWithSurroundings(), onOff = [{ id: "on", label: T.options.on }, { id: "off", label: T.options.off }] as const;
+  if (keyboard) return <div className="overlay options-overlay"><KeyboardScreen onBack={() => setKeyboard(false)} onChanged={props.onKeysChanged} /></div>;
   return <div className="overlay options-overlay"><div className="modal options-modal" role="dialog" aria-modal="true" aria-labelledby="options-title">
     <div className="options-head"><h2 id="options-title">{T.options.title}</h2>{props.playing && <span>{T.options.paused}</span>}<button className="primary" onClick={props.onClose}>{T.options.done}</button></div>
     <Section id="language" title={T.language.label}><Choice className="language-picker" label={T.language.label} value={language()} options={LANGUAGES.map((item) => ({ ...item, lang: item.id }))} onPick={props.onLanguage} /></Section>
     <Section id="sound" title={T.options.sound}><Choice className="sound-switch" label={T.options.sound} value={props.sound.enabled ? "on" : "off"} options={onOff} onPick={(value) => { if ((value === "on") !== props.sound.enabled) props.onSound({ ...props.sound, enabled: value === "on" }); }} />
       <Volumes hint={false} settings={props.sound} audio={props.audio} onChange={props.onSound} /><OwnVoice settings={props.sound} audio={props.audio} onChange={props.onSound} /></Section>
+    <Section id="keyboard" title={T.keyboard.section}><div className="reset-row"><button className="open-keyboard" onClick={() => setKeyboard(true)}>{T.keyboard.open}</button></div><p>{T.keyboard.summary(layout().toUpperCase(), isDefault())}</p></Section>
     <Section id="graphics" title={T.options.graphics}><Choice label={T.options.graphics} value={props.quality} options={QUALITIES.map((id) => ({ id, label: T.options.quality[id] }))} onPick={props.onQuality} /><p>{T.options.qualityInfo[props.quality]}</p></Section>
     <Section id="safety" title={T.options.safety}><Choice label={T.options.safety} value={props.safety === "guarded" ? "on" : "off"} options={onOff} onPick={(value) => props.onSafety(value === "on" ? "guarded" : "consequence")} /><p>{T.options.safetyInfo}</p></Section>
     <Section id="savegame" title={T.savegame.title}><SaveGame playing={props.playing} onBefore={props.onBeforeDownload} /></Section>
