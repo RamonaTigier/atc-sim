@@ -125,6 +125,16 @@ export const AIRPORTS = { kestrel: kestrel as AirportDef, myport: myport as Airp
 
 Der Umwandler übernimmt nur Geometrie. Die erzeugte Datei nicht von Hand ändern, sondern das Profil. Sie steht unter der ODbL 1.0.
 
+### 1.9 Segelflug
+
+`glider` in den Flughafendaten schaltet Windenbetrieb frei:
+
+- `takeoffStrip`, `landingStrip`: Grasbahnen als `{ a, b }`, beide auf derselben Seite der Piste
+- `area: { center, topM }`: Gebiet zum Kreisen und größte Höhe über dem Platz
+- `lights`: Orte der gelben Warnlichter
+
+Die Schicht bestimmt mit `gliders: [{ callsign, launchesMin, flightMin }]`, wer wann startet und wie lange er oben bleibt. Zwischen zwei Starts braucht die Winde etwa zweieinhalb Minuten. Der Umwandler nimmt die Bahnen aus der Karte (`TKOF` und `LDG`), Gebiet und Lichter stehen im Profil.
+
 ---
 
 ## 2. Schicht hinzufügen

@@ -24,6 +24,8 @@ export const de = {
   language: { label: "Sprache" },
 
   phase: {
+    warningLight: "Wartet auf Warnlicht",
+    glider: { queued: "Am Windenstart", ready: "Startbereit an der Winde", cleared: "Seil wird angezogen", launch: "Windenstart", soaring: "Kreist im Aufwind", circuit: "Platzrunde Nord", landing: "Auf der Landebahn" },
     parked: "Geparkt",
     pushback: "Pushback läuft",
     taxi_ready: "Wartet auf Rollfreigabe",
@@ -46,7 +48,7 @@ export const de = {
     holding: "Hält",
   },
 
-  aircraft: { UL: "Ultraleicht", SEP: "Einmotorig, Hochdecker", SEPL: "Einmotorig, Tiefdecker", MEP: "Zweimotorig" },
+  aircraft: { UL: "Ultraleicht", SEP: "Einmotorig, Hochdecker", SEPL: "Einmotorig, Tiefdecker", MEP: "Zweimotorig", GLD: "Segelflugzeug" },
 
   delays: {
     traffic: "Boden / Kapazität",
@@ -91,6 +93,8 @@ export const de = {
   },
 
   attention: {
+    warningLight: "Bittet um Warnlicht",
+    lightOff: "Seil liegt, Warnlicht aus",
     talking: "Im Funk · wartet auf Rückmeldung",
     handoffPending: (seat: string) => `Bestätigt → ${seat} · noch nicht wirksam`,
     contactTower: "Turm rufen lassen",
@@ -111,6 +115,7 @@ export const de = {
   },
 
   group: {
+    winch: "Segelflug",
     handoff: "Übergabe",
     taxi: "Rollen",
     ground: "Boden",
@@ -125,6 +130,9 @@ export const de = {
   },
 
   cmd: {
+    lightOn: "Warnlicht einschalten",
+    nextLaunch: "Nächster Windenstart, Licht bleibt an",
+    lightOff: "Warnlicht ausschalten",
     contact: (seat: string, mhz: string): string => `${station[seat]} rufen${mhz}`,
     contactEarly: (seat: string, mhz: string) => `Vorab: ${station[seat]} rufen${mhz}`,
     clearance: "Streckenfreigabe geben",
@@ -158,6 +166,14 @@ export const de = {
 
   /** Controller transmissions and crew readbacks (`rb…`). */
   radio: {
+    winchName: "Winde",
+    requestLight: (cs: string) => `${cs} startbereit, erbitten Warnlicht`,
+    cableDown: "Seil liegt am Boden, Warnlicht kann aus",
+    gliderCircuit: "Platzrunde Nord, zur Landung auf der Grasbahn",
+    lightOn: "Warnlicht ist an",
+    rbLightOn: "Warnlicht an, Seil wird angezogen",
+    lightOff: "Warnlicht ist aus",
+    rbLightOff: "Warnlicht aus",
     heading: (hdg: string) => `Steuerkurs ${hdg}`,
     maintain: (ft: number) => `Halten Sie ${ft} Fuß`,
     climb: (ft: number) => `Steigen Sie auf ${ft} Fuß`,
@@ -348,6 +364,7 @@ export const de = {
   },
 
   ground: {
+    warningLight: "Warnlicht an, Start erst nach dem Windenstart",
     yieldTo: (cs: string) => `Folgt ${cs} · gibt Vorrang an der Kreuzung`,
     junction: "Gibt Vorrang an der Kreuzung",
     follow: (cs: string) => `Folgt automatisch ${cs}`,
@@ -356,6 +373,8 @@ export const de = {
   },
 
   event: {
+    winchUnanswered: "Keine Antwort bekommen, Startleiter schaltet das Warnlicht selbst",
+    lightLeftOn: "Warnlicht unnötig lange an, Startleiter schaltet es aus",
     answered: "Anfrage beantwortet",
     unaware: (cs: string) => `Startet knapp vor ${cs}, ohne von diesem Anflug zu wissen`,
     unanswered: "Keine Antwort bekommen, entscheidet ohne Information",
@@ -489,6 +508,10 @@ export const de = {
   },
 
   guide: {
+    gliderReady: (waiting: string, busy: string | undefined) => `${busy ? `${busy} belegt gleich oder gerade die Piste, so lange wartet die Winde. ` : ""}Das Warnlicht sperrt alle Motorstarts für gut eine Minute.${waiting ? ` ${waiting} wartet am Rollhalt.` : " Gerade wartet niemand am Rollhalt."} Nach drei Minuten schaltet der Startleiter selbst.`,
+    gliderOff: "Das Seil liegt. Solange das Licht blinkt, startet kein Motorflugzeug.",
+    gliderCleared: "Der Windenstart beginnt, sobald die Piste frei ist und niemand kurz vor der Landung steht.",
+    glider: "Segelflugzeuge bleiben nördlich der Piste und landen auf eigener Grasbahn. Du musst sie nicht führen.",
     blocked: (reason: string) => `${reason}. Rollt bei genug Abstand von selbst weiter, Anhalten ist möglich.`,
     airHolding: "Fliegt eine Warteschleife. Zum Fortsetzen „Direkt KAVLA“ geben, danach den ILS-Anflug.",
     arrival: "Reihenfolge planen: reduzieren, warten oder direkt führen. ILS-Anflug ab 32 km Entfernung freigeben.",
@@ -550,6 +573,7 @@ export const de = {
   },
 
   status: {
+    warningLight: (time: string) => `Warnlicht an · keine Motorstarts · ${time}`,
     closed: (time: string) => `Kontrolle · offen in ${time}`,
     closing: "Kontrolle steht an · Piste wird geräumt",
     reserved: "zur Landung reserviert",
@@ -668,6 +692,8 @@ export const de = {
     clearance: "Streckenfreigabe erteilt",
     fieldInfo: "Platzinformation gegeben",
     traffic: "Verkehrshinweis gegeben",
+    winch: "Warnlicht an, Windenstart",
+    lightOff: "Warnlicht aus",
     safetyOn: "Schutz eingeschaltet",
     safetyOff: "Schutz ausgeschaltet",
     inspection: "Pistenkontrolle vorgezogen",
@@ -799,7 +825,7 @@ export const de = {
       "Leertaste für Pause, F1 blickt aus dem Turm auf den gewählten Flug und bleibt an ihm, bis du selbst ziehst. Ziehen dreht den Kopf und das Mausrad zoomt wie ein Fernglas. F2 folgt dem gewählten Flug, F3 zeigt alles von oben, F4 den ganzen Flughafen schräg von oben. Nebel und Regen verändern nur Bild und Ton, nicht die Regeln. Auf schmalen Bildschirmen wechselst du unten zwischen Flügen, Radar, Boden und Funk.",
     ],
     back: "Zurück zur Schicht",
-    radio: "Im Startmenü wählst du den Funkbetrieb. Teilen sich Turm und Boden eine Frequenz, entfallen Übergaben, aber jeder Spruch hält die anderen auf. Mit Delivery brauchen Abflüge zuerst eine Streckenfreigabe. Am Info-Platz gibst du keine Freigaben: Beantworte Anfragen innerhalb einer Minute und weise Piloten auf Verkehr hin, den sie noch nicht sehen. ATIS spricht Wetter und Piste auf Band.",
+    radio: "Im Startmenü wählst du den Funkbetrieb. Teilen sich Turm und Boden eine Frequenz, entfallen Übergaben, aber jeder Spruch hält die anderen auf. Mit Delivery brauchen Abflüge zuerst eine Streckenfreigabe. Am Info-Platz gibst du keine Freigaben: Beantworte Anfragen innerhalb einer Minute und weise Piloten auf Verkehr hin, den sie noch nicht sehen. ATIS spricht Wetter und Piste auf Band. Bittet die Winde um das gelbe Warnlicht, sperrst du damit alle Motorstarts. Schalte es aus, sobald das Seil am Boden liegt.",
   },
 
   app: {
@@ -837,6 +863,7 @@ export const de = {
     heideFirst: { name: "Schwarze Heide · Info geben", description: "Ein kleiner Flugplatz ohne Lotsen. Drei Flugzeuge fragen nach Piste und Wind und entscheiden selbst. Antworte schnell und weise auf Verkehr hin." },
     heideWeekend: { name: "Schwarze Heide · Wochenende", description: "Betrieb auf Piste 26: Ultraleichte und Einmotorige fliegen südlich die Platzrunde, Zweimotorige kommen direkt. Dazu Abflüge vom Vorfeld und von der westlichen Halle." },
     heideEast: { name: "Schwarze Heide · Ostwind", description: "Abendbetrieb auf Piste 08, die Platzrunde bleibt südlich. Alles rollt andersherum, die Wege zum Start sind länger. Später zieht Dunst auf." },
+    heideGliders: { name: "Schwarze Heide · Segelflug", description: "Windenbetrieb neben Piste 26. Bittet die Winde um das gelbe Warnlicht, sperrt es alle Motorstarts. Nutze Lücken und schalte es danach wieder aus." },
     tutorial: { name: "Übung 1 · Erste Landung", description: "Vom Auswählen des Fluges bis zu Landung, Abrollen und Parken. Ein einzelnes Flugzeug, die Übung endet danach sofort." },
     groundSchool: { name: "Übung 2 · Abflug am Boden", description: "Pushback freigeben, Rollroute ansehen, Turm rufen lassen, starten und übergeben. Der komplette Ablauf eines Abflugs." },
     intersection: { name: "Übung 3 · Wer darf zuerst?", description: "Zwei Abflüge und ein Anflug teilen sich eine Piste. Du entscheidest, wer zuerst dran ist." },
@@ -852,6 +879,7 @@ export const de = {
 
   /** Messages for invalid data, only seen during development. */
   error: {
+    noGliders: (icao: string) => `Flughafen ${icao} hat keine Bahnen für Segelflug`,
     radio: (icao: string, detail: string) => `Flughafen ${icao}: Funkfrequenzen ungültig (${detail})`,
     root: "#root nicht gefunden",
     level: (id: string) => `Unbekannte Schicht ${id}`,

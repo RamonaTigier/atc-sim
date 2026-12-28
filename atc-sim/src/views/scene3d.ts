@@ -7,6 +7,7 @@ import type { World } from "../sim/world";
 import { toFt, toKt } from "../sim/units";
 import { AircraftLights } from "./aircraft-lights";
 import { WeatherModel } from "./weather-model";
+import { GliderModel } from "./glider-model";
 import { EnvironmentModel } from "./environment-model";
 import { LIGHT_LOOKS, lightPeriod, skyTexture, type LightPeriod } from "./lighting";
 
@@ -68,6 +69,7 @@ export class Scene3D {
   private routeRefresh = 0;
   private quality: "low" | "balanced" | "high";
   private environment: EnvironmentModel;
+  private gliderField: GliderModel | null = null;
   /** Airfields are smaller, so cameras stay closer. */
   private small: boolean;
   private period: LightPeriod;
@@ -129,6 +131,7 @@ export class Scene3D {
     this.buildLights();
     this.buildAirport();
     this.scene.add(this.environment.root);
+    if (world.idx.def.glider) { this.gliderField = new GliderModel(world); this.scene.add(this.gliderField.root); }
     this.weather = new WeatherModel(LIGHT_LOOKS[this.period].fog, this.period === "night");
     this.scene.add(this.weather.root, this.lights.points);
     this.scene.add(this.aircraftLayer);
@@ -208,7 +211,7 @@ export class Scene3D {
     if (this.seated) {
       this.controls.enabled = false;
       this.camera.position.set(wx(tower!.pos.x), tower!.heightM + EYE_M, wz(tower!.pos.y));
-      const chosen = this.followId && this.world.aircraft.has(this.followId) ? this.followId : null;
+      const chosen = this.followId && this.world.find(this.followId) ? this.followId : null;
       this.gazeId = chosen; this.gazedSelection = this.followId;
       if (!chosen) this.faceRunway();
       else if (!stayed) this.gaze(1);
@@ -216,7 +219,9 @@ export class Scene3D {
     }
     if (view === "tower" || view === "overview") {
       this.controls.enabled = true;
-      if (this.small) { this.camera.position.set(330, 200, -300); this.controls.target.set(-20, 0, wz(-95)); }
+      // With winch launches the strips north of the runway belong into the picture.
+      if (this.world.gliders) { this.camera.position.set(640, 400, -760); this.controls.target.set(290, 0, wz(-10)); }
+      else if (this.small) { this.camera.position.set(330, 200, -300); this.controls.target.set(-20, 0, wz(-95)); }
       else { this.camera.position.set(1080, 560, 840); this.controls.target.set(140, 0, wz(120)); }
     } else if (view === "top") {
       this.controls.enabled = true;
@@ -226,7 +231,7 @@ export class Scene3D {
       this.controls.target.set(0, 0, wz(north));
     } else {
       this.controls.enabled = true;
-      const ac = this.followId ? this.world.aircraft.get(this.followId) : null;
+      const ac = this.followId ? this.world.find(this.followId) : null;
       if (ac) {
         const p = new THREE.Vector3(wx(ac.pos.x), Math.max(0, ac.altM - this.world.idx.def.elevationM), wz(ac.pos.y));
         p.y += 4;
@@ -250,7 +255,7 @@ export class Scene3D {
   }
   /** Turns towards the chosen aircraft. Share 1 looks there at once. */
   private gaze(share: number): void {
-    const ac = this.gazeId ? this.world.aircraft.get(this.gazeId) : null; if (!ac) { this.gazeId = null; return; }
+    const ac = this.gazeId ? this.world.find(this.gazeId) : null; if (!ac) { this.gazeId = null; return; }
     const { yaw, pitch } = gazeAt(this.camera.position, { x: wx(ac.pos.x), y: Math.max(0, ac.altM - this.world.idx.def.elevationM) + ac.lengthM * .1, z: wz(ac.pos.y) });
     this.yaw += Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)) * share; this.pitch += (pitch - this.pitch) * share; this.look();
   }
@@ -334,11 +339,11 @@ export class Scene3D {
 
   update(world: World, dtReal: number, view: ViewMode, selected: string | null, follow: string | null): void {
     this.world = world;
-    this.environment.update(world);
+    this.environment.update(world); this.gliderField?.update(world);
     this.followId = follow ?? selected;
 
     const alive = new Set<string>();
-    for (const ac of world.aircraft.values()) {
+    for (const ac of world.everyone()) {
       alive.add(ac.id);
       let mesh = this.meshes.get(ac.id);
       if (!mesh) {
@@ -385,7 +390,7 @@ export class Scene3D {
     }
 
     if (view === "follow" && this.followId) {
-      const ac = world.aircraft.get(this.followId);
+      const ac = world.find(this.followId);
       if (ac && ac.id !== this.lastFollowId) {
         const p = new THREE.Vector3(wx(ac.pos.x), Math.max(0, ac.altM - world.idx.def.elevationM), wz(ac.pos.y));
         p.y += 4;
@@ -405,7 +410,7 @@ export class Scene3D {
     }
 
     this.routeRefresh += dtReal;
-    const selectedAc = selected ? world.aircraft.get(selected) : null;
+    const selectedAc = selected ? world.find(selected) : null;
     this.halo.visible = !!selectedAc && selectedAc.altM - world.idx.def.elevationM < 5;
     if (selectedAc) { this.halo.position.set(selectedAc.pos.x, .35, -selectedAc.pos.y); this.halo.scale.setScalar(Math.max(selectedAc.lengthM < 15 ? .45 : .85, selectedAc.lengthM / 40)); }
     if (this.sun && this.shadows) {
@@ -452,7 +457,7 @@ export class Scene3D {
 
     const occupied: { x: number; y: number; width: number }[] = [];
     const conflicts = new Set(world.conflicts.flatMap((pair) => pair.split("|")));
-    const aircraft = [...world.aircraft.values()].sort((a, b) => Number(b.id === selected) - Number(a.id === selected) || Number(conflicts.has(b.id)) - Number(conflicts.has(a.id)));
+    const aircraft = world.everyone().filter((ac) => ac.glider?.stage !== "queued").sort((a, b) => Number(b.id === selected) - Number(a.id === selected) || Number(conflicts.has(b.id)) - Number(conflicts.has(a.id)));
     for (const ac of aircraft) {
       seen.add(ac.id);
       let el = this.labelEls.get(ac.id);
@@ -486,7 +491,7 @@ export class Scene3D {
       occupied.push({ x, y, width });
       el.style.display = "flex"; el.style.setProperty("--leader-height", `${8 + Math.max(0, anchorY - y)}px`);
       el.style.transform = `translate(-50%, -100%) translate(${x}px, ${y}px)`;
-      el.className = `ac-label ${ac.kind}${ac.id === selected ? " sel" : ""}${conflict ? " conflict" : ""}`;
+      el.className = `ac-label ${ac.glider ? "glider" : ac.kind}${ac.id === selected ? " sel" : ""}${conflict ? " conflict" : ""}`;
       const cs = el.firstElementChild as HTMLElement;
       const meta = el.lastElementChild as HTMLElement;
       if (cs.textContent !== ac.callsign) cs.textContent = ac.callsign;

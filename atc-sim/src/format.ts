@@ -32,6 +32,8 @@ export const fmtDist = (m: number): string => `${(m / NM).toFixed(1)}NM`;
 export const fmtHdg = (deg: number): string => String(Math.round(deg) % 360).padStart(3, "0");
 
 export const phaseLabel = (ac: Aircraft): string => {
+  if (ac.glider) return T.phase.glider[ac.glider.stage];
+  if (ac.phase === "hold_short" && ac.blockedBy) return T.phase.warningLight;
   if (ac.airHolding) return T.phase.airHolding;
   if (ac.blockedBy && ac.phase !== "taxi_ready") return T.phase.yielding;
   if (ac.holding && (ac.phase === "taxi_out" || ac.phase === "taxi_in")) return T.phase.holding;

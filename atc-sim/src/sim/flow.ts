@@ -9,6 +9,7 @@ export function recommendedCommand(world: World, ac: Aircraft): CommandOption | 
   if (world.status !== "running") return null;
   const choices = world.commandOptions(ac).filter((option) => !option.disabledReason && !option.warning);
   const first = choices.find((option) => ["clearance", "field-info"].includes(option.key) || option.command.kind === "traffic");
+  if (ac.glider) return choices[0] ?? null;
   if (first || ac.pilot) return first ?? null;
   const key = ac.airHolding ? "direct-iaf" : ac.phase === "parked" ? "push-180" :
     ac.phase === "taxi_ready" ? choices.some((option) => option.key === "contact-gnd") ? "contact-gnd" : "taxi-main" :
@@ -20,7 +21,7 @@ export function recommendedCommand(world: World, ac: Aircraft): CommandOption | 
 }
 
 export function decisionFlights(world: World): Aircraft[] {
-  return world.aircraftList().filter((ac) => !ac.pendingClearance && (!ac.airHolding && !ac.holding && recommendedCommand(world, ac) ||
+  return world.everyone().filter((ac) => !ac.pendingClearance && (!ac.airHolding && !ac.holding && recommendedCommand(world, ac) ||
     ac.phase === "approach" && !ac.pilot && !ac.landCleared && distanceToThreshold(world.idx, ac.pos) < 4000 ||
     world.conflicts.some((pair) => pair.split("|").includes(ac.id))))
     .sort((a, b) => Number(b.phase === "approach") - Number(a.phase === "approach") || a.scheduledMovementAt - b.scheduledMovementAt);

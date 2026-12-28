@@ -197,6 +197,8 @@ function fly(ac: Aircraft, env: SimEnv): void {
       if (executeCommand(env, ac, { kind: "taxi", route: "main" }).ok) { say(env, ac, ac.kind === "dep" ? T.radio.selfTaxiOut(rwy) : T.radio.selfTaxiIn(ac.standId)); wait(4); }
       return;
     case "hold_short": {
+      // The yellow light means a cable may be in the air.
+      ac.blockedBy = env.gliders?.lightOn ? T.ground.warningLight : null; if (ac.blockedBy) return;
       if (!runwayClear(ac, env) || wakeRemaining(env, ac) > 0) return;
       // Under visual rules a pilot needs the runway to himself, not the radar spacing a controller would keep.
       const inTheWay = departureWindowEstimates(env, ac).filter((window) => window.arrivalInSec < window.preparationSec + window.releaseSec + VISUAL_BUFFER_SEC)

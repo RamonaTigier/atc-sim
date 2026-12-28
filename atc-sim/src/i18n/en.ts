@@ -19,6 +19,8 @@ export const en: Messages = {
   language: { label: "Language" },
 
   phase: {
+    warningLight: "Waiting for the warning light",
+    glider: { queued: "At the winch launch point", ready: "Ready for winch launch", cleared: "Taking up slack", launch: "Winch launch", soaring: "Circling in lift", circuit: "Northern circuit", landing: "On the landing strip" },
     parked: "Parked",
     pushback: "Pushing back",
     taxi_ready: "Awaiting taxi clearance",
@@ -41,7 +43,7 @@ export const en: Messages = {
     holding: "Holding",
   },
 
-  aircraft: { UL: "microlight", SEP: "single engine, high wing", SEPL: "single engine, low wing", MEP: "twin engine" },
+  aircraft: { UL: "microlight", SEP: "single engine, high wing", SEPL: "single engine, low wing", MEP: "twin engine", GLD: "Glider" },
 
   delays: {
     traffic: "Ground / capacity",
@@ -86,6 +88,8 @@ export const en: Messages = {
   },
 
   attention: {
+    warningLight: "Asks for the warning light",
+    lightOff: "Cable down, light off",
     request: "Asks for information",
     pilot: "Pilot decides",
     external: "Handled by Approach",
@@ -106,6 +110,7 @@ export const en: Messages = {
   },
 
   group: {
+    winch: "Gliding",
     delivery: "Clearance",
     info: "Information",
     handoff: "Handoff",
@@ -120,6 +125,9 @@ export const en: Messages = {
   },
 
   cmd: {
+    lightOn: "Switch warning light on",
+    nextLaunch: "Next winch launch, light stays on",
+    lightOff: "Switch warning light off",
     contact: (seat, mhz) => `Contact ${station[seat]}${mhz}`,
     contactEarly: (seat, mhz) => `Early: Contact ${station[seat]}${mhz}`,
     clearance: "Give route clearance",
@@ -152,6 +160,14 @@ export const en: Messages = {
   },
 
   radio: {
+    winchName: "Winch",
+    requestLight: (cs) => `${cs} ready for launch, request warning light`,
+    cableDown: "cable on the ground, warning light can go off",
+    gliderCircuit: "northern circuit, landing on the grass strip",
+    lightOn: "warning light is on",
+    rbLightOn: "warning light on, taking up slack",
+    lightOff: "warning light is off",
+    rbLightOff: "warning light off",
     heading: (hdg) => `fly heading ${hdg}`,
     maintain: (ft) => `maintain ${ft} feet`,
     climb: (ft) => `climb to ${ft} feet`,
@@ -341,6 +357,7 @@ export const en: Messages = {
   },
 
   ground: {
+    warningLight: "Warning light on, takeoff after the winch launch",
     yieldTo: (cs) => `Following ${cs} · giving way at junction`,
     junction: "Giving way at junction",
     follow: (cs) => `Following ${cs} automatically`,
@@ -349,6 +366,8 @@ export const en: Messages = {
   },
 
   event: {
+    winchUnanswered: "Got no answer, the launch marshal switches the warning light on",
+    lightLeftOn: "Warning light on for too long, the launch marshal switches it off",
     answered: "Request answered",
     unaware: (cs) => `Takes off close ahead of ${cs} without knowing about it`,
     unanswered: "Got no answer, decides without information",
@@ -481,6 +500,10 @@ export const en: Messages = {
   },
 
   guide: {
+    gliderReady: (waiting, busy) => `${busy ? `${busy} is on the runway or about to land, the winch waits for that. ` : ""}The warning light stops all powered takeoffs for a good minute.${waiting ? ` ${waiting} is holding short.` : " Nobody is holding short right now."} After three minutes the launch marshal decides alone.`,
+    gliderOff: "The cable is down. No powered aircraft takes off while the light flashes.",
+    gliderCleared: "The launch starts once the runway is clear and nobody is about to land.",
+    glider: "Gliders stay north of the runway and land on their own grass strip. They need no guidance.",
     blocked: (reason) => `${reason}. Continues on its own once there is room, you can also hold it.`,
     airHolding: "Flying a holding pattern. To resume, use “Direct KAVLA”, then clear the ILS approach.",
     arrival: "Plan the sequence: reduce speed, hold or send direct. Clear the ILS approach within 32 km.",
@@ -542,6 +565,7 @@ export const en: Messages = {
   },
 
   status: {
+    warningLight: (time) => `Warning light on · no powered takeoffs · ${time}`,
     closed: (time) => `Inspection · opens in ${time}`,
     closing: "Inspection due · clearing runway",
     reserved: "reserved to land",
@@ -660,6 +684,8 @@ export const en: Messages = {
     clearance: "Route clearance given",
     fieldInfo: "Field information given",
     traffic: "Traffic information given",
+    winch: "Warning light on, winch launch",
+    lightOff: "Warning light off",
     safetyOn: "Guard switched on",
     safetyOff: "Guard switched off",
     inspection: "Runway inspection started early",
@@ -775,7 +801,7 @@ export const en: Messages = {
   },
 
   help: {
-    radio: "Choose the radio setup in the start menu. If Tower and Ground share a frequency there are no handoffs, but every call holds up the others. With Delivery, departures need a route clearance first. At an info airfield you give no clearances: answer requests within a minute and point out traffic pilots cannot see yet. ATIS plays weather and runway from a recording.",
+    radio: "Choose the radio setup in the start menu. If Tower and Ground share a frequency there are no handoffs, but every call holds up the others. With Delivery, departures need a route clearance first. At an info airfield you give no clearances: answer requests within a minute and point out traffic pilots cannot see yet. ATIS plays weather and runway from a recording. When the winch asks for the yellow warning light, switching it on stops all powered takeoffs. Switch it off once the cable is on the ground.",
     title: "You decide the sequence and the clearances",
     intro: "Open requests are listed on the right. N selects the next one, E issues the highlighted clearance below. Heading, altitude and speed can be shown when needed.",
     departure: "Departure",
@@ -829,6 +855,7 @@ export const en: Messages = {
     heideFirst: { name: "Schwarze Heide · Give information", description: "A small airfield without controllers. Three aircraft ask for runway and wind and decide for themselves. Answer quickly and point out traffic." },
     heideWeekend: { name: "Schwarze Heide · Weekend", description: "Runway 26 in use: microlights and singles fly the circuit south of the field, twins come straight in. There are departures from the apron and the western hangar." },
     heideEast: { name: "Schwarze Heide · East wind", description: "Evening on runway 08, with the circuit still south of the field. Everything taxis the other way round and the way to takeoff is longer. Haze moves in later." },
+    heideGliders: { name: "Schwarze Heide · Gliding", description: "Winch launches beside runway 26. When the winch asks for the yellow warning light, it stops all powered takeoffs. Use the gaps and switch it off again afterwards." },
     tutorial: { name: "Lesson 1 · First landing", description: "From selecting the flight to landing, vacating and parking. A single aircraft, and the lesson ends right after." },
     groundSchool: { name: "Lesson 2 · Ground departure", description: "Approve pushback, preview the taxi route, contact Tower, take off and hand off. The complete flow of a departure." },
     intersection: { name: "Lesson 3 · Who goes first?", description: "Two departures and one arrival share a runway. You decide who goes first." },
@@ -843,6 +870,7 @@ export const en: Messages = {
   },
 
   error: {
+    noGliders: (icao) => `Airport ${icao} has no glider strips`,
     radio: (icao, detail) => `Airport ${icao}: invalid radio frequencies (${detail})`,
     root: "#root not found",
     level: (id) => `Unknown shift ${id}`,

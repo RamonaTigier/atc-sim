@@ -3,6 +3,7 @@ import type { Aircraft, ControlMode, SafetyMode, Seat } from "./types";
 import type { RunwayUse } from "./runway";
 import type { RunwayPlanner } from "./planning";
 import type { OperationsManager } from "./operations";
+import type { GliderField } from "./gliders";
 
 /** What aircraft.ts needs from the world. Implemented by world.ts to avoid circular imports. */
 export interface SimEnv {
@@ -19,6 +20,7 @@ export interface SimEnv {
   lastRunwayUse: RunwayUse | null;
   runwayPlan?: RunwayPlanner;
   operations?: OperationsManager;
+  gliders?: GliderField | null;
   aircraftList(): Aircraft[];
   /** Radio transmission */
   say(seat: Seat, callsign: string, text: string): void;

@@ -1,3 +1,4 @@
+import { T } from "../i18n";
 import type { RadioLine } from "../sim/types";
 import { language, type Language } from "../i18n";
 import type { World } from "../sim/world";
@@ -179,7 +180,7 @@ export class RadioAudio {
   private speak(call: Call, sample = false): void {
     const voices = this.voices();
     if (!this.synth || !voices.length) return;
-    const own = this.ownVoice(voices)!, active = (this.world?.aircraftList() ?? []).filter((ac) => ac.phase !== "done").map((ac) => ac.callsign);
+    const own = this.ownVoice(voices)!, active = (this.world?.everyone() ?? []).filter((ac) => ac.phase !== "done").map((ac) => ac.callsign).concat(T.radio.winchName);
     const role = call.speaker === "crew" ? this.cast.roleFor(call.callsign, active, voices.map((voice) => voice.voiceURI), own.voiceURI) : { uri: own.voiceURI, pitch: 1 };
     const voice = voices.find((item) => item.voiceURI === role.uri) ?? own;
     const utterance = new SpeechSynthesisUtterance(call.text);

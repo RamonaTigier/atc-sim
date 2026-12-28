@@ -2,6 +2,14 @@
 
 Versionen folgen dem Muster Major.Minor.Patch. Bis auf Weiteres erhöht jede neue Version nur den Patch. Die Nummer steht in `atc-sim/package.json`.
 
+## 0.2.7 (2026-12-27)
+
+- Segelflug auf Schwarze Heide: Windenstart mit sichtbarem Seil, Kreisen im Aufwind nördlich des Platzes, eigene Platzrunde und Landung auf der Grasbahn.
+- Gelbes Warnlicht: Die Winde bittet darum, du schaltest es ein und nach dem Start wieder aus. Solange es blinkt, startet kein Motorflugzeug.
+- Neue Schicht „Segelflug“, dazu zwei Windenstarts in „Wochenende“.
+- Winde, Startwagen, wartende Segelflugzeuge und zwei Warnlichter stehen im 3D-Bild.
+- Der Überblick zeigt in Schichten mit Segelflug auch die Grasbahnen.
+
 ## 0.2.6 (2026-12-27)
 
 - Platzrunde auf Schwarze Heide: Ultraleichte und Einmotorige fliegen südlich um den Platz, in 1200 ft über Meer, für Piste 08 und 26. Flugzeuge ab 2 t kommen direkt.

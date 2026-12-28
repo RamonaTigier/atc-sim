@@ -1,3 +1,4 @@
+import { makeGliderMesh } from "./glider-model";
 import * as THREE from "three";
 import { getType } from "../data/aircraft-types";
 import type { Aircraft, AircraftTypeDef } from "../sim/types";
@@ -17,6 +18,7 @@ function wing(points: [number, number][], thickness: number, material: THREE.Mat
 /** Shared proportions, separate silhouettes. Root height is the tire contact plane. */
 export function makeAircraftMesh(typeId: string, airline: string): THREE.Group {
   const type = getType(typeId);
+  if (type.shape === "glider") return makeGliderMesh();
   if (type.light) return makeLightMesh(type, airline);
   const length = type.lengthM;
   const wide = type.shape === "wide", prop = type.shape === "turboprop";
@@ -217,15 +219,15 @@ export function updateAircraftModel(mesh: THREE.Group, ac: Aircraft, dt: number,
   for (const rotor of mesh.userData.rotors ?? []) rotor.rotation.x = (rotor.rotation.x + Math.max(0, elapsed) * (ac.gs > .5 ? 38 : 3)) % (Math.PI * 2);
   const turnRate = previous && elapsed > .001 && elapsed < 2 ? angleDiff(ac.hdg, previous.hdg) / elapsed * Math.PI / 180 : 0;
   if (!previous || elapsed < 0) mesh.userData.bankTarget = 0;
-  if (elapsed > .001 && elapsed < 2) mesh.userData.bankTarget = clamp(Math.atan(turnRate * ac.gs / 9.81), -.44, .44);
+  if (elapsed > .001 && elapsed < 2) mesh.userData.bankTarget = clamp(Math.atan(turnRate * ac.gs / 9.81), ac.glider ? -.7 : -.44, ac.glider ? .7 : .44);
   const bank = airborne ? (mesh.userData.bankTarget ?? 0) : 0;
   const flare = ac.phase === "approach" && ac.altM - elevation < 20;
   const landingPitch = ac.phase === "landing" && ac.touchdownAt !== null ? .07 * Math.max(0, 1 - (time - ac.touchdownAt) / 4) : 0;
-  const pitch = flare ? .07 : airborne ? clamp(Math.atan2(ac.vs, Math.max(1, ac.gs)) + (ac.phase === "approach" ? .045 : 0), -.09, .16) : landingPitch;
+  const pitch = flare ? .07 : airborne ? clamp(Math.atan2(ac.vs, Math.max(1, ac.gs)) + (ac.phase === "approach" ? .045 : 0), -.09, ac.glider ? .75 : .16) : landingPitch;
   if (airborne || ac.phase === "landing" && landingPitch > 0) {
     const blend = 1 - Math.exp(-dt * 5);
     mesh.rotation.x += (bank - mesh.rotation.x) * blend; mesh.rotation.z += (pitch - mesh.rotation.z) * blend;
-  } else { mesh.rotation.x = mesh.rotation.z = 0; }
+  } else { mesh.rotation.z = 0; mesh.rotation.x = ac.glider && ac.phase === "parked" && ac.glider.stage !== "cleared" ? .09 : 0; /* one wing on the grass */ }
   if (!previous || elapsed < 0 || elapsed > .001) mesh.userData.pose = { time, hdg: ac.hdg };
   for (const beacon of mesh.userData.beacons ?? []) beacon.material.opacity = ac.phase === "parked" ? .2 : Math.sin(time * 5) > .7 ? 1 : .12;
 }

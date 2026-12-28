@@ -128,7 +128,7 @@ test("Reifen aller Modelle stehen am Boden, Maße sind plausibel", () => {
     const box = new THREE.Box3().setFromObject(mesh), size = box.getSize(new THREE.Vector3());
     assert(box.min.y >= -.01 && box.min.y < .01, `${type.id}: im Boden oder schwebend ${box.min.y}`);
     assert(size.x >= type.lengthM * .95 && size.x <= type.lengthM * 1.1, type.id);
-    assert(type.light ? size.y > 2 && size.y < 4 : size.y > 7 && size.y < 22, type.id);
+    assert(type.light || type.shape === "glider" ? size.y > 1.5 && size.y < 4 : size.y > 7 && size.y < 22, type.id);
     if (type.wake === "H") assert(size.z >= 64 && size.z < 70);
   }
 });

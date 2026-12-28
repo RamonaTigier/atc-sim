@@ -25,7 +25,7 @@ export interface SavedShift {
 
 export type RestoreResult = { ok: true; world: World } | { ok: false };
 
-const checkpointOf = (world: World): Checkpoint[] => world.aircraftList().map((ac) => ({
+const checkpointOf = (world: World): Checkpoint[] => world.everyone().map((ac) => ({
   callsign: ac.callsign, phase: ac.phase, controller: ac.controller, x: ac.pos.x, y: ac.pos.y, altM: ac.altM }));
 
 /** Everything that affects the simulation. Names are left out because they depend on the language, the sky because it is only shown. */
@@ -71,7 +71,7 @@ export function restoreShift(save: SavedShift, level: LevelDef): RestoreResult {
       return ac.callsign === then.callsign && ac.phase === then.phase && ac.controller === then.controller && Math.hypot(ac.x - then.x, ac.y - then.y) < 1 && Math.abs(ac.altM - then.altM) < 1;
     });
     if (!same) return { ok: false };
-    world.select(world.aircraftList().find((ac) => ac.callsign === save.selected)?.id ?? null);
+    world.select(world.everyone().find((ac) => ac.callsign === save.selected)?.id ?? null);
     return { ok: true, world };
   } catch { return { ok: false }; }
 }

@@ -184,7 +184,7 @@ export class Soundscape {
   private updateAmbience(world: World, listener: Listener, now: number): void {
     const stands = world.idx.def.stands, center = stands.reduce((sum, stand) => ({ x: sum.x + stand.pos.x / stands.length, y: sum.y + stand.pos.y / stands.length }), { x: 0, y: 0 });
     const period = lightPeriod(world.level.startClockMin + world.time / 60);
-    const along = listener.followId ? world.aircraft.get(listener.followId) : undefined;
+    const along = listener.followId ? world.find(listener.followId) : undefined;
     // Slow swell between mean wind and gusts.
     const swell = .5 + .3 * Math.sin(now * .37) + .2 * Math.sin(now * .93 + 1), windKt = world.windKt + Math.max(0, world.windGustKt - world.windKt) * swell;
     const mix = ambienceFor({ cameraHeightM: listener.height, apronDistanceM: Math.hypot(center.x - listener.x, -center.y - listener.z), windKt, period, airflowMs: along && flying(along) ? along.gs : 0, rain: skyAt(world.level, world.time).rain });

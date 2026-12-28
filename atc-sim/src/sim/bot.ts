@@ -16,6 +16,8 @@ export function botTick(world: World): void {
     if (ac.phase === "approach" && distanceToThreshold(world.idx, ac.pos) < 7000) shortFinal = true;
   }
 
+  for (const ac of world.gliders?.gliders ?? []) { const [option] = world.commandOptions(ac); if (option && !ac.pendingClearance && (option.command.kind !== "winch" || !world.gliders!.inTheWay(world, 2600))) world.issue(ac.id, option.command); }
+
   for (const ac of list) {
     const d = distanceToThreshold(world.idx, ac.pos);
     if (ac.controller === "DEP" || ac.pendingClearance) continue;

@@ -139,6 +139,7 @@ const FIELD_WEEKEND: LevelDef = {
   id: "heide-weekend", get name() { return T.level.heideWeekend.name; }, get description() { return T.level.heideWeekend.description; },
   airportId: "edld", startClockMin: 13 * 60 + 30, durationMin: 34, typicalMin: 26, runwayId: "26", wind: { dirDeg: 240, speedKt: 9 },
   maxAircraft: 10, targetMovements: 12, sky: [{ atMin: 0, visibilityM: 16000, rain: 0 }],
+  gliders: [{ callsign: "D-4718", launchesMin: [4], flightMin: 9 }, { callsign: "D-2093", launchesMin: [11.5], flightMin: 8 }],
   flights: [
     light("D-EQHA", "SEP", "dep", 0, "P3"), light("D-EXWN", "SEPL", "arr", .5, "DINSLAKEN"), light("D-MQXB", "UL", "arr", 1.5, "BOTTROP"),
     light("D-MHXK", "UL", "dep", 2.5, "W1"), light("D-GXQT", "MEP", "arr", 4.5, "DORSTEN", ["F26"]), light("D-EWQX", "SEP", "dep", 6, "P1"),
@@ -159,7 +160,20 @@ const FIELD_EAST: LevelDef = {
   ],
 };
 
-export const LEVELS: LevelDef[] = [TUTORIAL, GROUND_SCHOOL, MERGE, HANDOVER, MORNING_RUSH, PEAK, HEAVY, createChallenge(), OPERATIONS, FIELD_LESSON, FIELD_WEEKEND, FIELD_EAST];
+const FIELD_GLIDERS: LevelDef = {
+  id: "heide-gliders", get name() { return T.level.heideGliders.name; }, get description() { return T.level.heideGliders.description; },
+  airportId: "edld", startClockMin: 11 * 60 + 30, durationMin: 32, typicalMin: 24, runwayId: "26", wind: { dirDeg: 255, speedKt: 6 },
+  maxAircraft: 10, targetMovements: 10,
+  gliders: [{ callsign: "D-4718", launchesMin: [1.5, 14.5], flightMin: 7 }, { callsign: "D-2093", launchesMin: [4.5], flightMin: 9 }, { callsign: "D-7350", launchesMin: [8.5], flightMin: 8 }],
+  flights: [
+    light("D-EXDH", "SEP", "dep", 0, "P1"), light("D-MXKA", "UL", "arr", .5, "BOTTROP"), light("D-EQXD", "SEPL", "dep", 2, "P3"),
+    light("D-EXPW", "SEP", "arr", 3.5, "DINSLAKEN"), light("D-MQXP", "UL", "dep", 5.5, "W1"), light("D-EYXP", "SEP", "dep", 8, "P2"),
+    light("D-GXDQ", "MEP", "arr", 8.25, "GLADBECK", ["F26"]), light("D-EXQY", "SEPL", "arr", 10, "DINSLAKEN"), light("D-EWXD", "SEPL", "dep", 11.5, "W2"),
+    light("D-MXPH", "UL", "arr", 12, "BOTTROP"), light("D-EXKD", "SEP", "dep", 14, "P4"),
+  ],
+};
+
+export const LEVELS: LevelDef[] = [TUTORIAL, GROUND_SCHOOL, MERGE, HANDOVER, MORNING_RUSH, PEAK, HEAVY, createChallenge(), OPERATIONS, FIELD_LESSON, FIELD_WEEKEND, FIELD_EAST, FIELD_GLIDERS];
 
 export function getLevel(id: string): LevelDef {
   const lvl = LEVELS.find((l) => l.id === id);

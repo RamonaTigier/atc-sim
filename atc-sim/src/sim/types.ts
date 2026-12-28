@@ -43,7 +43,7 @@ export interface AircraftTypeDef {
   decelKt: number;
   /** For 3D: fuselage length (m) and shape class */
   lengthM: number;
-  shape: "narrow" | "wide" | "turboprop" | "light";
+  shape: "narrow" | "wide" | "turboprop" | "light" | "glider";
   /** Small aircraft: fly lower and slower and stay close to the field */
   light?: { cruiseKt: number; massKg: number; wing: "high" | "low"; engines: 1 | 2; spanM: number };
 }
@@ -154,6 +154,8 @@ export interface AirportDef {
   source?: { attribution: string; url: string; license: string; licenseUrl: string; retrieved?: string };
   /** Without it the airport is drawn by its own model (Kestrel). */
   scenery?: SceneryDef;
+  /** Glider strips beside the runway, the area where gliders stay up, and the yellow warning lights */
+  glider?: { takeoffStrip: { a: Vec2; b: Vec2 }; landingStrip: { a: Vec2; b: Vec2 }; area: { center: Vec2; topM: number }; lights: Vec2[] };
   /** Field elevation (m) */
   elevationM: number;
   /** Tower position and height up to the cab. Optional: without it there is no tower building and the tower view shows the whole field. */
@@ -221,7 +223,12 @@ export interface LevelDef {
    * minutes while the world is created. All other times still count from minute 0.
    */
   handover?: { atMin: number; predecessorUntilMin: number };
+  /** Winch launches at an airfield with glider strips. Not counted as movements. */
+  gliders?: GliderPlanDef[];
 }
+
+/** Launch times in minutes, and how long each flight stays up */
+export interface GliderPlanDef { callsign: string; launchesMin: number[]; flightMin: number }
 
 /** Visibility from 1500 m (dense fog) to 20000 m (clear), rain from 0 to 1. */
 export interface SkyFrame { atMin: number; visibilityM: number; rain: number }
@@ -277,6 +284,7 @@ export interface Aircraft {
   routeCleared: boolean;
   /** Pilot at an uncontrolled airfield, otherwise null */
   pilot: PilotState | null;
+  glider?: GliderState;
   pendingHandoff: { controller: Controller; confirmedAt: number } | null;
   touchdownAt: number | null;
   airHolding: boolean;
@@ -314,6 +322,19 @@ export interface Aircraft {
   spawnedAt: number;
   /** Already counted, prevents double scoring */
   scored: { landed: boolean; departed: boolean };
+}
+
+/** Only gliders have this. `phase` still tells the picture what they look like. */
+export interface GliderState {
+  stage: "queued" | "ready" | "cleared" | "launch" | "soaring" | "circuit" | "landing";
+  since: number;
+  launchesMin: number[];
+  flightMin: number;
+  /** Open question to the player */
+  wants: "light" | "off" | null;
+  askedAt: number;
+  /** Which thermal it uses, so that gliders keep apart */
+  thermal: number;
 }
 
 /** What a pilot without a controller knows and is waiting for */
@@ -367,7 +388,10 @@ export type Command =
   | { kind: "clearance" }
   /** Uncontrolled airfield: runway and wind, or other traffic. Neither is an instruction. */
   | { kind: "fieldInfo" }
-  | { kind: "traffic"; about: string };
+  | { kind: "traffic"; about: string }
+  /** Glider field: warning light on for a launch, and off again once the cable is down */
+  | { kind: "winch" }
+  | { kind: "lightOff" };
 
 export interface CommandOption {
   key: string;

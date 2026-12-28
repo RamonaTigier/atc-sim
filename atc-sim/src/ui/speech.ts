@@ -31,6 +31,8 @@ export function spokenText(text: string): string {
     .replace(/[()]/g, "")
     // Aircraft registrations are spelled out: D-EKLM.
     .replace(/(?<![\p{L}\d])([A-Z])-([A-Z]{4})(?![\p{L}\d])/gu, (_, country: string, rest: string) => spell(country + rest))
+    // Gliders carry digits: D-4718.
+    .replace(/(?<![\p{L}\d])([A-Z])-(\d{4})(?!\d)/gu, (_, country: string, number: string) => `${spell(country)} ${digits(number)}`)
     .replace(/(\d{3})\.(\d+)/g, (_, whole: string, part: string) => `${digits(whole)} ${T.speech.decimal} ${digits(part)}`)
     .replace(/(?<![\p{L}\d])([A-Z]{3})(\d+)/gu, (_, prefix: string, number: string) => `${TELEPHONY[prefix] ?? spell(prefix)} ${digits(number)}`)
     .replace(/(?<![\p{L}\d])([A-Z])(\d*)(?![\p{L}\d])/gu, (_, letter: string, number: string) => `${spell(letter)} ${digits(number)}`.trim())

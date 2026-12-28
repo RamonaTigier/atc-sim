@@ -15,6 +15,7 @@ export function arrivalETA(ac: Aircraft, idx: AirportIndex): number | null {
 
 export function attentionFor(ac: Aircraft, idx: AirportIndex, mode: ControlMode = "standard"): { priority: number; text: string } {
   if (ac.pendingClearance) return { priority: 10, text: T.attention.talking };
+  if (ac.glider) return ac.glider.wants ? { priority: 80, text: ac.glider.wants === "light" ? T.attention.warningLight : T.attention.lightOff } : { priority: 0, text: "" };
   if (ac.pilot) return ac.pilot.requestedAt !== null && !ac.pilot.informed && !ac.pilot.missed ? { priority: 80, text: T.attention.request } : { priority: 0, text: T.attention.pilot };
   if (idx.radio.externalApproach && ac.kind === "arr" && ac.controller === "APP") return { priority: 0, text: T.attention.external };
   if (ac.pendingHandoff) return { priority: 5, text: T.attention.handoffPending(ac.pendingHandoff.controller) };

@@ -362,6 +362,9 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
       return { ok: true, seat: "INFO", radio: T.radio.traffic(other.callsign, Math.max(1, Math.round(distanceToThreshold(idx, other.pos) / 1000)), T.radio.trafficAt[other.phase === "approach" ? "final" : circuitLeg(other) ?? "joining"]) };
     }
 
+    // Glider launches are handled by GliderField, never for powered aircraft.
+    case "winch": case "lightOff": return reject(T.reject.noRequest);
+
     case "holdAir": {
       if (ac.kind !== "arr" || ac.phase !== "arrival" || ac.airHolding) return reject(T.reject.holdAirPhase);
       const radius = 2800;
@@ -447,6 +450,8 @@ export function readbackText(ac: Aircraft, cmd: Command, env: SimEnv): string {
     case "clearance": return reply(T.radio.rbClearance(env.idx.def.departure[0]!, 5000, squawk(ac.callsign)));
     case "fieldInfo": return reply(T.radio.rbFieldInfo(env.idx.runway.id));
     case "traffic": return reply(T.radio.rbTraffic);
+    case "winch": return reply(T.radio.rbLightOn);
+    case "lightOff": return reply(T.radio.rbLightOff);
     case "holdAir": return reply(T.radio.rbHoldAir);
   }
 }
@@ -470,6 +475,8 @@ export function seatOf(cmd: Command): Seat {
       return "DEL";
     case "fieldInfo":
     case "traffic":
+    case "winch":
+    case "lightOff":
       return "INFO";
     default:
       return "APP";

@@ -18,8 +18,8 @@ The 3D view, taxi route planner, airspace sequencing, handoffs and results all s
 - **Safety checks**: runway occupancy, reserved landings, wake separation and departure window margin. Invalid clearances are intercepted with a clear reason.
 - **Runway plan with comparison**: drag arrivals and departures into order and compare expected occupancy and delay. Swaps of flights without a clearance can be previewed without side effects.
 - **Operational events**: runway inspections and gusts are announced. Inspections can be moved into a traffic gap. Crosswind limits depend on runway direction and aircraft type.
-- **Two airports**: the fictional Kestrel and the real airfield Schwarze Heide (EDLD) with its buildings, operations on 08 and 26, a traffic circuit and light aircraft.
-- **12 shifts and seeded challenges**: from a first landing and a dense 14-minute short shift to traffic waves and three arrival streams. The same seed gives the same schedule, best results are stored per seed and rules version.
+- **Two airports**: the fictional Kestrel and the real airfield Schwarze Heide (EDLD) with its buildings, operations on 08 and 26, a traffic circuit, light aircraft and winch-launched gliders.
+- **13 shifts and seeded challenges**: from a first landing and a dense 14-minute short shift to traffic waves and three arrival streams. The same seed gives the same schedule, best results are stored per seed and rules version.
 - **Saved games**: running shifts are saved automatically and continue at exactly the same point.
 - **Results and replay**: rated by volume, safety and delay, with delay causes per flight. Every action can be stepped through and exported as JSON.
 - **Two modes**: "Assisted" handles routine taxiing, "Standard" leaves everything to you.

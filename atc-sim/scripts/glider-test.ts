@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import { AIRPORTS } from "../src/data/airports";
+import { getLevel, LEVELS } from "../src/data/levels";
+import { setLanguage } from "../src/i18n";
+import { isAirborne } from "../src/sim/aircraft";
+import { botTick } from "../src/sim/bot";
+import { LIGHT_OFF_ANSWER_SEC, WINCH_ANSWER_SEC } from "../src/sim/gliders";
+import { recommendedCommand } from "../src/sim/flow";
+import { Rng } from "../src/sim/rng";
+import { restoreShift, saveShift } from "../src/sim/save";
+import { rateShift } from "../src/sim/scoring";
+import type { LevelDef } from "../src/sim/types";
+import { World } from "../src/sim/world";
+import { spokenText } from "../src/ui/speech";
+
+let passed = 0;
+function test(name: string, run: () => void) { setLanguage("de"); run(); passed++; console.log(`✓ ${name}`); }
+const level = getLevel("heide-gliders"), shifts = LEVELS.filter((item) => item.gliders);
+const open = (item: LevelDef = level) => new World(item, { mode: "standard", safetyMode: "guarded" });
+const until = (world: World, done: () => boolean, each?: () => void) => { for (let i = 0; i < 40_000 && !done(); i++) { assert.equal(world.status, "running"); world.step(); each?.(); } assert(done(), "Zustand nicht erreicht"); };
+function finish(world: World, act: (world: World) => void = botTick, each?: () => void) { for (let i = 0; world.status === "running" && i < 40_000; i++) { world.step(); each?.(); if (i % 20 === 0) act(world); } return world; }
+const grade = (world: World) => rateShift(world.score, world.level, "standard", "info").grade;
+
+test("Winde bittet um das Warnlicht, erst danach und nach dem Vorlauf wird gestartet", () => {
+  const world = open(), [glider] = world.gliders!.gliders, state = glider!.glider!;
+  until(world, () => state.wants === "light"); assert.equal(world.gliders!.lightOn, false); assert(world.radio.some((line) => line.callsign === "Winde" && /D-4718 startbereit, erbitten Warnlicht/.test(line.text)));
+  assert.equal(recommendedCommand(world, glider!)?.key, "winch"); assert(world.issue(glider!.id, { kind: "winch" }).ok); assert.equal(world.commandOptions(glider!).length, 0, "Während des Funkspruchs keine zweite Anweisung");
+  until(world, () => world.gliders!.lightOn); const since = world.time; until(world, () => state.stage === "launch"); assert(world.time - since >= 5);
+  until(world, () => state.stage === "soaring"); assert(glider!.altM - 65 > 300 && glider!.altM - 65 < 450); assert.equal(world.issue(glider!.id, { kind: "lightOff" }).ok, false, "Seil fällt noch");
+  until(world, () => state.wants === "off"); assert(world.issue(glider!.id, { kind: "lightOff" }).ok); until(world, () => !world.gliders!.lightOn); assert.equal(world.score.requests, 2);
+});
+
+test("Solange das Warnlicht an ist, startet kein Motorflugzeug", () => {
+  let launches = 0;
+  for (const item of shifts) { const world = open(item), before = new Map<string, string>();
+    finish(world, botTick, () => { for (const ac of world.aircraftList()) { if (before.get(ac.id) === "hold_short" && ac.phase !== "hold_short") { launches++; assert(!world.gliders!.lightOn || world.gliders!.switchedAt >= world.time - .2, `${ac.callsign} startet bei Warnlicht`); } before.set(ac.id, ac.phase); } }); }
+  assert(launches >= 10);
+});
+
+test("Die Winde wartet, bis die Piste frei ist und niemand kurz vor der Landung steht", () => {
+  const world = open(); const stages = new Map<string, string>(); let seen = 0;
+  finish(world, (item) => { for (const ac of item.everyone()) { const option = item.commandOptions(ac)[0]; if (option && !option.disabledReason && !ac.pendingClearance) item.issue(ac.id, option.command); } },
+    () => { for (const ac of world.gliders!.gliders) { const { stage } = ac.glider!; if (stage === "launch" && stages.get(ac.id) !== "launch") { seen++; assert(world.gliders!.lightOn); assert(!world.aircraftList().some((other) => ["lineup", "takeoff", "landing"].includes(other.phase))); } stages.set(ac.id, stage); } });
+  assert.equal(seen, 4);
+});
+
+test("Ohne Antwort schaltet der Startleiter selbst, das kostet Wertung", () => {
+  const world = open(), glider = world.gliders!.gliders[0]!; until(world, () => glider.glider!.wants === "light"); const asked = world.time;
+  until(world, () => world.gliders!.lightOn); assert(Math.abs(world.time - asked - WINCH_ANSWER_SEC) < 2); until(world, () => glider.glider!.wants === "off"); const down = world.time;
+  until(world, () => !world.gliders!.lightOn); assert(Math.abs(world.time - down - LIGHT_OFF_ANSWER_SEC) < 2); assert(world.score.requestsMissed >= 2);
+});
+
+test("Segelflugzeuge bleiben nördlich, halten Abstand und landen auf der eigenen Grasbahn", () => {
+  for (const runwayId of ["26", "08"]) {
+    const world = open({ ...level, id: `nord-${runwayId}`, runwayId, wind: { dirDeg: runwayId === "26" ? 260 : 85, speedKt: 6 }, flights: level.flights.filter((flight) => flight.kind === "dep"), targetMovements: 6, durationMin: 60 }); let landed = 0, closest = Infinity;
+    const strip = AIRPORTS.edld.glider!.landingStrip, line = (x: number) => strip.a.y + (strip.b.y - strip.a.y) * (x - strip.a.x) / (strip.b.x - strip.a.x), last = new Map<string, string>();
+    for (let i = 0; i < 18_000 && world.status === "running"; i++) {
+      world.step(); if (i % 20 === 0) botTick(world); const air = world.everyone().filter(isAirborne);
+      for (const ac of world.gliders!.gliders) {
+        assert([ac.pos.x, ac.pos.y, ac.altM, ac.hdg].every(Number.isFinite)); assert(ac.pos.y > line(ac.pos.x) - 25, `${ac.callsign} zu weit südlich (${Math.round(ac.pos.y)})`); assert(ac.altM >= 64.9 && ac.altM < 1000); assert(Math.hypot(ac.pos.x, ac.pos.y) < 4000);
+        if (ac.glider!.stage === "landing" && last.get(ac.id) !== "landing") { landed++; assert(Math.abs(ac.pos.y - line(ac.pos.x)) < 12, `${ac.callsign} neben der Bahn`); assert(ac.pos.x > strip.b.x - 5 && ac.pos.x < strip.a.x + 5); } last.set(ac.id, ac.glider!.stage);
+        for (const other of air) if (other.id !== ac.id && isAirborne(ac)) closest = Math.min(closest, Math.max(Math.hypot(ac.pos.x - other.pos.x, ac.pos.y - other.pos.y), Math.abs(ac.altM - other.altM) * 3));
+      }
+    }
+    assert(landed >= 1, `${runwayId}: ${landed} Landungen`); assert(closest > 90, `${runwayId}: Abstand ${Math.round(closest)}`);
+  }
+});
+
+for (const item of shifts) test(`${item.id}: gut geführt Note S, ohne Antworten schlechter`, () => {
+  const good = finish(open(item)), idle = finish(open(item), () => {}); assert.equal(good.status, "finished"); assert.equal(good.score.landings + good.score.takeoffs, item.flights.length); assert.equal(grade(good), "S"); assert.equal(idle.status, "finished"); assert(!"SA".includes(grade(idle)));
+});
+
+test("40 zufällige Schichten mit Windenbetrieb laufen ohne Stillstand durch", () => {
+  for (let n = 0; n < 40; n++) {
+    const rng = new Rng(500 + n), east = n % 2 === 1, shake = (spread: number) => (rng.next() - .5) * spread;
+    const flights = level.flights.map((flight) => ({ ...flight, atMin: Math.max(0, flight.atMin + shake(3)), ...(flight.kind === "arr" && (flight.typeId === "MEP" ? { entryFix: east ? "DINSLAKEN" : "GLADBECK", arrivalRoute: [east ? "F08" : "F26"] } : { entryFix: east ? "GLADBECK" : "DINSLAKEN" })) })).sort((a, b) => a.atMin - b.atMin);
+    const world = finish(open({ ...level, id: `winde-${n}`, runwayId: east ? "08" : "26", wind: { dirDeg: east ? 85 : 260, speedKt: 6 }, durationMin: 60, flights, gliders: level.gliders!.map((plan) => ({ ...plan, launchesMin: plan.launchesMin.map((at) => Math.max(0, at + shake(4))) })) }), n % 3 ? botTick : () => {});
+    assert.equal(world.status, "finished", `Schicht ${n}`); assert.equal(world.score.violations, 0); assert.equal(world.score.landings + world.score.takeoffs, flights.length, `Schicht ${n}: nicht alle Flüge fertig`);
+  }
+});
+
+test("Laden setzt einen laufenden Windenstart exakt fort", () => {
+  const world = open(); let i = 0; until(world, () => world.gliders!.gliders.some((ac) => ac.glider!.stage === "launch" && world.time - ac.glider!.since > 15), () => { if (i++ % 20 === 0) botTick(world); });
+  const loaded = restoreShift(JSON.parse(JSON.stringify(saveShift(world, level.id, 1))), level); assert(loaded.ok); assert.equal(loaded.world.gliders!.lightOn, true);
+  assert.deepEqual(loaded.world.gliders!.gliders.map((ac) => [ac.pos, ac.altM, ac.glider]), world.gliders!.gliders.map((ac) => [ac.pos, ac.altM, ac.glider])); finish(world); finish(loaded.world); assert.deepEqual(loaded.world.score, world.score);
+});
+
+test("Andere Schichten bleiben ohne Segelflug, Kennzeichen werden gesprochen", () => {
+  assert.equal(new World(getLevel("morning-rush")).gliders, null); assert.throws(() => new World({ ...getLevel("morning-rush"), gliders: level.gliders }), /keine Bahnen für Segelflug/);
+  assert.match(spokenText("D-4718 startbereit"), /^Delta vier sieben eins acht startbereit/);
+});
+console.log(`\nTests zum Segelflug bestanden: ${passed}`);

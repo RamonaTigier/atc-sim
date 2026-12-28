@@ -206,10 +206,10 @@ export default function App() {
       else if (["F1", "F2", "F3", "F4"].includes(event.key)) { event.preventDefault(); const next = ({ F1: "tower", F2: "follow", F3: "top", F4: "overview" } as const)[event.key as "F1"]; setView(next); sceneRef.current?.setView(next); }
       else if (event.key.toLowerCase() === "n" && !event.repeat) { const next = decisionFlights(world)[0]; if (next) pick(next.id); }
       else if (event.key.toLowerCase() === "v" && !event.repeat && innerWidth > 760) { setFocused((value) => !value); setLayoutEditing(false); setFocusPane(null); }
-      else if (event.key.toLowerCase() === "e" && !event.repeat && !reviewRef.current && world.selectedId && world.status === "running") { const ac = world.aircraft.get(world.selectedId)!; const command = recommendedCommand(world, ac); if (command) issue(command.command); }
+      else if (event.key.toLowerCase() === "e" && !event.repeat && !reviewRef.current && world.selectedId && world.status === "running") { const ac = world.find(world.selectedId)!; const command = recommendedCommand(world, ac); if (command) issue(command.command); }
       else if (event.key === "Tab") {
         if (target.closest("button") && !target.closest(".flights")) return;
-        event.preventDefault(); const aircraft = world.aircraftList(); if (!aircraft.length) return;
+        event.preventDefault(); const aircraft = world.everyone().filter((ac) => ac.glider?.stage !== "queued"); if (!aircraft.length) return;
         const i = aircraft.findIndex((ac) => ac.id === world.selectedId);
         world.select(aircraft[(i + (event.shiftKey ? aircraft.length - 1 : 1)) % aircraft.length]!.id); setSnap(world.snapshot());
       } else if (event.key === "Escape") { world.select(null); setSnap(world.snapshot()); }
@@ -266,7 +266,7 @@ export default function App() {
   function issue(command: Command) {
     const world = activeWorld.current;
     if (!world || reviewRef.current || !world.selectedId) return;
-    const ac = world.aircraft.get(world.selectedId); if (!ac) return;
+    const ac = world.find(world.selectedId); if (!ac) return;
     const result = world.issue(ac.id, command);
     if (!result.ok) { showToast(result.reason, "danger"); audio.cue("alert"); }
     else { showToast(`${T.app.sent(ac.callsign)}${result.warning ? ` · ⚠ ${result.warning}` : ""}`, result.warning ? "warning" : "success"); audio.cue("command"); }

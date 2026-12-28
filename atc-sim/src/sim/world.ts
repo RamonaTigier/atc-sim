@@ -14,6 +14,7 @@ import { RunwayPlanner, type PlanChangeResult } from "./planning";
 import { runwayBlockReason, runwayTraffic, type RunwayUse } from "./runway";
 import { delayReason, emptyDelays } from "./debrief";
 import { botTick } from "./bot";
+import { GliderField } from "./gliders";
 import type { JournalAction, PlanEdit, ReplayRecord } from "./journal";
 import type { AirportSize, Aircraft, Command, CommandOption, CommandResult, ControlMode, LevelDef, MovementReport, RadioLine, SafetyMode, Seat, SimEvent, SimState } from "./types";
 import { stepStations, syncController } from "./pilots";
@@ -35,6 +36,8 @@ export class World implements SimEnv {
   lastRunwayUse: RunwayUse | null = null;
   readonly runwayPlan = new RunwayPlanner();
   readonly operations: OperationsManager;
+  /** Winch launches beside the runway, if this shift has any */
+  readonly gliders: GliderField | null;
 
   time = 0;
   /** Moment the player takes control. Later than 0 only for shifts with a handover. */
@@ -93,6 +96,7 @@ export class World implements SimEnv {
     this.windKt = level.wind.speedKt;
     this.windGustKt = level.wind.speedKt;
     this.operations = new OperationsManager(level);
+    this.gliders = level.gliders?.length ? new GliderField(this.idx, level) : null;
     this.rng = new Rng(level.seed ? challengeSeedHash(level.seed) : level.id.length * 7919 + level.flights.length * 104729);
     this.mode = options.mode ?? "assisted";
     this.startedAt = this.runPredecessor();
@@ -119,6 +123,10 @@ export class World implements SimEnv {
   aircraftList(): Aircraft[] {
     return [...this.aircraft.values()];
   }
+
+  /** Powered traffic and gliders. Rules of the runway only look at `aircraftList`. */
+  everyone(): Aircraft[] { return this.gliders ? [...this.aircraft.values(), ...this.gliders.gliders] : this.aircraftList(); }
+  find(id: string | null): Aircraft | undefined { return id === null ? undefined : this.aircraft.get(id) ?? this.gliders?.gliders.find((ac) => ac.id === id); }
 
   say(seat: Seat, callsign: string, text: string): void {
     const ac = this.aircraftList().find((item) => item.callsign === callsign), station = this.stationFor(seat, ac);
@@ -278,6 +286,7 @@ export class World implements SimEnv {
     this.updateDelays();
     this.flushRadio();
     for (const ac of this.aircraftList()) { if (this.status !== "running") break; ac.lastPos = { ...ac.pos }; completeHandoff(ac, this); stepAircraft(ac, this); completeHandoff(ac, this); if (this.aircraft.has(ac.id)) syncController(ac, this); }
+    this.gliders?.step(this);
     if (this.status === "running" && Math.round(this.time / TICK) % 10 === 0) stepStations(this);
     this.checkCollisions();
     if (this.status !== "running") return;
@@ -355,7 +364,7 @@ export class World implements SimEnv {
   }
 
   private flushRadio(): void {
-    for (const ac of this.aircraftList()) {
+    for (const ac of this.everyone()) {
       const p = ac.pendingClearance;
       if (!p) continue;
       const urgent = ["goAround", "cancelLanding", "hold"].includes(p.command.kind);
@@ -369,7 +378,7 @@ export class World implements SimEnv {
       }
       if (this.time >= p.commitAt - 1e-6) {
         ac.pendingClearance = null;
-        const result = executeCommand(this, ac, p.command);
+        const result = ac.glider ? this.gliders!.command(ac.id, p.command, this, true) : executeCommand(this, ac, p.command);
         if (!result.ok) { this.systemLine(T.event.notExecuted(ac.callsign, result.reason)); this.notify(`${ac.callsign}: ${result.reason}`, "danger"); }
         else if (result.warning) this.notify(`${ac.callsign}: ${result.warning}`, "warn");
       }
@@ -451,16 +460,16 @@ export class World implements SimEnv {
   }
 
   commandOptions(ac: Aircraft): CommandOption[] {
-    return availableCommands(ac, this);
+    return ac.glider ? this.gliders!.options(ac.id) : availableCommands(ac, this);
   }
 
   issue(acId: string, cmd: Command): CommandResult {
     if (this.status !== "running") return { ok: false, reason: T.reject.shiftOver };
-    const ac = this.aircraft.get(acId);
+    const ac = this.find(acId);
     if (!ac) return { ok: false, reason: T.reject.noAircraft };
     if (ac.pendingClearance) return { ok: false, reason: T.reject.talking };
     const reason = this.notMine(ac, cmd); if (reason) return { ok: false, reason };
-    const result = previewCommand(this, ac, cmd);
+    const result = ac.glider ? this.gliders!.command(ac.id, cmd, this, false) : previewCommand(this, ac, cmd);
     if (result.ok) {
       if (this.recording) this.journal.push({ tick: Math.round(this.time / TICK), aircraftId: acId, callsign: ac.callsign, kind: "command", command: structuredClone(cmd) });
       const seat = result.seat ?? seatOf(cmd);
@@ -478,6 +487,7 @@ export class World implements SimEnv {
 
   /** Instructions need a controller. At an airfield there is none, and an external approach unit keeps its arrivals. */
   private notMine(ac: Aircraft, cmd: Command): string | undefined {
+    if (ac.glider) return undefined;
     const informing = cmd.kind === "fieldInfo" || cmd.kind === "traffic", { radio } = this.idx;
     if (radio.service === "info") return informing ? undefined : T.reject.noControl;
     if (informing) return T.reject.infoOnly;
@@ -493,7 +503,7 @@ export class World implements SimEnv {
   }
 
   select(id: string | null): void {
-    this.selectedId = id !== null && this.aircraft.has(id) ? id : null;
+    this.selectedId = this.find(id) ? id : null;
   }
 
   exportReplay(): ReplayRecord {
@@ -501,10 +511,10 @@ export class World implements SimEnv {
   }
 
   snapshot(): SimState {
-    const aircraft = this.aircraftList().map((a) => {
+    const aircraft = this.everyone().map((a) => {
       const route = a.route ? makeRoute(a.route.points.map((p) => ({ ...p }))) : null;
       if (route && a.route) route.minS = a.route.minS;
-      return { ...a, pendingClearance: a.pendingClearance ? structuredClone(a.pendingClearance) : null, pendingHandoff: a.pendingHandoff ? { ...a.pendingHandoff } : null, pos: { ...a.pos }, lastPos: { ...a.lastPos }, pilot: a.pilot ? { ...a.pilot, known: [...a.pilot.known] } : null, scored: { ...a.scored }, approach: a.approach ? { ...a.approach } : null, route };
+      return { ...a, pendingClearance: a.pendingClearance ? structuredClone(a.pendingClearance) : null, pendingHandoff: a.pendingHandoff ? { ...a.pendingHandoff } : null, pos: { ...a.pos }, lastPos: { ...a.lastPos }, pilot: a.pilot ? { ...a.pilot, known: [...a.pilot.known] } : null, scored: { ...a.scored }, ...(a.glider && { glider: { ...a.glider } }), approach: a.approach ? { ...a.approach } : null, route };
     });
     return {
       time: this.time,

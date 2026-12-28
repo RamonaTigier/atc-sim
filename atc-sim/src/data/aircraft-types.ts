@@ -54,6 +54,11 @@ export const AIRCRAFT_TYPES: Record<string, AircraftTypeDef> = {
     vappKt: 82, rotationKt: 74, climbFpm: 1100, descentFpm: 900,
     accelKt: 1.6, decelKt: 1.4, lengthM: 8.8, shape: "light", light: { cruiseKt: 130, massKg: 2100, wing: "low", engines: 2, spanM: 11.9 },
   },
+  GLD: {
+    id: "GLD", get name() { return T.aircraft.GLD; }, wake: "L",
+    vappKt: 45, rotationKt: 40, climbFpm: 300, descentFpm: 180,
+    accelKt: 1, decelKt: 1, lengthM: 6.8, shape: "glider",
+  },
 };
 
 export function getType(id: string): AircraftTypeDef {

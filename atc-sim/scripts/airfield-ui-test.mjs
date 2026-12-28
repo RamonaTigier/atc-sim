@@ -43,6 +43,15 @@ try {
   }
   console.log("✓ 26 und 08: Blick aus dem Turm, Turmmodell von außen, aktive Piste richtig angezeigt");
 
+  // Winch launch: request, light on by the player, picture, cable, light off
+  await page.goto(`${base}/?level=heide-gliders&mode=standard&fast=100&bot=0&lite=1&view=overview`); await page.waitForSelector(".topbar"); await watch(); await page.waitForFunction(() => window.scene);
+  const glider = () => page.evaluate(() => { const { world, scene } = window.scene, lights = scene.getObjectByName("warning-lights"), ac = world.gliders.gliders[0]; return { on: world.gliders.lightOn, stage: ac.glider.stage, wants: ac.glider.wants, lamps: lights.geometry.attributes.position.count, cable: scene.getObjectByName("winch-cable").visible, winch: !!scene.getObjectByName("winch"), meshes: window.scene.meshes.size }; });
+  const before = await glider(); assert.deepEqual([before.on, before.stage, before.wants, before.lamps, before.winch], [false, "ready", "light", 2, true]);
+  await page.evaluate(() => [...document.querySelectorAll(".row")].find((row) => row.textContent.includes("D-4718")).click()); await page.waitForSelector(".recommended-command"); assert.match(await text(".recommended-command"), /Warnlicht einschalten/); assert.match(await text(".strip"), /sperrt alle Motorstarts/); await page.screenshot({ path: ".tmp/glider-request.png" });
+  await page.keyboard.press("4"); await page.keyboard.press("e"); await page.waitForSelector(".warning-light", { timeout: 20000 }); await page.waitForFunction(() => window.scene.scene.getObjectByName("winch-cable").visible, { timeout: 40000 }); await page.screenshot({ path: ".tmp/glider-launch.png" });
+  await page.waitForFunction(() => /Warnlicht ausschalten/.test(document.querySelector(".recommended-command")?.textContent ?? ""), { timeout: 60000 }); assert.equal((await glider()).cable, false); await page.keyboard.press("e"); await page.waitForFunction(() => !document.querySelector(".warning-light"), { timeout: 20000 }); assert.equal((await glider()).stage, "soaring");
+  console.log("✓ Windenstart: Bitte, Warnlicht an, Seil im Bild, Warnlicht aus");
+
   await page.setViewport({ width: 390, height: 844 }); await page.goto(`${base}/?level=heide-weekend&fast=300&bot=1&lite=1&paused=1`); await page.waitForSelector(".topbar"); await settle(); assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert(await visible(".scene-caption a"), "Quelle auch auf dem Handy sichtbar"); await page.screenshot({ path: ".tmp/airfield-phone.png" });
   await page.setViewport({ width: 1280, height: 720 }); await page.goto(`${base}/?level=heide-weekend&lang=en&lite=1&paused=1`); await page.waitForSelector(".topbar"); assert.match(await text(".scene-caption"), /OpenStreetMap contributors/); console.log("✓ Handy ohne Querlauf, englische Oberfläche mit Quelle");
   assert.deepEqual(errors, []); console.log("\nBrowsertest Schwarze Heide bestanden");
