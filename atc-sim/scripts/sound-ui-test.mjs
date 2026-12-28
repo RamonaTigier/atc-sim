@@ -55,7 +55,7 @@ try {
   console.log("✓ Eigene Stimme: Auswahl spricht zur Probe und bleibt gespeichert");
   console.log("✓ Lautstärken wirken, bleiben gespeichert, Escape schließt die Optionen");
 
-  await page.click(".options-head .primary"); await page.click(".entry-tutorials"); await clickText(page, ".start-modal .primary", "Schicht"); await page.waitForSelector(".pause-banner");
+  await page.click(".options-head .primary"); await page.click(".entry-classic"); await clickText(page, ".start-modal .primary", "Schicht"); await page.waitForSelector(".pause-banner");
   await page.keyboard.press("n"); await page.waitForSelector(".recommended-command"); await page.keyboard.press("e");
   await new Promise((resolve) => setTimeout(resolve, 600)); assert.equal((await spoken(page)).length, 0, "In der Pause wird nicht gesprochen");
   await page.keyboard.press("Space"); await page.waitForFunction(() => window.spoken.at(-1)?.state === "speaking");
@@ -100,7 +100,7 @@ try {
 
   page = await open([]); await page.waitForSelector(".options-modal"); await page.click(".sound-switch button");
   assert.match(await page.$eval(".option-sound", (el) => el.textContent), /keine deutsche Stimme/); await page.keyboard.press("Escape");
-  await page.click(".entry-tutorials"); await clickText(page, ".start-modal .primary", "Schicht"); await page.waitForSelector(".pause-banner"); await page.keyboard.press("n"); await page.keyboard.press("e"); await page.keyboard.press("Space");
+  await page.click(".entry-classic"); await clickText(page, ".start-modal .primary", "Schicht"); await page.waitForSelector(".pause-banner"); await page.keyboard.press("n"); await page.keyboard.press("e"); await page.keyboard.press("Space");
   await page.waitForFunction(() => document.querySelector(".radio-body")?.textContent.includes("PILOT"), { timeout: 20000 });
   assert.equal((await spoken(page)).length, 0);
   await page.setViewport({ width: 390, height: 844 }); await page.goto(`${base}/?menu=options&lite=1`); await page.waitForSelector(".options-modal");

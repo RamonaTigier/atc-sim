@@ -1,6 +1,6 @@
 import { radioFor, type RadioPlan } from "./frequencies";
 import type { AirportDef, AirportSize, FixDef, RunwayDef, StandDef, TaxiNodeDef } from "./types";
-import { GLIDE_SLOPE, kt, norm360 } from "./units";
+import { GLIDE_SLOPE, ft, kt, norm360 } from "./units";
 import { bearing, dist, dot, fromBearing, sub, type Vec2 } from "./vec";
 import { T } from "../i18n";
 
@@ -126,6 +126,9 @@ export function glideAltM(idx: AirportIndex, pos: Vec2): number {
   const beforeThreshold = -alongRunway(idx, pos);
   return idx.def.elevationM + (beforeThreshold >= 0 ? 15 + beforeThreshold * GLIDE_SLOPE : 15 * Math.max(0, 1 + beforeThreshold / 250) ** 2);
 }
+
+/** Heights small aircraft use, in feet above sea level in the lowlands. Fields higher up lift them, so that everybody keeps the same room above the ground. */
+export const lightAltM = (def: AirportDef, altFt: number): number => ft(altFt) + Math.max(0, def.elevationM - 150);
 
 export function nodePos(idx: AirportIndex, id: string): Vec2 {
   const n = idx.nodes.get(id);

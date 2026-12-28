@@ -1,3 +1,4 @@
+import { reducedMotion } from "../access";
 import * as THREE from "three";
 import type { Aircraft } from "../sim/types";
 import type { World } from "../sim/world";
@@ -9,14 +10,14 @@ const RED = [1, .16, .12], GREEN = [.2, 1, .55], WHITE = [1, .97, .9], WARM = [1
 
 export interface Lamp { /** Along the fuselage, sideways to the right, up; in metres. */ at: [number, number, number]; color: number[]; sizePx: number; strength: number; /** Only visible from ahead, like a headlight. */ beam?: boolean }
 
-/** Which lights are on. Follows real practice: beacon with engines running, strobes on the runway and in the air. */
-export function lampsFor(ac: Pick<Aircraft, "phase" | "lengthM" | "takeoffPending">, aglM: number, time: number, dark: number): Lamp[] {
+/** Which lights are on (`steadyLights`: nothing flashes). Follows real practice: beacon with engines running, strobes on the runway and in the air. */
+export function lampsFor(ac: Pick<Aircraft, "phase" | "lengthM" | "takeoffPending">, aglM: number, time: number, dark: number, steadyLights = false): Lamp[] {
   if (ac.phase === "parked" || ac.phase === "done") return [];
   const span = ac.lengthM * .46, airborne = ["arrival", "approach", "departure"].includes(ac.phase), runway = ["lineup", "takeoff", "landing"].includes(ac.phase);
   const steady = .3 + .7 * dark, lamps: Lamp[] = [
     { at: [-ac.lengthM * .15, -span, 3], color: RED, sizePx: 5, strength: steady }, { at: [-ac.lengthM * .15, span, 3], color: GREEN, sizePx: 5, strength: steady }, { at: [-ac.lengthM * .5, 0, 4], color: WHITE, sizePx: 4, strength: steady * .8 }];
-  if (Math.sin(time * 5) > .7) lamps.push({ at: [0, 0, ac.lengthM > 60 ? 10 : 7], color: RED, sizePx: 11, strength: .7 + .3 * dark });
-  if ((airborne || runway) && time % 1.2 < .1) for (const side of [-1, 1]) lamps.push({ at: [-ac.lengthM * .15, side * span, 3], color: WHITE, sizePx: 15, strength: 1 });
+  if (steadyLights || Math.sin(time * 5) > .7) lamps.push({ at: [0, 0, ac.lengthM > 60 ? 10 : 7], color: RED, sizePx: 11, strength: .7 + .3 * dark });
+  if ((airborne || runway) && !steadyLights && time % 1.2 < .1) for (const side of [-1, 1]) lamps.push({ at: [-ac.lengthM * .15, side * span, 3], color: WHITE, sizePx: 15, strength: 1 });
   if (ac.phase === "approach" || ac.phase === "landing" || ac.phase === "takeoff" || ac.phase === "lineup" && ac.takeoffPending || airborne && aglM < 3000) lamps.push({ at: [ac.lengthM * .3, 0, 2.5], color: WARM, sizePx: 26, strength: 1, beam: true });
   else if (ac.phase === "taxi_out" || ac.phase === "taxi_in") lamps.push({ at: [ac.lengthM * .36, 0, 1.6], color: WARM, sizePx: 12, strength: .4 + .4 * dark, beam: true });
   // The offsets above fit an airliner. A small aircraft is lower and closer to the ground.
@@ -61,7 +62,7 @@ export class AircraftLights {
       const mesh = meshes.get(ac.id); if (!mesh) continue;
       mesh.updateMatrixWorld();
       const heading = ac.hdg * Math.PI / 180;
-      for (const lamp of lampsFor(ac, ac.altM - elevation, world.time, dark)) {
+      for (const lamp of lampsFor(ac, ac.altM - elevation, world.time, dark, reducedMotion())) {
         if (count >= MAX_LIGHTS) break;
         // The model points along +x, its right wing along +z.
         const p = this.tmp.set(lamp.at[0], lamp.at[2], lamp.at[1]).applyMatrix4(mesh.matrixWorld);

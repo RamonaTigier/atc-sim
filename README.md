@@ -12,6 +12,18 @@
 
 ![Spielansicht von Final Vector](docs/screenshot.png)
 
+## Hommage an starlake4G
+
+> “The King is dead, long live the King!”  
+> „Der König ist tot, es lebe der König!“  
+> « Le roi est mort, vive le roi ! »
+>
+> **Bye, bye, Kestrel International. Welcome to Kestrel Airpark, 1T7.**
+
+Kestrel International gab es nie auf einer Karte. starlake4G hat den Flughafen erfunden: eine Piste, sechs Parkpositionen und die Idee, dass ein Browser für einen ganzen Tower reicht. Ohne ihn gäbe es Final Vector nicht.
+
+Seit Version 0.3.0 führt der Name an einen echten Ort, Kestrel Airpark in Texas (FAA-Kürzel 1T7). Dort steht neben der Piste „STARLAKE4G“ im Gras, ein Klick führt zum [Original](https://github.com/starlake4G/atc-sim). Der alte Flughafen bleibt als „Kestrel Klassik“ im Hauptmenü spielbar. Danke, starlake4G!
+
 ## Über diesen Fork
 
 Dieses Projekt ist ein eigenständig gepflegter Fork von [starlake4G/atc-sim](https://github.com/starlake4G/atc-sim). Aufbau, Umfang und Funktionen wurden wesentlich verändert, die Entwicklung läuft unabhängig vom ursprünglichen Projekt.
@@ -24,9 +36,11 @@ Die ursprüngliche MIT-Lizenz und alle Urheberrechtsvermerke bleiben erhalten.
 - **Sicherheitsprüfungen**: Pistenbelegung, reservierte Landungen, Wirbelschleppen-Abstand und Reserve im Startfenster. Unzulässige Freigaben werden abgefangen und mit Grund erklärt.
 - **Pistenplan mit Vergleich**: Reihenfolge von Anflügen und Abflügen durch Ziehen ändern, voraussichtliche Belegung und Verspätung vergleichen. Noch nicht freigegebene Flüge lassen sich folgenlos probeweise tauschen.
 - **Betriebsereignisse**: Pistenkontrollen und Böen werden angekündigt. Kontrollen kannst du in eine Lücke vorziehen. Seitenwindgrenzen hängen von Pistenrichtung und Flugzeugtyp ab.
-- **Zwei Plätze**: der erfundene Flughafen Kestrel und der echte Flugplatz Schwarze Heide (EDLD) mit seinen Gebäuden, Betrieb auf 08 und 26, Platzrunde, Kleinflugzeugen, Segelflug an der Winde, Hubschraubern und Fallschirmspringern. Betriebszeiten, Voranmeldung und Lärmschutz entscheiden mit.
+- **Zwei echte Plätze**: Kestrel Airpark in Texas (K1T7), ein Wohnflugplatz mit Hallen am Rollweg, und Schwarze Heide (EDLD) mit seinen Gebäuden, Betrieb auf 08 und 26, Platzrunde, Kleinflugzeugen, Segelflug an der Winde, Hubschraubern und Fallschirmspringern. Betriebszeiten, Voranmeldung und Lärmschutz entscheiden mit.
 - **Eigenes Szenario**: Im Offenen Sektor Flugplatz, Uhrzeit, Verkehr, Wind und Sicht selbst einstellen. Gleicher Code bedeutet gleicher Flugplan.
-- **18 Schichten und Seed-Modus**: von der ersten Landung über eine dichte Kurzschicht von etwa 14 Minuten bis zu Verkehrswellen und drei Anflugströmen. Gleicher Seed bedeutet gleicher Flugplan, Bestwerte werden je Seed und Regelversion gespeichert.
+- **Kestrel Klassik**: Der erfundene Flughafen des ursprünglichen Spiels hat mit Übungen und Schichten einen eigenen Menüpunkt.
+- **18 Schichten und Seed-Modus auf jedem Platz**: von der ersten Landung über eine dichte Kurzschicht von etwa 14 Minuten bis zu Verkehrswellen und drei Anflugströmen. Gleicher Seed bedeutet gleicher Flugplan, Bestwerte werden je Seed und Regelversion gespeichert.
+- **Barrierefreiheit**: Farbschemata dunkel, hell und mit hohem Kontrast, Schriftgröße bis 150 %, weniger Bewegung, Bedienung per Tastatur, Funk für Screenreader. [Stand und Grenzen](docs/BARRIEREFREIHEIT.md).
 - **Spielstände**: Laufende Schichten werden automatisch gespeichert und gehen an exakt derselben Stelle weiter. Als Datei lässt sich alles sichern und auf einen anderen PC mitnehmen.
 - **Auswertung und Wiederholung**: Bewertung nach Umfang, Sicherheit und Verspätung, Verspätungsgründe je Flug, jede Aktion einzeln abspielbar und als JSON exportierbar.
 - **Zwei Modi**: „Mit Hilfe“ erledigt normales Rollen automatisch, „Standard“ überlässt dir alles.

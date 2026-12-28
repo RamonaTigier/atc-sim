@@ -24,10 +24,12 @@ Als Ausgangspunkt dauert eine Schicht etwa 6–10 reale Minuten, mit Pause, Zeit
 | Darstellung | Flugzeuge mit Größenunterschieden, Fahrwerk, Licht und Lage, Beläge, Tag- und Abendstimmung | Eigener Charakter des Flughafens, Material und Detailtiefe; Bodendienste hängen kaum am echten Zustand |
 | Ton | Signale, Funkstimmen mit Auswahl, Triebwerke, Umgebung nach Kamerahöhe, Lautstärken (seit 0.2.2) | Feinabstimmung nach Gehör |
 | Funk | Funkbetrieb nach Flughafengröße, ATIS, Delivery, Info-Platz (seit 0.2.4) | Flughafen mit mehreren Turmfrequenzen |
-| Flugplätze | Kestrel und seit 0.2.5 Schwarze Heide (EDLD) mit echten Umrissen, Betrieb auf 08 und 26, Kleinflugzeuge, seit 0.2.6 Platzrunde, seit 0.2.7 Segelflug mit Warnlicht, seit 0.2.8 Betriebszeiten, Lärmschutz, Hubschrauber, Fallschirmspringer und Nachtflug. Geometrie und Stammdaten weiterer Plätze holt `npm run airport:fetch` | Weitere echte Flugplätze; Umgebung (Wald, Wasser, Straßen), Höhendaten und Wetter im Abruf |
+| Flugplätze | Seit 0.3.0 Kestrel Airpark (K1T7), das erfundene Kestrel unter „Kestrel Klassik“, seit 0.2.5 Schwarze Heide (EDLD) mit echten Umrissen, Betrieb auf 08 und 26, Kleinflugzeuge, seit 0.2.6 Platzrunde, seit 0.2.7 Segelflug mit Warnlicht, seit 0.2.8 Betriebszeiten, Lärmschutz, Hubschrauber, Fallschirmspringer und Nachtflug. Geometrie und Stammdaten weiterer Plätze holt `npm run airport:fetch` | Weitere echte Flugplätze; Umgebung (Wald, Wasser, Straßen), Höhendaten und Wetter im Abruf |
 | Spielstand als Datei | Herunterladen und Laden mit Prüfung und Rückfrage, eigener Schlüssel, ZIP für itch.io (seit 0.2.12) | Karriere |
 | Menü und Umgebung | Splashscreen, Hauptmenü, eigenes Szenario, Optionen, Umgebung aus OpenStreetMap (seit 0.2.10) | Karriere, Gelände |
 | Sicht | Turmblick, Flugzeuglichter, Dunst, Nebel und Regen (seit 0.2.3), Sicht wirkt auf Abstände, Landungen und Entscheidungen (seit 0.2.9) | Echtes Wetter |
+| Barrierefreiheit | Farbschemata, Schriftgröße, weniger Bewegung, Tastatur, Funk für Screenreader (seit 0.3.0) | Test mit Screenreader und Betroffenen |
+| Seed-Modus | Auf allen Plätzen im Offenen Sektor (seit 0.3.0) | In der Karriere, Highscoreliste zum Vergleich der Lotsen, Punktevergabe noch zu besprechen |
 | Prüfung | 108 Logiktests aus der letzten Runde, Browserabläufe und Build bestanden | Zu wenig Belege zu Erstverständnis, Tempo und Lust auf mehr |
 
 ## 3. Phase 1: eine vollständige, leicht lernbare Schicht

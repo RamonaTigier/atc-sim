@@ -20,7 +20,7 @@ const text = (selector) => page.$eval(selector, (el) => el.textContent);
 const card = async (label) => { for (const element of await page.$$(".card")) if ((await element.evaluate((el) => el.textContent)).includes(label)) { await element.click(); return; } throw new Error(`Nicht gefunden: ${label}`); };
 const visible = (selector) => page.$eval(selector, (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; });
 try {
-  await page.goto(`${base}/?menu=sector&lite=1`); await page.waitForSelector(".cards"); assert.equal(await page.$(".data-credit"), null);
+  await page.goto(`${base}/?menu=classic&lite=1`); await page.waitForSelector(".cards"); assert.equal(await page.$(".data-credit"), null); await page.goto(`${base}/?menu=sector&lite=1`); await page.waitForSelector(".cards");
   for (const [width, height] of [[1440, 900], [1280, 720], [390, 844]]) {
     await page.setViewport({ width, height }); await page.click("[data-airport=edld]"); await card("Schwarze Heide · Wochenende"); await page.waitForSelector(".data-credit"); await page.screenshot({ path: `.tmp/airfield-menu-${width}.png` });
     assert(await visible(".start-modal > .primary"), `Startknopf im Bild bei ${width}×${height}`); assert(await page.$eval(".start-modal", (el) => el.scrollWidth <= el.clientWidth + 1));

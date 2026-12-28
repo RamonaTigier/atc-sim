@@ -56,11 +56,11 @@ try {
   console.log("✓ Regen und Dunst vom Turm aus, Ansicht von oben bleibt klar");
 
   // Same airport without a tower in its data.
-  await page.goto(`${base}/?menu=sector&lite=1`); await page.waitForSelector(".cards"); await watch();
+  await page.goto(`${base}/?menu=classic&lite=1`); await page.waitForSelector(".cards"); await watch();
   await page.evaluate(async () => { const { AIRPORTS } = await import("/src/data/airports/index.ts"); delete AIRPORTS.kestrel.tower; });
   await page.click(".start-modal > .primary"); await page.waitForSelector(".topbar"); await page.waitForFunction(() => window.scene); await settle();
   const none = await camera(); assert.deepEqual(none.position, [1080, 560, 840]); assert(!none.seated && none.tower === null);
-  assert.deepEqual(await views(), ["Turm", "Verfolgen", "Von oben"]);
+  assert.deepEqual(await views(), ["Überblick", "Verfolgen", "Von oben"]);
   console.log("✓ Ohne Turmposition zeigt „Turm“ wie bisher den ganzen Flughafen");
 
   await page.reload(); await page.setViewport({ width: 390, height: 844 }); await page.goto(`${base}/?level=morning-rush&fast=300&bot=1&lite=1&paused=1`); await page.waitForSelector(".topbar"); await settle();

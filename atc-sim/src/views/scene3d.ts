@@ -3,7 +3,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { VisitorModel } from "./visitor-model";
 import { makeAircraftMesh, updateAircraftModel } from "./aircraft-model";
 import { buildAirportModel } from "./airport-model";
-import { buildAirfieldModel } from "./airfield-model";
+import { TRIBUTE, buildAirfieldModel } from "./airfield-model";
 import type { World } from "../sim/world";
 import { toFt, toKt } from "../sim/units";
 import { AircraftLights } from "./aircraft-lights";
@@ -197,6 +197,7 @@ export class Scene3D {
   }
 
   private airportModel: THREE.Group | null = null;
+  private tribute: THREE.Object3D | null = null;
   private surroundings: THREE.Group | null = null;
 
   /** The map arrives later than the first picture, so the airport is built again without the drawn woods. */
@@ -212,6 +213,7 @@ export class Scene3D {
     const airport = this.airportModel = this.small ? buildAirfieldModel(this.world.idx, this.period, detailed, !!this.surroundings) : buildAirportModel(this.world.idx, this.period, detailed);
     this.towerModel = airport.getObjectByName("tower") ?? null;
     this.halos = (airport.getObjectByName("lamp-halos") as THREE.Points | undefined)?.material as THREE.PointsMaterial ?? null;
+    this.tribute = airport.getObjectByName(TRIBUTE) ?? null;
     this.scene.add(airport);
   }
 
@@ -239,6 +241,11 @@ export class Scene3D {
       this.controls.enabled = true;
       // With winch launches the strips north of the runway belong into the picture.
       if (this.world.gliders) { this.camera.position.set(640, 400, -760); this.controls.target.set(290, 0, wz(-10)); }
+      else if (this.world.idx.def.tribute) {
+        // From the side on which the lettering can be read, with all of it in the picture.
+        const { pos, hdg } = this.world.idx.def.tribute, a = hdg * Math.PI / 180, x = pos.x * .4, y = pos.y * .4;
+        this.camera.position.set(x - Math.sin(a) * 440, 220, wz(y - Math.cos(a) * 440)); this.controls.target.set(x, 0, wz(y));
+      }
       else if (this.small) { this.camera.position.set(330, 200, -300); this.controls.target.set(-20, 0, wz(-95)); }
       else { this.camera.position.set(1080, 560, 840); this.controls.target.set(140, 0, wz(120)); }
     } else if (view === "top") {
@@ -289,6 +296,8 @@ export class Scene3D {
   /** Dragging turns the head, the wheel or two fingers work like binoculars. Active only in the tower. */
   private listenForLook(): void {
     const canvas = this.renderer.domElement, options = { signal: this.lookEvents.signal };
+    // Shows that the lettering in the grass is a link.
+    if (this.tribute) canvas.addEventListener("pointermove", (event) => { const over = !event.buttons && !!this.tribute && this.aim(event).ray.intersectObject(this.tribute).length > 0; canvas.style.cursor = over ? "pointer" : ""; canvas.title = over ? this.world.idx.def.tribute!.url : ""; }, options);
     canvas.addEventListener("pointerdown", (event) => { if (this.seated) { this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY }); canvas.setPointerCapture(event.pointerId); } }, options);
     canvas.addEventListener("pointermove", (event) => {
       const last = this.pointers.get(event.pointerId); if (!this.seated || !last) return;
@@ -329,15 +338,14 @@ export class Scene3D {
     this.camera.updateProjectionMatrix();
   }
 
+  private aim(e: MouseEvent): { ndc: THREE.Vector2; ray: THREE.Raycaster } {
+    const rect = this.renderer.domElement.getBoundingClientRect(), ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1), ray = new THREE.Raycaster();
+    ray.setFromCamera(ndc, this.camera); return { ndc, ray };
+  }
+
   private handleClick(e: MouseEvent): void {
     if (Math.hypot(e.clientX - this.pointerStart.x, e.clientY - this.pointerStart.y) > 5) return;
-    const rect = this.renderer.domElement.getBoundingClientRect();
-    const ndc = new THREE.Vector2(
-      ((e.clientX - rect.left) / rect.width) * 2 - 1,
-      -((e.clientY - rect.top) / rect.height) * 2 + 1,
-    );
-    const ray = new THREE.Raycaster();
-    ray.setFromCamera(ndc, this.camera);
+    const rect = this.renderer.domElement.getBoundingClientRect(), { ndc, ray } = this.aim(e);
     const hits = ray.intersectObjects(this.aircraftLayer.children, true);
     if (hits.length === 0) {
       // Distant aircraft are only a few pixels wide, so a near miss counts too.
@@ -347,6 +355,8 @@ export class Scene3D {
         const distance = Math.hypot((this.tmp.x - ndc.x) * rect.width / 2, (this.tmp.y - ndc.y) * rect.height / 2);
         if (distance < best) { best = distance; nearest = id; }
       }
+      // Aircraft come first, the lettering in the grass is only a link.
+      if (!nearest && this.tribute && ray.intersectObject(this.tribute).length) { window.open(this.world.idx.def.tribute!.url, "_blank", "noopener,noreferrer"); return; }
       this.onSelect(nearest);
       return;
     }

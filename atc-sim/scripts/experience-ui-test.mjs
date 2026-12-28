@@ -17,7 +17,7 @@ const pause = async () => { const label = await page.$$eval(".topbar button", (b
 mkdirSync(".tmp", { recursive: true });
 try {
   if (!process.argv.includes("--mobile-only")) {
-  await page.goto(`${base}/?menu=sector&lite=1`); await wait(".cards");
+  await page.goto(`${base}/?menu=classic&lite=1`); await wait(".cards");
   await clickText(".card", "Drei Ströme");
   for (const [width, height] of [[1280, 720], [1024, 768]]) {
     await page.setViewport({ width, height }); await settle();

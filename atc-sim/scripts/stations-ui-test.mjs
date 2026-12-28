@@ -18,8 +18,8 @@ const clickText = async (selector, label) => { for (const element of await page.
 const shift = async (radio, level = "morning-rush", fast = 0) => { await page.goto(`${base}/?level=${level}&mode=standard&lite=1&radio=${radio}${fast ? `&fast=${fast}` : ""}`); await page.waitForSelector(".topbar"); };
 const fits = () => page.evaluate(() => [".flights", ".radio", ".strip"].every((selector) => { const el = document.querySelector(selector); return !el || el.scrollWidth <= el.clientWidth + 1; }));
 try {
-  await page.goto(`${base}/?menu=tutorials&lite=1`); await page.waitForSelector(".cards");
-  assert.equal(await page.$eval("#radio-plan", (el) => el.disabled), true); await page.goto(`${base}/?menu=sector&lite=1`); await page.waitForSelector(".cards"); await clickText(".card", "Morgenverkehr");
+  await page.goto(`${base}/?menu=classic&lite=1`); await page.waitForSelector(".cards");
+  assert.equal(await page.$eval("#radio-plan", (el) => el.disabled), true); await page.goto(`${base}/?menu=classic&lite=1`); await page.waitForSelector(".cards"); await clickText(".card", "Morgenverkehr");
   assert.equal(await page.$$eval("#radio-plan option", (options) => options.length), 5); await page.select("#radio-plan", "airfield"); assert.match(await text(".radio-picker p"), /keine Freigaben/);
   await page.screenshot({ path: ".tmp/stations-menu.png" });
   for (const [width, height] of [[1280, 720], [390, 844]]) { await page.setViewport({ width, height }); assert(await page.$eval(".start-modal", (el) => el.scrollWidth <= el.clientWidth + 1)); await page.screenshot({ path: `.tmp/stations-menu-${width}.png` }); }

@@ -35,6 +35,18 @@ function solarMaterial(): THREE.MeshStandardMaterial {
 }
 
 /** Draws an airport from its scenery data: real outlines, no assumptions about the layout. With `mapped` the drawn woods and fields give way to the loaded map. */
+/** Lettering in the grass: lighter, freshly mown letters with a thin chalk edge. Named, so that a click can find it. */
+export const TRIBUTE = "tribute";
+function tributeModel({ text, note, pos, hdg, widthM }: NonNullable<AirportIndex["def"]["tribute"]>): THREE.Mesh {
+  const canvas = document.createElement("canvas"); canvas.width = 2048; canvas.height = 280; const g = canvas.getContext("2d")!;
+  g.textAlign = "center"; g.textBaseline = "alphabetic"; g.lineJoin = "round";
+  const write = (words: string, size: number, y: number, edge: number, spacing: number) => { g.font = `800 ${size}px "Arial Black", Arial, sans-serif`; g.letterSpacing = `${spacing}px`; g.lineWidth = edge; g.strokeStyle = "#f3f1e2"; g.fillStyle = "#d9dca6"; g.strokeText(words, 1024, y, 1980); g.fillText(words, 1024, y, 1980); };
+  write(text, 208, note ? 184 : 214, 9, 18); if (note) write(note, 58, 260, 4, 14);
+  const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(widthM, widthM * canvas.height / canvas.width), new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 1 }));
+  mesh.name = TRIBUTE; mesh.receiveShadow = true; mesh.rotation.set(-Math.PI / 2, 0, -hdg * Math.PI / 180); mesh.position.set(pos.x, LAYER.paint, -pos.y); return mesh;
+}
+
 export function buildAirfieldModel(idx: AirportIndex, period: LightPeriod = "day", detailed = true, mapped = false): THREE.Group {
   const root = new THREE.Group(), scenery = idx.def.scenery!, runway = idx.runway;
   const cache = new Map<string, THREE.MeshStandardMaterial>();
@@ -68,7 +80,7 @@ export function buildAirfieldModel(idx: AirportIndex, period: LightPeriod = "day
   for (const apron of scenery.aprons) area(apron, asphalt, LAYER.apron);
   for (const way of scenery.taxiways) {
     const length = way.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - way[i]!.x, p.y - way[i]!.y), 0);
-    band(way, length < 14 ? 7 : 10.5, asphalt, LAYER.taxiway); band(way, .3, yellow, LAYER.paint);
+    band(way, length < 14 ? 7 : runway.widthM < 20 ? 7.5 : 10.5, asphalt, LAYER.taxiway); band(way, .3, yellow, LAYER.paint);
   }
 
   // ---- runway, positions as distance from its first end and offset to the right ----
@@ -89,8 +101,9 @@ export function buildAirfieldModel(idx: AirportIndex, period: LightPeriod = "day
   for (const end of [0, 1]) {
     const m = (along: number) => end ? total - along : along;
     band([at(m(displaced), -runway.widthM / 2), at(m(displaced), runway.widthM / 2)], 1.2, white, LAYER.paint);
-    for (const right of [-12, -9, -6, -3, 3, 6, 9, 12]) paint(m(displaced + 4), m(displaced + 27), right, 1.6);
-    for (const right of [-6, 6]) paint(m(displaced + 250), m(displaced + 280), right, 3);
+    // Narrow runways have room for fewer stripes and none beside the touchdown point.
+    for (const right of [-12, -9, -6, -3, 3, 6, 9, 12].filter((right) => Math.abs(right) < runway.widthM / 2)) paint(m(displaced + 4), m(displaced + 27), right, 1.6);
+    if (runway.widthM >= 20) for (const right of [-6, 6]) paint(m(displaced + 250), m(displaced + 280), right, 3);
     for (const tip of [38, 82].filter((tip) => tip < displaced)) { paint(m(tip - 24), m(tip), 0, .5); for (const side of [-1, 1]) band([at(m(tip)), at(m(tip - 7), side * 2.6)], .55, white, LAYER.paint); }
     const label = end ? other?.id : runway.id; if (label) numeral(label, m(displaced + 42), !!end);
   }
@@ -208,8 +221,12 @@ export function buildAirfieldModel(idx: AirportIndex, period: LightPeriod = "day
 
   // ---- lamps ----
   const lamps: Lamp[] = [...scenery.taxiLamps.map((p): Lamp => ({ x: p.x, z: p.y, color: "blue" })), ...scenery.runwayLamps.map((p): Lamp => ({ x: p.x, z: p.y, color: "white" }))];
-  for (let right = -13; right <= 13; right += 3.25) { for (const [along, color] of [[displaced, "green"], [total, "red"]] as const) { const p = at(along, right); lamps.push({ x: p.x, z: p.y, color }); } }
+  // The map does not always show lamps. Without any the runway would vanish at night.
+  if (!scenery.runwayLamps.length) for (let along = 0; along <= total; along += 60) for (const side of [-1, 1]) { const p = at(along, side * (runway.widthM / 2 + 1.5)); lamps.push({ x: p.x, z: p.y, color: "white" }); }
+  const reach = Math.min(13, runway.widthM / 2);
+  for (let right = -reach; right <= reach + .01; right += reach / 4) { for (const [along, color] of [[displaced, "green"], [total, "red"]] as const) { const p = at(along, right); lamps.push({ x: p.x, z: p.y, color }); } }
   for (const light of lampLights(lamps, period)) root.add(light);
   mergeStatic(root);
+  if (idx.def.tribute) root.add(tributeModel(idx.def.tribute));
   return root;
 }

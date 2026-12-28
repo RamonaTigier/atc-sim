@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { Surroundings } from "../data/surroundings";
 import type { AirportDef, SafetyMode } from "../sim/types";
 import { LANGUAGES, T, language, type Language } from "../i18n";
+import { AccessSettings } from "./accessibility";
 import type { RadioAudio, SoundSettings } from "./audio";
 import { DataSource } from "./experience";
 import { KeyboardScreen } from "./keyboard";
@@ -52,6 +53,7 @@ export function Options(props: Props) {
   return <div className="overlay options-overlay"><div className="modal options-modal" role="dialog" aria-modal="true" aria-labelledby="options-title">
     <div className="options-head"><h2 id="options-title">{T.options.title}</h2>{props.playing && <span>{T.options.paused}</span>}<button className="primary" onClick={props.onClose}>{T.options.done}</button></div>
     <Section id="language" title={T.language.label}><Choice className="language-picker" label={T.language.label} value={language()} options={LANGUAGES.map((item) => ({ ...item, lang: item.id }))} onPick={props.onLanguage} /></Section>
+    <Section id="access" title={T.access.title}><AccessSettings /></Section>
     <Section id="sound" title={T.options.sound}><Choice className="sound-switch" label={T.options.sound} value={props.sound.enabled ? "on" : "off"} options={onOff} onPick={(value) => { if ((value === "on") !== props.sound.enabled) props.onSound({ ...props.sound, enabled: value === "on" }); }} />
       <Volumes hint={false} settings={props.sound} audio={props.audio} onChange={props.onSound} /><OwnVoice settings={props.sound} audio={props.audio} onChange={props.onSound} /></Section>
     <Section id="keyboard" title={T.keyboard.section}><div className="reset-row"><button className="open-keyboard" onClick={() => setKeyboard(true)}>{T.keyboard.open}</button></div><p>{T.keyboard.summary(layout().toUpperCase(), isDefault())}</p></Section>

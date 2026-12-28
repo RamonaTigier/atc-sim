@@ -1,0 +1,40 @@
+/* Accessibility: visible focus, reduced motion, large text, signs besides colour, the display settings */
+:focus-visible { outline:3px solid var(--focus) !important; outline-offset:2px; }
+[role=dialog]:focus { outline:none !important; }
+svg [role=button]:focus-visible circle { stroke:var(--focus); stroke-width:2; }
+::placeholder { color:var(--muted); opacity:1; }
+.visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+:root[data-motion="reduced"] *,:root[data-motion="reduced"] ::before,:root[data-motion="reduced"] ::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
+
+/* State never depends on colour alone. */
+.radar-aircraft .radar-sign { fill:none; stroke:currentColor; }
+.radar-aircraft.selected .radar-sign { stroke:var(--radar-active); }.radar-aircraft.conflict .radar-sign { stroke:var(--danger); stroke-width:1.5; }
+:root[data-theme="contrast"] :is(button,.row,.card,.panel,.modal) { border-color:var(--border); }
+:root[data-theme="contrast"] button.on { outline:2px solid var(--accent); outline-offset:-3px; }
+.choice button.on,.toolbar-group button.on,.tabs button.on,.mobile-navigation button.on { text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:3px; }
+.airport-picker button.on { box-shadow:inset 4px 0 0 var(--accent); }
+
+.access-button { position:fixed; right:14px; top:14px; z-index:40; display:flex; align-items:center; gap:7px; min-height:32px; padding:6px 12px; background:var(--panel); border-color:var(--strong); }
+.access-button.docked { position:static; min-height:0; }
+.access-panel { position:fixed; right:14px; top:58px; z-index:70; box-sizing:border-box; width:min(430px,calc(100vw - 28px)); max-height:calc(100vh - 76px); overflow:auto; padding:16px 18px 18px; color:var(--text); background:var(--panel); border:1px solid var(--strong); border-radius:9px; box-shadow:0 12px 40px #0007; }
+.access-panel.docked { top:calc(var(--bar-height) + 8px); }
+.access-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }.access-head h2 { margin:0; font-size:calc(16px*var(--text-scale)); font-weight:600; }
+.access-settings { display:grid; gap:14px; }.access-row { display:grid; gap:6px; font-size:calc(12px*var(--text-scale)); }.access-row .choice { display:flex; flex-wrap:wrap; gap:6px; }.access-row .choice button { min-height:30px; }
+.access-check { display:grid; grid-template-columns:18px 1fr; gap:9px; align-items:start; font-size:calc(12px*var(--text-scale)); cursor:pointer; }.access-check input { width:16px; height:16px; margin:1px 0 0; accent-color:var(--accent); }.access-check small { display:block; margin-top:4px; font-size:calc(11px*var(--text-scale)); line-height:1.5; color:var(--muted); }
+/* Large text needs wider side panels, and rows that may wrap. */
+@media(min-width:1101px) { :root[data-text="130"] { --side-width:312px; }:root[data-text="150"] { --side-width:348px; } }
+:root:is([data-text="130"],[data-text="150"]) .topbar { flex-wrap:wrap; }
+.session-main { display:contents; }
+.in-session .topbar { height:auto; min-height:44px; padding-top:6px; padding-bottom:6px; row-gap:5px; }
+.topbar button,.map-expand { min-width:24px; min-height:24px; }
+.in-session .hint { box-sizing:border-box; width:max-content; max-width:calc(100vw - 2*var(--side-width) - 60px); flex-wrap:wrap; justify-content:center; }
+@media(max-width:760px) { .in-session .hint { max-width:calc(100vw - 20px); font-size:10px; } }
+/* Captions lie on the 3D picture, so they bring their own background. */
+.in-session .scene-caption { font-size:calc(10px*min(var(--text-scale),1.15)); text-shadow:none; }
+.scene-caption>span:last-child,.scene-caption { color:var(--text); }
+.in-session .scene-caption { width:fit-content; right:auto; padding:3px 7px; background:color-mix(in srgb,var(--window) 82%,transparent); border-radius:4px; }
+.in-session .scene-caption>span:last-child { margin-left:8px; padding:0; background:none; }
+.map-north { fill:var(--radar-tag); }
+:root[data-theme="light"] .backdrop-picture { opacity:.16; }.backdrop.splash .backdrop-picture { opacity:1 !important; }
+.option .volumes label { grid-template-columns:minmax(110px,max-content) 1fr 34px; }
+.recommended-command kbd,.primary kbd { color:var(--on-accent) !important; background:transparent !important; border-color:currentColor !important; }

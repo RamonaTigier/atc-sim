@@ -24,8 +24,8 @@ async function capture() {
 }
 mkdirSync(".tmp", { recursive: true });
 try {
-  await page.goto(`${base}/?menu=sector&lite=1`); await wait(".cards");
-  assert.equal(await page.$$eval(".card", (cards) => cards.length), 8);
+  await page.goto(`${base}/?menu=classic&lite=1`); await wait(".cards");
+  assert.equal(await page.$$eval(".card", (cards) => cards.length), 11);
   await clickText(".card", "Betriebslage"); assert.match(await page.$eval(".scenario-operations", (el) => el.textContent), /Pistenkontrolle.*Böen aus Südwest/);
   for (const [width, height] of [[1280, 720], [1024, 768], [390, 844]]) {
     await page.setViewport({ width, height }); await settle();
@@ -69,7 +69,7 @@ try {
   assert(await page.$$eval(".strip .cmd", (buttons) => buttons.some((el) => el.textContent.includes("Start frei") && el.disabled)));
   assert.match(await page.$$eval(".flights .row", (rows) => rows.find((row) => row.textContent.includes("OPS204")).textContent), /Seitenwind in Böen/);
   assert(await page.$eval(".strip .cmd.primary:disabled", (el) => getComputedStyle(el).backgroundColor !== "rgb(165, 229, 206)"), "gesperrter Knopf darf nicht hervorgehoben sein");
-  await page.click(".plan-open"); await wait(".plan-modal"); await page.click('button[aria-label="OPS204 in den Plan"]');
+  await page.click(".plan-open"); await wait(".plan-modal"); await page.click('button[aria-label="Hinzufügen: OPS204"]');
   assert.match(await page.$eval(".plan-reason", (el) => el.textContent), /nach Ende von: Böen aus Südwest/); await clickText(".plan-modal .editor-head button", "Schließen");
   for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]]) {
     await page.setViewport({ width, height }); await settle();

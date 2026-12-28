@@ -4,7 +4,7 @@ import { language, type Language } from "../i18n";
 import type { World } from "../sim/world";
 import type { Listener } from "../views/scene3d";
 import { Soundscape } from "./soundscape";
-import { RadioQueue, callFrom, speechRate, speechSeconds, type Call } from "./speech";
+import { RadioQueue, callFrom, pronounced, speechRate, speechSeconds, type Call } from "./speech";
 import { VoiceCast, languageVoices } from "./voices";
 
 export const VOLUMES = ["master", "voice", "static", "cues", "aircraft", "ambience"] as const;
@@ -183,7 +183,7 @@ export class RadioAudio {
     const own = this.ownVoice(voices)!, active = (this.world?.everyone() ?? []).filter((ac) => ac.phase !== "done").map((ac) => ac.callsign).concat(T.radio.winchName);
     const role = call.speaker === "crew" ? this.cast.roleFor(call.callsign, active, voices.map((voice) => voice.voiceURI), own.voiceURI) : { uri: own.voiceURI, pitch: 1 };
     const voice = voices.find((item) => item.voiceURI === role.uri) ?? own;
-    const utterance = new SpeechSynthesisUtterance(call.text);
+    const utterance = new SpeechSynthesisUtterance(pronounced(call.text, voice.lang));
     utterance.voice = voice; utterance.lang = voice.lang; utterance.volume = this.voiceVolume;
     utterance.rate = speechRate(call, this.speed);
     utterance.pitch = role.pitch;

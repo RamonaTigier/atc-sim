@@ -1,15 +1,17 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { GAME } from "../about";
 import splashSvg from "../assets/final-vector.svg?raw";
+import { CLASSIC, REAL_AIRPORTS } from "../data/airports";
 import { LEVELS } from "../data/levels";
 import { AIRLINES } from "../sim/challenge";
 import { fmtClock } from "../format";
 import { T } from "../i18n";
-import type { StoredShift } from "./saves";
+import { findLevel, type StoredShift } from "./saves";
 
-export type Screen = "main" | "sector" | "tutorials";
+export type Screen = "main" | "sector" | "classic";
 export const SPLASH_MS = 3_000;
 export const lessons = () => LEVELS.filter((level) => level.lesson);
+const classicShifts = () => LEVELS.filter((level) => level.airportId === CLASSIC && !level.lesson);
 
 /** The aircraft on the picture carry callsigns from the game's own flight plans, others each time. */
 function withCallsigns(svg: string): string {
@@ -37,18 +39,18 @@ export function Credits({ children }: { children?: ReactNode }) {
 }
 
 export function MainMenu({ save, onResume, onScreen, onOptions, onSaveGame }: { save?: StoredShift; onResume: (save: StoredShift) => void; onScreen: (screen: Screen) => void; onOptions: () => void; onSaveGame: () => void }) {
-  const level = save?.record.level, shift = level && (LEVELS.find((item) => item.id === save.levelId)?.name ?? T.scenario.name);
+  const level = save?.record.level, shift = level && (findLevel(save.levelId, level.seed)?.name ?? T.scenario.name);
   const entry = (id: string, title: string, info: string, action?: () => void) => <button key={id} className={`main-entry entry-${id}`} disabled={!action} onClick={action}><b>{title}</b><span>{info}</span></button>;
-  return <div className="overlay main-overlay"><div className="main-menu">
-    <div className="brand">{GAME.name.toUpperCase()}<span>{GAME.subtitle}</span></div>
+  return <main className="overlay main-overlay"><div className="main-menu">
+    <h1 className="brand">{GAME.name.toUpperCase()}<span>{GAME.subtitle}</span></h1>
     <nav aria-label={T.main.label}>
       {save && level && entry("resume", T.main.resume, T.main.resumeInfo(shift!, fmtClock(level.startClockMin + save.record.endedAt / 60)), () => onResume(save))}
       {entry("career", T.main.career, T.main.careerInfo)}
-      {entry("sector", T.main.sector, T.main.sectorInfo, () => onScreen("sector"))}
-      {entry("tutorials", T.main.tutorials, T.main.tutorialsInfo(lessons().length), () => onScreen("tutorials"))}
+      {entry("sector", T.main.sector, T.main.sectorInfo(REAL_AIRPORTS.length), () => onScreen("sector"))}
+      {entry("classic", T.main.classic, T.main.classicInfo(lessons().length, classicShifts().length), () => onScreen("classic"))}
       {entry("options", T.main.options, T.main.optionsInfo, onOptions)}
     </nav>
     <div className="save-hint"><span>{T.savegame.hint}</span><button className="ghost" onClick={onSaveGame}>{T.savegame.hintButton}</button></div>
     <Credits />
-  </div></div>;
+  </div></main>;
 }

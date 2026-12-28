@@ -2,8 +2,10 @@
 
 | Datei | Lizenz |
 |---|---|
-| `kestrel.json` | MIT, siehe `LICENSE` im Hauptordner. Erfundener Flughafen. |
+| `kestrel.json` | MIT, siehe `LICENSE` im Hauptordner. Erfundener Flughafen des ursprünglichen Spiels. |
 | `edld.json` | [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| `k1t7.json` | [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| `../../../scripts/airports/k1t7.profile.json` | ebenfalls ODbL 1.0, weil es sich auf dieselben Kartendaten bezieht |
 | `../../../scripts/airports/edld.profile.json` | ebenfalls ODbL 1.0, weil es sich auf dieselben Kartendaten bezieht |
 
 ## Schwarze Heide (`edld.json`)
@@ -15,6 +17,15 @@ Enthält Informationen aus OpenStreetMap, © OpenStreetMap-Mitwirkende, <https:/
 - **Weggelassen:** Namen von Firmen und Vereinen, Adressen, Telefonnummern.
 
 Wer diese Datei verändert und weitergibt, muss die Quelle nennen und sie wieder unter der ODbL anbieten. Für den Programmcode gilt weiter die MIT-Lizenz.
+
+## Kestrel Airpark (`k1t7.json`)
+
+Enthält Informationen aus OpenStreetMap, © OpenStreetMap-Mitwirkende, <https://www.openstreetmap.org/copyright>. Abgerufen am 28.12.2026.
+
+- **Aus OpenStreetMap:** Lage von Piste und Rollwegen sowie Umrisse der Gebäude.
+- **Aus Daten der FAA (gemeinfrei):** Bezeichnungen der Piste, Frequenz, Platzhöhe.
+- **Von CAMASS ergänzt:** Rollrichtungen, Parkpositionen, Ein- und Abflugpunkte (nach Orten der Gegend benannt, keine veröffentlichten Meldepunkte), Gebäudehöhen, Dächer und der Schriftzug im Gras.
+- **Weggelassen:** Namen von Firmen und Vereinen, Adressen, Telefonnummern.
 
 ## Umgebung, die das Spiel selbst lädt
 

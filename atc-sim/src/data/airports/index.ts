@@ -2,6 +2,7 @@ import type { AirportDef, AirportSize, ControlMode, LevelDef } from "../../sim/t
 import { T } from "../../i18n";
 import kestrel from "./kestrel.json";
 import edld from "./edld.json";
+import k1t7 from "./k1t7.json";
 
 /**
  * Airport registry: to add an airport, add a JSON file and register it here.
@@ -11,9 +12,14 @@ export const AIRPORTS = {
   kestrel: kestrel as AirportDef,
   /** Contains OpenStreetMap data, see LICENSE.md in this folder. */
   edld: edld as unknown as AirportDef,
+  k1t7: k1t7 as unknown as AirportDef,
 };
 
 export type AirportId = keyof typeof AIRPORTS;
+/** The invented airport of the original game. Its shifts, lessons and seeds have a menu entry of their own. */
+export const CLASSIC: AirportId = "kestrel";
+/** Real airports, offered in the open sector. The first one is the default. */
+export const REAL_AIRPORTS: AirportId[] = (Object.keys(AIRPORTS) as AirportId[]).filter((id) => id !== CLASSIC).reverse();
 
 export function getAirport(id: string): AirportDef {
   const a = AIRPORTS[id as AirportId];

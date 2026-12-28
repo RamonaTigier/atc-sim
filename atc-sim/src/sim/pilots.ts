@@ -1,4 +1,4 @@
-import { alongRunway, distanceToThreshold } from "./airport";
+import { alongRunway, distanceToThreshold, lightAltM } from "./airport";
 import { executeCommand } from "./commands";
 import type { SimEnv } from "./env";
 import { getType } from "../data/aircraft-types";
@@ -9,7 +9,7 @@ import { angleDiff, ft, kt } from "./units";
 import { bearing, fromBearing } from "./vec";
 import { BASE_M, MAX_BASE_M, circuitLeg, circuitSpeed, descentM, extended, trackToThreshold } from "./circuit";
 import { makeLoopRoute } from "./route";
-import { divert } from "./aircraft";
+import { divert, joinCircuit } from "./aircraft";
 import { isUnattended, landingNeedsRuling, mayLand, mayTrain } from "./rules";
 import { landingMinimumM, spottingM, worthWaiting } from "./sky";
 import { T } from "../i18n";
@@ -109,6 +109,8 @@ function flyApproach(ac: Aircraft, env: SimEnv, aware: (other: Aircraft) => bool
   const leader = env.aircraftList().filter((other) => other.id !== ac.id && other.phase === "approach" && distanceToThreshold(idx, other.pos) < distance && aware(other))
     .sort((a, b) => distanceToThreshold(idx, b.pos) - distanceToThreshold(idx, a.pos))[0];
   const gap = leader ? distance - distanceToThreshold(idx, leader.pos) : Infinity, type = getType(ac.typeId);
+  // The way has ended too close to the field, for example after waiting for the weather: no room to land straight ahead, so once round the circuit.
+  if (type.light && ac.pilot && !ac.pilot.diverting && ac.phase === "arrival" && !ac.route && env.time >= ac.pilot.orbitUntil && along > -2300 && joinCircuit(ac, env)) return;
   if (type.light && ac.pilot?.baseM && ac.phase === "arrival") { flyCircuit(ac, env, aware); return; }
   if (type.light) {
     // Small aircraft join a short final. Being early, they slow down first and fly a circle if that is not enough.
@@ -175,7 +177,7 @@ function keepClear(ac: Aircraft, env: SimEnv): void {
   // The order never changes on the way, otherwise two aircraft side by side would swap heights all the time.
   const senior = (other: Aircraft) => other.spawnedAt < ac.spawnedAt || other.spawnedAt === ac.spawnedAt && other.id < ac.id;
   const leg = circuitLeg(ac), elevation = env.idx.def.elevationM, pattern = ft(env.idx.runway.circuit?.altFt ?? 1200);
-  const usual = ft(ac.phase === "departure" ? 2100 : 1500);
+  const usual = lightAltM(env.idx.def, ac.phase === "departure" ? 2100 : 1500);
   const below = near.filter((other) => senior(other) && Math.abs(other.altM - usual) < 110);
   if (leg === "base" || leg === "downwind") {
     // Everybody flies at the same height here, one behind the other, and descends towards the glide path.
@@ -250,7 +252,7 @@ function waitForWeather(ac: Aircraft, env: SimEnv): boolean {
   pilot.weatherSince ??= env.time;
   // Everybody waits at a height of his own, the first one lowest.
   const first = (other: Aircraft) => other.spawnedAt < ac.spawnedAt || other.spawnedAt === ac.spawnedAt && other.id < ac.id;
-  ac.clearedAltM = ft(1500) + 150 * env.aircraftList().filter((other) => other.id !== ac.id && other.phase === "arrival" && other.pilot?.weatherSince != null && !other.pilot.diverting && first(other)).length;
+  ac.clearedAltM = lightAltM(env.idx.def, 1500) + 150 * env.aircraftList().filter((other) => other.id !== ac.id && other.phase === "arrival" && other.pilot?.weatherSince != null && !other.pilot.diverting && first(other)).length;
   if (!worthWaiting(env.level, env.time, landingMinimumM(ac.typeId)) && env.time - pilot.weatherSince > 60) { say(env, ac, T.radio.selfDivert); divert(ac, env); return true; }
   if (left > 5000 || env.time < pilot.orbitUntil) return env.time < pilot.orbitUntil;
   ac.targetGs = kt(getType(ac.typeId).light?.cruiseKt ?? 200); orbit(ac, env); return true;

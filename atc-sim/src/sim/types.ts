@@ -169,6 +169,8 @@ export interface AirportDef {
     routes?: { name: string; hold: Vec2; /** Closed while gliders fly */ notWithGliders?: boolean }[];
     /** Helicopters wait while an aeroplane is on short final, landing or taking off */
     yields?: boolean };
+  /** Lettering in the grass that thanks somebody. A click opens the link. `hdg` is where the top of the letters points. */
+  tribute?: { text: string; note?: string; url: string; pos: Vec2; hdg: number; widthM: number };
   /** Where parachutists land */
   dropZone?: Vec2;
   /** Field elevation (m) */

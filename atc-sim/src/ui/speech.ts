@@ -25,17 +25,27 @@ const TELEPHONY: Record<string, string> = { AUR: "Aurora", NRD: "Nordic", SKY: "
 const digits = (value: string) => [...value].map((digit) => T.speech.digits[Number(digit)]).join(" ");
 const spell = (value: string) => [...value].map((letter) => LETTERS[letter.charCodeAt(0) - 65]).join(" ");
 
+/**
+ * How German voices have to read the spelling alphabet to sound right. They would say "Iks-Rai" for X-Ray and
+ * "Mieke" for Mike. Only the voice gets this text, everything on screen keeps the official spelling.
+ */
+const GERMAN_SOUND: Record<string, string> = { Charlie: "Tscharli", Juliett: "Dschuliett", Mike: "Maik", Oscar: "Oskar", Quebec: "Kebeck", Uniform: "Juniform", Victor: "Viktor", Whiskey: "Wiski", "X-Ray": "Ex-Räi", Yankee: "Jänki", Zulu: "Suhlu", Echo: "Ekko" };
+export const pronounced = (text: string, voiceLanguage: string): string => /^de/i.test(voiceLanguage)
+  ? text.replace(new RegExp(`(?<!\\p{L})(${Object.keys(GERMAN_SOUND).join("|")})(?!\\p{L})`, "gu"), (word) => GERMAN_SOUND[word]!) : text;
+
 /** Radio phraseology: single digits, spelled letters. Altitudes stay whole numbers. */
 export function spokenText(text: string): string {
   return text
     .replace(/[()]/g, "")
     // Aircraft registrations are spelled out: D-EKLM.
     .replace(/(?<![\p{L}\d])([A-Z])-([A-Z]{4})(?![\p{L}\d])/gu, (_, country: string, rest: string) => spell(country + rest))
+    // American registrations: N042KX.
+    .replace(/(?<![\p{L}\d])N(\d{1,5})([A-Z]{1,2})(?![\p{L}\d])/gu, (_, number: string, rest: string) => `${spell("N")} ${digits(number)} ${spell(rest)}`)
     // Gliders carry digits: D-4718.
     .replace(/(?<![\p{L}\d])([A-Z])-(\d{4})(?!\d)/gu, (_, country: string, number: string) => `${spell(country)} ${digits(number)}`)
     .replace(/(\d{3})\.(\d+)/g, (_, whole: string, part: string) => `${digits(whole)} ${T.speech.decimal} ${digits(part)}`)
     .replace(/(?<![\p{L}\d])([A-Z]{3})(\d+)/gu, (_, prefix: string, number: string) => `${TELEPHONY[prefix] ?? spell(prefix)} ${digits(number)}`)
-    .replace(/(?<![\p{L}\d])([A-Z])(\d*)(?![\p{L}\d])/gu, (_, letter: string, number: string) => `${spell(letter)} ${digits(number)}`.trim())
+    .replace(/(?<![\p{L}\d])([A-Z])(\d*)(?![\p{L}\d]|-Ray)/gu, (_, letter: string, number: string) => `${spell(letter)} ${digits(number)}`.trim())
     .replace(new RegExp(`(?<!\\d)\\d+(?!\\d)(?! ${T.speech.feet})`, "g"), digits)
     .replace(/(?<!\p{L})[A-Z]{4,}(?!\p{L})/gu, (fix) => fix[0] + fix.slice(1).toLowerCase());
 }

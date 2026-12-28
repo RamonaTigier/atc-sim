@@ -25,7 +25,7 @@ mkdirSync(".tmp", { recursive: true });
 try {
   await page.goto(`${base}/?level=intersection&mode=standard&safety=guarded&fast=65&paused=1&lite=1`); await wait(".plan-open"); await capture();
   await page.click(".plan-open"); await wait(".plan-modal");
-  for (let i = 0; i < 3; i++) await page.click('.plan-candidate button[aria-label$="in den Plan"]');
+  for (let i = 0; i < 3; i++) await page.click('.plan-candidate button[aria-label^="Hinzufügen: "]');
   const originalOrder = await order(), before = await page.evaluate(() => JSON.stringify(window.testWorld.exportReplay()));
   await page.click('button[aria-label="KST106 vorziehen: vergleichen"]'); await wait(".plan-comparison");
   assert.deepEqual(await order(), originalOrder); assert.equal(await page.evaluate(() => JSON.stringify(window.testWorld.exportReplay())), before);
@@ -46,7 +46,7 @@ try {
     }
   });
   await page.waitForFunction(() => document.querySelector(".flights").textContent.includes("HEAVY"));
-  await page.click(".plan-open"); await wait(".plan-modal"); await page.click('button[aria-label="HEAVY in den Plan"]'); await page.click('button[aria-label="LIGHT in den Plan"]');
+  await page.click(".plan-open"); await wait(".plan-modal"); await page.click('button[aria-label="Hinzufügen: HEAVY"]'); await page.click('button[aria-label="Hinzufügen: LIGHT"]');
   const baseState = await page.evaluate(() => JSON.stringify(window.testWorld.snapshot())), baseJournal = await page.evaluate(() => window.testWorld.exportReplay().actions.length);
   for (let i = 0; i < 3; i++) { await page.click('button[aria-label="LIGHT vorziehen: vergleichen"]'); await wait(".plan-comparison"); await clickText(".comparison-heading button", "schließen"); }
   assert.equal(await page.evaluate(() => JSON.stringify(window.testWorld.snapshot())), baseState); assert.equal(await page.evaluate(() => window.testWorld.exportReplay().actions.length), baseJournal);

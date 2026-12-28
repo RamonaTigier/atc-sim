@@ -1,0 +1,20 @@
+/*
+ * Colour roles and accessibility settings. Three separate groups, so that each can change on its own:
+ * interface (window ... strong), status (ok ... locked, the same meaning in every theme) and radar (radar-*).
+ * Text reaches 4.5:1 on every surface, controls and lines that carry meaning 3:1. contrast:test checks this.
+ */
+:root { --text-scale:1; color-scheme:dark;
+  --window:#0b1420; --sidebar:#101e2d; --panel:#162636; --raised:#203447; --hover:#29465b; --select:#164a63; --border:#30485a; --text:#e5edf3; --muted:#a4b6c3; --disabled:#63798a; --accent:#3ebff8; --focus:#67d4ff; --ok:#42d6a4; --caution:#f5c451; --warn:#ff963f; --danger:#ff6977; --locked:#b88be8; --strong:#5681a2; --on-accent:#06202c;
+  --radar-bg:#07131b; --radar-grid:#24404a; --radar-ring:#31515b; --radar-sector:#456774; --radar-ac:#7de8d1; --radar-tag:#d2f5ea; --radar-active:#38d9ff; --radar-route:#4bb8b0; --radar-planned:#7896a6; --radar-fix:#8ba8b8; --radar-rwy:#c1d0d8; --radar-twy:#8c9ea9;
+  --bg:var(--window); --dim:var(--muted); --amber:var(--caution); --red:var(--danger);
+}
+:root[data-theme="light"] { color-scheme:light;
+  --window:#d9e1e7; --sidebar:#cfd9e0; --panel:#e9eef2; --raised:#dde5eb; --hover:#c8d8e2; --select:#b5d5e3; --border:#a9bac6; --text:#182b3a; --muted:#485b6a; --disabled:#74858f; --accent:#065f7a; --focus:#066582; --ok:#006b4e; --caution:#7f5400; --warn:#934900; --danger:#b22436; --locked:#704d9a; --strong:#607c91; --on-accent:#ffffff;
+  --radar-bg:#d5dfe2; --radar-grid:#a9bdc2; --radar-ring:#8fa8af; --radar-sector:#7898a2; --radar-ac:#006b63; --radar-tag:#164a46; --radar-active:#006788; --radar-route:#238a83; --radar-planned:#638190; --radar-fix:#486471; --radar-rwy:#536b78; --radar-twy:#66808b;
+  --bg:var(--window); --dim:var(--muted); --amber:var(--caution); --red:var(--danger);
+}
+:root[data-theme="contrast"] {
+  --window:#000000; --sidebar:#000000; --panel:#000000; --raised:#101010; --hover:#1f3a5f; --select:#003b73; --border:#ffffff; --text:#ffffff; --muted:#ffffff; --disabled:#a8a8a8; --accent:#ffe600; --focus:#00e5ff; --ok:#5dff9f; --caution:#ffe600; --warn:#ffb347; --danger:#ff9aa2; --locked:#e0b8ff; --strong:#ffffff; --on-accent:#000000;
+  --radar-bg:#000000; --radar-grid:#555555; --radar-ring:#8a8a8a; --radar-sector:#bbbbbb; --radar-ac:#5dff9f; --radar-tag:#ffffff; --radar-active:#ffe600; --radar-route:#00e5ff; --radar-planned:#cccccc; --radar-fix:#ffffff; --radar-rwy:#ffffff; --radar-twy:#cccccc;
+  --bg:var(--window); --dim:var(--muted); --amber:var(--caution); --red:var(--danger);
+}

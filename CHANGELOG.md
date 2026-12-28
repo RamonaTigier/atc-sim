@@ -1,6 +1,21 @@
 # Änderungen
 
-Versionen folgen dem Muster Major.Minor.Patch. Bis auf Weiteres erhöht jede neue Version nur den Patch. Die Nummer steht in `atc-sim/package.json`.
+Versionen folgen dem Muster Major.Minor.Patch. Nach 0.3.0 erhöht jede neue Version wieder nur den Patch. Die Nummer steht in `atc-sim/package.json`.
+
+## 0.3.0 (2026-12-28)
+
+- Kestrel ist jetzt der echte Kestrel Airpark in Texas (K1T7), mit Piste 13/31, Rollwegen, Hallen und Häusern aus OpenStreetMap. Er arbeitet als Info-Platz mit UNICOM auf 122,975 MHz.
+- Neben der Piste steht im Gras „STARLAKE4G“, eine Hommage an den Autor des ursprünglichen atc-sim. Ein Klick öffnet sein Repository. Auch die READMEs würdigen ihn jetzt.
+- Das bisherige Kestrel mit Übungen, Schichten, Seed-Modus und eigenem Szenario steht im Hauptmenü unter „Kestrel Klassik“. Spielstände und Bestwerte bleiben erhalten.
+- Seed-Modus für alle echten Flugplätze: elf Flüge, Wetter und Verkehr kommen aus dem Seed.
+- Neues Farbsystem mit den Schemata Dunkel, Hell (gedämpft), Hoher Kontrast und Wie das System. Oberfläche, Betriebszustände und Radar haben getrennte Farben.
+- Barrierefreiheit nach WCAG 2.2 AA als Maßstab: Schriftgröße bis 150 %, weniger Bewegung, Funk für Screenreader, sichtbarer Fokus, Dialoge für die Tastatur, Symbole zusätzlich zu Farben. Einstellbar in den Optionen und über den Knopf „Anzeige“ auf jeder Seite. Stand und Grenzen: `docs/BARRIEREFREIHEIT.md`.
+- Deutsche Stimmen sprechen das Buchstabieralphabet richtig aus, zum Beispiel X-Ray, Mike und Juliett. Der Text auf dem Bildschirm bleibt gleich. Amerikanische Kennzeichen werden buchstabiert.
+- Die Bodenkarte zeigt jeden Platz ganz. Schräge Pisten liegen darin waagerecht, ein Pfeil zeigt nach Norden.
+- Behoben: „X-Ray“ wurde in manchen Kennzeichen doppelt gesprochen.
+- Behoben: Kleinflugzeuge konnten nach dem Durchstarten im Queranflug wegfliegen, statt in die Platzrunde zurückzukehren.
+- Behoben: Zwei rollende Kleinflugzeuge warteten an einer Einmündung in seltenen Fällen endlos aufeinander.
+- Neue Prüfung: `access:test` (Teil von `accept`).
 
 ## 0.2.14 (2026-12-28)
 

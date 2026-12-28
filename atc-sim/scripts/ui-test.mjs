@@ -32,7 +32,7 @@ try {
   if (!process.argv.includes("--manual-only")) {
   await page.goto(`${base}/?level=unknown&lite=1`);
   await wait(".main-menu");
-  assert.match(await page.$eval(".toast", (el) => el.textContent), /Schicht gibt es nicht/); await page.click(".entry-tutorials"); await wait(".cards");
+  assert.match(await page.$eval(".toast", (el) => el.textContent), /Schicht gibt es nicht/); await page.click(".entry-classic"); await wait(".cards");
   for (let i = 0; i < 3; i++) {
     await page.click(".card");
     await page.click(".modal > .primary");
@@ -195,7 +195,7 @@ try {
   console.log("✓ Anflug von Hand: ILS, Turm, Landung, Abrollen, Boden, Position, Auswertung");
   await clickText(".result button", "Zur Auswahl");
   await wait(".cards");
-  assert.equal(await page.$$eval(".card", (cards) => cards.length), 4);
+  assert.equal(await page.$$eval(".card", (cards) => cards.length), 11);
   await page.screenshot({ path: ".tmp/scenario-menu.png" });
   assert.deepEqual(errors, [], "Browserfehler im Ablauf von Hand");
 } catch (error) {

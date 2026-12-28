@@ -24,7 +24,7 @@ SOFTWARE.
 --------------------------------------------------------------------------------
 Map data (not covered by the MIT License above)
 
-The airport Schwarze Heide (EDLD) contains information from OpenStreetMap,
+The airports Schwarze Heide (EDLD) and Kestrel Airpark (K1T7) contain information from OpenStreetMap,
 which is made available under the Open Database License (ODbL) v1.0:
 
   (c) OpenStreetMap contributors, https://www.openstreetmap.org/copyright
@@ -33,6 +33,8 @@ which is made available under the Open Database License (ODbL) v1.0:
 Affected files:
   atc-sim/src/data/airports/edld.json
   atc-sim/scripts/airports/edld.profile.json
+  atc-sim/src/data/airports/k1t7.json
+  atc-sim/scripts/airports/k1t7.profile.json
 
 If you change and pass on these files, keep this notice and offer them under
 the ODbL again. Details: atc-sim/src/data/airports/LICENSE.md

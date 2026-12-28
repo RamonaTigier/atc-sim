@@ -12,6 +12,18 @@ The 3D view, taxi route planner, airspace sequencing, handoffs and results all s
 
 ![Final Vector gameplay](docs/screenshot.png)
 
+## A Tribute to starlake4G
+
+> “The King is dead, long live the King!”  
+> „Der König ist tot, es lebe der König!“  
+> « Le roi est mort, vive le roi ! »
+>
+> **Bye, bye, Kestrel International. Welcome to Kestrel Airpark, 1T7.**
+
+Kestrel International was never on any map. starlake4G invented it: one runway, six stands and the idea that a browser is enough for a whole control tower. Without it there would be no Final Vector.
+
+Since version 0.3.0 the name leads to a real place, Kestrel Airpark in Texas (FAA code 1T7). Beside its runway, "STARLAKE4G" is written in the grass, and a click takes you to the [original](https://github.com/starlake4G/atc-sim). The old airport stays playable as "Kestrel Classic" in the main menu. Thank you, starlake4G!
+
 ## About This Fork
 
 This project is an independently maintained fork of [starlake4G/atc-sim](https://github.com/starlake4G/atc-sim). Its architecture, features and functionality have been modified substantially, and it is developed independently of the upstream project.
@@ -24,9 +36,11 @@ The original MIT License and copyright notices are retained.
 - **Safety checks**: runway occupancy, reserved landings, wake separation and departure window margin. Invalid clearances are intercepted with a clear reason.
 - **Runway plan with comparison**: drag arrivals and departures into order and compare expected occupancy and delay. Swaps of flights without a clearance can be previewed without side effects.
 - **Operational events**: runway inspections and gusts are announced. Inspections can be moved into a traffic gap. Crosswind limits depend on runway direction and aircraft type.
-- **Two airports**: the fictional Kestrel and the real airfield Schwarze Heide (EDLD) with its buildings, operations on 08 and 26, a traffic circuit, light aircraft, winch-launched gliders, helicopters and parachutists. Opening hours, prior permission and noise abatement matter.
+- **Two real airfields**: Kestrel Airpark in Texas (K1T7), a residential airpark with hangars along the taxiway, and Schwarze Heide (EDLD) with its buildings, operations on 08 and 26, a traffic circuit, light aircraft, winch-launched gliders, helicopters and parachutists. Opening hours, prior permission and noise abatement matter.
 - **Your own scenario**: in the open sector you set airport, time, traffic, wind and visibility yourself. The same code gives the same schedule.
-- **18 shifts and seeded challenges**: from a first landing and a dense 14-minute short shift to traffic waves and three arrival streams. The same seed gives the same schedule, best results are stored per seed and rules version.
+- **Kestrel Classic**: the fictional airport of the original game has its own menu entry with its lessons and shifts.
+- **18 shifts and seeded challenges on every airfield**: from a first landing and a dense 14-minute short shift to traffic waves and three arrival streams. The same seed gives the same schedule, best results are stored per seed and rules version.
+- **Accessibility**: dark, light and high contrast colours, text up to 150 %, less motion, keyboard operation, radio for screen readers. [Status and limits](docs/BARRIEREFREIHEIT.md) (German).
 - **Saved games**: running shifts are saved automatically and continue at exactly the same point. Download everything as a file to back it up or move it to another computer.
 - **Results and replay**: rated by volume, safety and delay, with delay causes per flight. Every action can be stepped through and exported as JSON.
 - **Two modes**: "Assisted" handles routine taxiing, "Standard" leaves everything to you.

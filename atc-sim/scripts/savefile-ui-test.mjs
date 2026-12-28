@@ -26,7 +26,7 @@ const capture = (page) => page.evaluate(async () => { const { Scene3D } = await 
 try {
   const first = await visitor(); await first.page.goto(`${base}/?menu=main`); await first.wait(".main-menu");
   await first.page.evaluate(() => { localStorage.setItem("final-vector.records.v2", '{"tutorial:standard":{"grade":"S","points":100}}'); localStorage.setItem("final-vector.quality", "low"); localStorage.setItem("fremd", "bleibt"); });
-  await first.page.goto(`${base}/?menu=sector`); await first.wait(".start-modal"); await first.click(".card", "Fliegender Wechsel"); await first.page.click(".start-modal > .primary"); await first.wait(".topbar"); await capture(first.page); await first.click(".pause-banner button", "Weiter");
+  await first.page.goto(`${base}/?menu=classic`); await first.wait(".start-modal"); await first.click(".card", "Fliegender Wechsel"); await first.page.click(".start-modal > .primary"); await first.wait(".topbar"); await capture(first.page); await first.click(".pause-banner button", "Weiter");
   await first.page.keyboard.press("n"); await first.wait(".recommended-command"); await first.page.keyboard.press("e"); await sleep(1200); await first.page.click(".options-button"); await first.wait(".savegame");
   assert.equal(await first.page.$(".load-save"), null, "Im Spiel wird nicht geladen"); assert.match(await first.text(".savegame"), /nur im Hauptmenü/);
   const clock = await first.text(".clock"); await first.click(".savegame button", "herunterladen"); const saved = await newFile([]); assert.match(await first.text(".download-save"), /Datei erstellt/);

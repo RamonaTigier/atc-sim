@@ -1,6 +1,6 @@
-import { AIRPORTS, getAirport, type AirportId } from "../data/airports";
+import { AIRPORTS, CLASSIC, REAL_AIRPORTS, getAirport, type AirportId } from "../data/airports";
 import { T } from "../i18n";
-import { AIRLINES, ARRIVAL_ENTRIES, challengeSeedHash } from "./challenge";
+import { AIRLINES, ARRIVAL_ENTRIES, CHALLENGE_ID, CHALLENGE_VERSION, challengeSeedHash, createChallenge, normalizeChallengeSeed } from "./challenge";
 import { windRestriction } from "./operations";
 import { Rng } from "./rng";
 import { fieldStatus, isUnattended } from "./rules";
@@ -26,12 +26,23 @@ export const HALF_HOUR = 30;
 const DURATION_MIN = 60;
 
 export interface ScenarioConfig { airport: AirportId; startClockMin: number; traffic: Traffic; windDirDeg: number; windKt: number; sight: Sight; variant: number }
-export const DEFAULT_SCENARIO: ScenarioConfig = { airport: "kestrel", startClockMin: 9 * 60, traffic: "normal", windDirDeg: 270, windKt: 8, sight: "clear", variant: 1 };
+export const DEFAULT_SCENARIO: ScenarioConfig = { airport: REAL_AIRPORTS[0]!, startClockMin: 9 * 60, traffic: "normal", windDirDeg: 270, windKt: 8, sight: "clear", variant: 1 };
 
 /** Types that have to cope with the wind. Light aircraft bear less of it. */
-const TYPES: Record<AirportId, readonly string[]> = { kestrel: ["AT72", "A320", "B77W"], edld: ["UL", "SEP", "MEP"] };
+const TYPES: Record<AirportId, readonly string[]> = { kestrel: ["AT72", "A320", "B77W"], edld: ["UL", "SEP", "MEP"], k1t7: ["UL", "SEP", "MEP"] };
 /** Runways with complete arrival and taxi routes */
-const RUNWAYS: Record<AirportId, readonly string[]> = { kestrel: ["27"], edld: ["26", "08"] };
+const RUNWAYS: Record<AirportId, readonly string[]> = { kestrel: ["27"], edld: ["26", "08"], k1t7: ["31", "13"] };
+/** Traffic of the airfields: letters a pilot hears, stands that never block each other, and where flights come from per runway */
+interface FieldTraffic { registration: (rng: Rng, typeId: string) => string; stands: readonly string[]; runways: Record<string, { main: string; side: string; straightIn: string; final: string }> }
+const letters = (rng: Rng, count: number) => Array.from({ length: count }, () => rng.pick([..."HKNQTWXY"])).join("");
+const FIELDS: Partial<Record<AirportId, FieldTraffic>> = {
+  // W2 stays empty, because its only way out leads past W1.
+  edld: { stands: ["P1", "P2", "P3", "P4", "P5", "W1"], registration: (rng, typeId) => `D-${typeId === "UL" ? "M" : typeId === "MEP" ? "G" : "E"}${letters(rng, 3)}`,
+    runways: { 26: { main: "DINSLAKEN", side: "BOTTROP", straightIn: "GLADBECK", final: "F26" }, "08": { main: "GLADBECK", side: "BOTTROP", straightIn: "DINSLAKEN", final: "F08" } } },
+  // Real American registrations never start with a zero, so these belong to nobody.
+  k1t7: { stands: ["W1", "W2", "W3", "W4", "W5", "W6"], registration: (rng) => `N0${rng.int(10, 99)}${letters(rng, 2)}`,
+    runways: { 13: { main: "CANYON", side: "WIMBERLEY", straightIn: "SISTERDALE", final: "F13" }, 31: { main: "BLANCO", side: "WIMBERLEY", straightIn: "BRACKEN", final: "F31" } } },
+};
 
 /** The runway most into the wind that every type may use, or nothing if there is none. */
 export function runwayFor(airport: AirportId, dirDeg: number, speedKt: number): string | undefined {
@@ -39,7 +50,7 @@ export function runwayFor(airport: AirportId, dirDeg: number, speedKt: number): 
   return runways.filter((runway) => TYPES[airport].every((type) => !windRestriction({ dirDeg, speedKt }, runway.hdg, type))).sort((a, b) => head(b.hdg) - head(a.hdg))[0]?.id;
 }
 /** Small aircraft fly by sight, so fog that never lifts would leave nothing to do. */
-export const sightPossible = (airport: AirportId, sight: Sight): boolean => airport === "kestrel" || sight !== "fog";
+export const sightPossible = (airport: AirportId, sight: Sight): boolean => airport === CLASSIC || sight !== "fog";
 export function timePossible(airport: AirportId, clockMin: number): boolean {
   const { rules } = getAirport(airport); if (isUnattended(getAirport(airport), clockMin)) return false;
   return fieldStatus(rules, clockMin) !== "closed" && fieldStatus(rules, clockMin + DURATION_MIN) !== "closed";
@@ -101,17 +112,17 @@ function airliners(config: ScenarioConfig, rng: Rng): FlightPlanDef[] {
   return flights;
 }
 
-/** Small aircraft at Schwarze Heide: circuits from both sides, twins straight in. W2 stays empty, because its only way out leads past W1. */
+/** Small aircraft at an airfield: circuits from both sides, twins straight in. */
 function smallAircraft(config: ScenarioConfig, runwayId: string, rng: Rng): FlightPlanDef[] {
   const [arrivals, departures, gap] = { low: [4, 3, 4], normal: [6, 5, 2.9], high: [8, 6, 2.2] }[config.traffic] as [number, number, number];
-  const step = gap * (config.sight === "haze" || config.sight === "clearing" ? 1.2 : 1), west = runwayId === "26", stands = shuffled(rng, ["P1", "P2", "P3", "P4", "P5", "W1"]), used = new Set<string>(), flights: FlightPlanDef[] = [];
-  const registration = (typeId: string) => { for (;;) { const text = `D-${typeId === "UL" ? "M" : typeId === "MEP" ? "G" : "E"}${Array.from({ length: 3 }, () => rng.pick([..."HKNQTWXY"])).join("")}`; if (/[QXY]/.test(text) && !used.has(text)) { used.add(text); return text; } } };
+  const step = gap * (config.sight === "haze" || config.sight === "clearing" ? 1.2 : 1), { stands: all, registration: draw, runways } = FIELDS[config.airport]!, from = runways[runwayId]!, stands = shuffled(rng, all), used = new Set<string>(), flights: FlightPlanDef[] = [];
+  const registration = (typeId: string) => { for (;;) { const text = draw(rng, typeId); if (/[QXY]/.test(text) && !used.has(text)) { used.add(text); return text; } } };
   const add = (kind: "arr" | "dep", typeId: string, atMin: number, where: Partial<FlightPlanDef>) => { const callsign = registration(typeId); flights.push({ callsign, airline: callsign, typeId, kind, atMin, ...where }); };
   const twin = config.traffic === "low" ? -1 : rng.int(2, arrivals - 2);
   for (let i = 0; i < arrivals; i++) {
     const atMin = minute(rng, i * step, 8);
-    if (i === twin) add("arr", "MEP", atMin, west ? { entryFix: "GLADBECK", arrivalRoute: ["F26"] } : { entryFix: "DINSLAKEN", arrivalRoute: ["F08"] });
-    else { const typeId = rng.pick(["SEP", "SEPL", "UL"]); add("arr", typeId, atMin, { entryFix: typeId === "UL" || rng.next() < .3 ? "BOTTROP" : west ? "DINSLAKEN" : "GLADBECK" }); }
+    if (i === twin) add("arr", "MEP", atMin, { entryFix: from.straightIn, arrivalRoute: [from.final] });
+    else { const typeId = rng.pick(["SEP", "SEPL", "UL"]); add("arr", typeId, atMin, { entryFix: typeId === "UL" || rng.next() < .3 ? from.side : from.main }); }
   }
   for (let i = 0; i < departures; i++) add("dep", i === 2 ? "MEP" : rng.pick(["SEP", "SEPL", "UL"]), i ? minute(rng, i * step * 1.1 + .8, 10) : .5, { standId: stands[i]! });
   return flights;
@@ -119,14 +130,38 @@ function smallAircraft(config: ScenarioConfig, runwayId: string, rng: Rng): Flig
 
 /** The same mix with the same variant always yields the same shift. */
 export function createScenario(wanted: ScenarioConfig): LevelDef & { seed: string } {
-  const config = playable(wanted), seed = scenarioCode(config), rng = new Rng(challengeSeedHash(`S${SCENARIO_VERSION}:${seed}`)), runwayId = runwayFor(config.airport, config.windDirDeg, config.windKt)!;
-  const flights = (config.airport === "kestrel" ? airliners(config, rng) : smallAircraft(config, runwayId, rng)).sort((a, b) => a.atMin - b.atMin || a.callsign.localeCompare(b.callsign)), { rules } = getAirport(config.airport);
+  const config = playable(wanted), seed = scenarioCode(config);
+  return { ...compose(config, new Rng(challengeSeedHash(`S${SCENARIO_VERSION}:${seed}`))), seed, id: SCENARIO_ID, get name() { return T.scenario.name; }, get description() { return T.scenario.description(getAirport(config.airport).name); } };
+}
+
+/** Change this when the seeds of the airfields should give other shifts. */
+export const FIELD_SEED_VERSION = 1;
+export const seedLevelId = (airport: AirportId): string => airport === CLASSIC ? CHALLENGE_ID : `seed-${airport}`;
+/** Airport of a seed shift, or nothing if the id belongs to another kind of shift */
+export const seedAirport = (id: string): AirportId | undefined => (Object.keys(AIRPORTS) as AirportId[]).find((airport) => seedLevelId(airport) === id);
+export const seedVersion = (id: string): number => id === CHALLENGE_ID ? CHALLENGE_VERSION : FIELD_SEED_VERSION;
+
+/**
+ * Seed mode of an airport. Everybody with the same seed gets the same weather and traffic, always eleven
+ * flights in daylight and regular hours, so that results can be compared.
+ */
+export function createSeedShift(airport: AirportId, value: string | number | null | undefined): LevelDef & { seed: string } {
+  if (airport === CLASSIC) return createChallenge(value);
+  const seed = normalizeChallengeSeed(value), rng = new Rng(challengeSeedHash(`${airport}-F${FIELD_SEED_VERSION}:${seed}`)), { rules } = getAirport(airport);
+  const times = startTimes(airport).filter((clock) => clock >= 8 * 60 && clock <= 17 * 60 && fieldStatus(rules, clock) !== "ppr" && fieldStatus(rules, clock + DURATION_MIN) !== "ppr");
+  const winds = WIND_DIRECTIONS.flatMap((windDirDeg) => WIND_SPEEDS.filter((windKt) => windKt < 20 && runwayFor(airport, windDirDeg, windKt)).map((windKt) => ({ windDirDeg, windKt }))), kind = rng.next();
+  const config: ScenarioConfig = { airport, startClockMin: rng.pick(times), traffic: "normal", ...rng.pick(winds), sight: kind < .55 ? "clear" : kind < .8 ? "haze" : "rain", variant: 1 };
+  return { ...compose(config, rng), seed, id: seedLevelId(airport), get name() { return T.level.fieldSeed.name; }, get description() { return T.level.fieldSeed.description(getAirport(airport).name); } };
+}
+
+function compose(config: ScenarioConfig, rng: Rng): Omit<LevelDef, "id" | "name" | "description"> {
+  const runwayId = runwayFor(config.airport, config.windDirDeg, config.windKt)!;
+  const flights = (config.airport === CLASSIC ? airliners(config, rng) : smallAircraft(config, runwayId, rng)).sort((a, b) => a.atMin - b.atMin || a.callsign.localeCompare(b.callsign)), { rules } = getAirport(config.airport);
   // Outside regular hours most guests have registered. The others have to be turned away, so they do not count towards the goal.
   const outside = flights.filter((flight) => flight.kind === "arr" && fieldStatus(rules, config.startClockMin + flight.atMin) === "ppr" || flight.kind === "arr" && fieldStatus(rules, config.startClockMin + flight.atMin + 10) === "ppr");
   const uninvited = outside.filter((_, i) => i % 4 === 2), ppr = outside.filter((flight) => !uninvited.includes(flight)).map((flight) => flight.callsign), sky = skyOf(config.sight, rng);
   return {
-    id: SCENARIO_ID, get name() { return T.scenario.name; }, get description() { return T.scenario.description(getAirport(config.airport).name); },
-    airportId: config.airport, seed, startClockMin: config.startClockMin, durationMin: DURATION_MIN, typicalMin: Math.round(flights.at(-1)!.atMin + 13), runwayId,
+    airportId: config.airport, startClockMin: config.startClockMin, durationMin: DURATION_MIN, typicalMin: Math.round(flights.at(-1)!.atMin + 13), runwayId,
     wind: { dirDeg: config.windDirDeg, speedKt: config.windKt }, maxAircraft: 12, targetMovements: Math.max(1, Math.floor((flights.length - uninvited.length) * .9)),
     ...(sky.length && { sky }), ...(ppr.length && { ppr }), flights,
   };

@@ -201,6 +201,12 @@ Die Schicht bestimmt mit `gliders: [{ callsign, launchesMin, flightMin }]`, wer 
 - `heliport.routes: [{ name, hold, notWithGliders }]`: Jeder Weg hat einen eigenen Wartepunkt, `route` am Hubschrauber wählt ihn, sonst gilt der erste offene. `yields: true` lässt Hubschrauber warten, solange ein Motorflugzeug im Endanflug, auf der Piste oder gerade gestartet ist.
 - Bei echten Plätzen gehören diese Angaben ins Profil unter `airport` oder nach `scripts/airports/<icao>.rules.json`, sonst überschreibt sie der nächste Import. Die Regeldatei gilt vor dem Profil und übersteht eine Neuberechnung. Hubschrauberwege stehen dort als Himmelsrichtung und Entfernung vom Hubschrauberplatz der Karte.
 
+### 1.11 Seed-Modus und Schriftzug
+
+- Jeder Platz aus `REAL_AIRPORTS` bekommt Seed-Modus und eigenes Szenario von selbst. Dafür braucht er in `src/sim/scenario.ts` einen Eintrag in `FIELDS`: Parkpositionen für Abflüge, erfundene Kennzeichen und je Betriebsrichtung die Einflugpunkte.
+- Parkpositionen am Rollweg brauchen etwa 24 m Abstand untereinander und 25 m zur Rollspur, sonst blockieren sich rollende Flugzeuge.
+- `tribute?` im Profil legt einen anklickbaren Schriftzug ins Gras: `text`, `note`, `url`, `pos`, `hdg` (Leserichtung), `widthM`. Er darf Piste und Rollwege nicht berühren, `airfield:test` prüft das. Der Überblick blickt dann von der lesbaren Seite.
+
 ## 2. Schicht hinzufügen
 
 Zuerst Name und Beschreibung in beiden Sprachen unter `level` eintragen (`src/i18n/de.ts` und `en.ts`), dann in den Daten darauf verweisen:
@@ -244,7 +250,7 @@ Regeln:
 - `operations?: OperationDef[]` fügt feste Betriebsereignisse hinzu. Jedes braucht eine eindeutige `id`, `name` (ebenfalls als Getter), `announceMin` (Ankündigung), `atMin` (geplanter Beginn) und `durationSec` (Dauer in Spielsekunden). `kind: "inspection"` lässt sich nach der Ankündigung vorziehen. Zum Termin gibt es keine neuen Freigaben, die Kontrolle beginnt nach dem letzten freigegebenen Flug, die Dauer zählt ab dem echten Beginn. `kind: "weather"` hat zusätzlich `wind: { dirDeg, speedKt, gustKt? }`, gilt zu festen Zeiten und stellt danach den Grundwind wieder her. Wetterfenster dürfen sich nicht überschneiden, jedes Ereignis muss innerhalb der Schicht enden.
 - Windanteile auf der Piste und die Seitenwindgrenzen leicht / mittel / schwer 15 / 24 / 28 kt stehen in `sim/operations.ts`. Das sind Spielregeln. Flüge auf der Piste oder mit Landefreigabe werden nicht durch Wetter oder Kontrollen verdrängt. Bei neuen Ereignissen Ankündigung, gemeinsame Freigabeprüfung, Ende, Planprognose und deterministische Wiederholung testen, damit niemand ohne Vorwarnung scheitert.
 
-Zum Schluss die Schicht im Array `LEVELS` in `src/data/levels.ts` eintragen, dann erscheint sie im Offenen Sektor, mit `lesson: true` unter Tutorials.
+Zum Schluss die Schicht im Array `LEVELS` in `src/data/levels.ts` eintragen, dann erscheint sie im Offenen Sektor, Schichten auf `kestrel` unter Kestrel Klassik.
 
 ---
 
@@ -253,7 +259,7 @@ Zum Schluss die Schicht im Array `LEVELS` in `src/data/levels.ts` eintragen, dan
 | Parameter | Wirkung |
 |---|---|
 | `?level=tutorial` | Menü überspringen, Schicht direkt öffnen |
-| `?menu=sector` | Bildschirm direkt öffnen, ohne Splashscreen (`main`, `sector`, `tutorials`, `options`) |
+| `?menu=sector` | Bildschirm direkt öffnen, ohne Splashscreen (`main`, `sector`, `classic`, `options`) |
 | `?level=own-scenario&seed=EDLD-0930-N-270-08-CLEAR-0001` | Eigenes Szenario nach Code öffnen |
 | `&fast=540` | Welt vor dem ersten Bild 540 Spielsekunden vorspulen (für spätere Szenen) |
 | `&bot=1` | Test-Bot steuert während des Vorspulens (zeigt sofort Landungen und Starts) |
@@ -262,7 +268,7 @@ Zum Schluss die Schicht im Array `LEVELS` in `src/data/levels.ts` eintragen, dan
 | `&mode=standard` | Standardmodus mit Rollfreigaben und Übergaben; ohne Angabe gilt „Mit Hilfe“ |
 | `&safety=guarded` | Schutz einschalten |
 | `&radio=airfield\|tower\|regional\|international` | Funkbetrieb ausprobieren, ersetzt die Frequenzen des Flughafens |
-| `&seed=KESTREL-2026` | Seed für `level=seed-challenge` |
+| `&seed=KESTREL-2026` | Seed für `level=seed-challenge`, `seed-k1t7` oder `seed-edld` |
 | `&paused=1` | Nach dem Vorspulen pausieren, praktisch für bestimmte Zeitfenster oder Screenshots |
 | `&lang=en` | Sprache festlegen (`de` oder `en`), hat Vorrang vor der gespeicherten Wahl |
 

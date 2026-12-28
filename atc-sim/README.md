@@ -2,6 +2,18 @@
 
 Ein Lotsenspiel im Browser, das den kompletten Ablauf am Flughafen abdeckt. 3D-Ansicht, Rollroutenplaner, Staffelung im Luftraum, Übergaben und Auswertung nutzen denselben Simulationszustand.
 
+## Hommage an starlake4G
+
+> “The King is dead, long live the King!”  
+> „Der König ist tot, es lebe der König!“  
+> « Le roi est mort, vive le roi ! »
+>
+> **Bye, bye, Kestrel International. Welcome to Kestrel Airpark, 1T7.**
+
+Kestrel International gab es nie auf einer Karte. starlake4G hat den Flughafen erfunden: eine Piste, sechs Parkpositionen und die Idee, dass ein Browser für einen ganzen Tower reicht. Ohne ihn gäbe es Final Vector nicht.
+
+Seit Version 0.3.0 führt der Name an einen echten Ort, Kestrel Airpark in Texas (FAA-Kürzel 1T7). Dort steht neben der Piste „STARLAKE4G“ im Gras, ein Klick führt zum [Original](https://github.com/starlake4G/atc-sim). Der alte Flughafen bleibt als „Kestrel Klassik“ im Hauptmenü spielbar. Danke, starlake4G!
+
 ## Starten
 
 ```bash
@@ -39,7 +51,7 @@ npm run sources:test # Umwandlung der Internetdaten und Import, ohne Netz
 npm run airport:fetch -- --icao edld # Daten eines Flugplatzes aus dem Internet holen, siehe ../docs/CONTENT-GUIDE.md §1.8
 npm run airport:import # OpenStreetMap-Export in Flughafendaten umwandeln, siehe ../docs/CONTENT-GUIDE.md §1.8
 npm run surroundings:test # Umgebungsdaten: Abfrage, Umwandlung, keine Namen
-npm run scenario:test # Eigene Szenarien: Codes, Grenzen, 81 Schichten mit dem Bot
+npm run scenario:test # Eigene Szenarien und Seeds: Codes, Grenzen, 117 Schichten mit dem Bot
 npm run menu:ui:test # Splashscreen, Hauptmenü, Offener Sektor, Optionen, Umgebung im Browser
 npm run savefile:test # Spielstanddatei: Prüfung, Schlüsselwechsel, Ersetzen, ZIP
 npm run savefile:ui:test # Herunterladen, Laden in einem anderen Browser, Fehlermeldungen
@@ -47,6 +59,7 @@ npm run save:key   # neuen Schlüssel für Spielstanddateien anlegen, siehe „V
 npm run build:itch # Spiel bauen und als ZIP für itch.io packen
 npm run keys:test  # Tastaturbelegung: Beschriftung, Tauschen, Speichern, Texte
 npm run keys:ui:test # Tasten im Spiel, Bildschirm „Tastaturbelegung“
+npm run access:test # Kontraste, Schriftgrößen, Anzeige-Einstellungen, Aussprache, Bodenkarte
 npm run accept     # Typprüfung + alle Logikgruppen
 npm run ui:test    # erst den Entwicklungsserver starten; Bedienung im Browser (Chrome/Edge nötig)
 npm run build
@@ -116,10 +129,11 @@ Deutsch ist voreingestellt, in den Optionen lässt sich Englisch wählen. Die Wa
 - **Zeitreserve zum Anflug**: Am Rollhalt siehst du den maßgeblichen Anflug und die Reserve des ganzen Startfensters: Aufrollen/Startlauf, Steigflug, 2 NM und 5 Sekunden Puffer. Es zählt der kleinste Wert aller Flüge im Endanflug, die Rechnung lässt sich aufklappen. Auch bei positiver Reserve können Belegung, Wirbelschleppen, Wind, Kontrolle, Plan oder Zuständigkeit im Weg stehen; ob das zur Ablehnung führt, bestimmt der Schutz. Ohne Anflug wird das klar gesagt und kein unbegrenztes Fenster angezeigt.
 - Eine Landefreigabe reserviert die Piste. „Landefreigabe zurücknehmen“ gibt sie frei. Vor dem Erreichen des Leitstrahls ist keine Landefreigabe möglich. Ob belegte Pisten und andere Risiken warnen oder ablehnen, hängt am Schutz; Gründe stehen im Tooltip.
 - Entfernte Flugzeuge wählst du links im Radar, am Boden auf der Bodenkarte. Unten steht der nächste Schritt zur aktuellen Phase.
-- **Hauptmenü**: Karriere (kommt später), Offener Sektor, Tutorials und Optionen. `?menu=sector`, `?menu=tutorials`, `?menu=options` und `?menu=main` öffnen einen Bildschirm direkt und überspringen den Splashscreen.
-- **Eigenes Szenario** (`src/sim/scenario.ts`): Aus Flugplatz, Beginn, Verkehr, Wind, Sicht und einer laufenden Nummer entsteht immer derselbe Flugplan. Der Code steht in der Auswertung, `?level=own-scenario&seed=<Code>` öffnet ihn. Kestrel arbeitet nur mit Piste 27, deshalb ist starker Wind aus Osten nicht wählbar.
+- **Hauptmenü**: Karriere (kommt später), Offener Sektor (echte Plätze), Kestrel Klassik (Übungen und Schichten des erfundenen Flughafens) und Optionen. `?menu=sector`, `?menu=classic`, `?menu=options` und `?menu=main` öffnen einen Bildschirm direkt und überspringen den Splashscreen.
+- **Eigenes Szenario** (`src/sim/scenario.ts`): Aus Flugplatz, Beginn, Verkehr, Wind, Sicht und einer laufenden Nummer entsteht immer derselbe Flugplan. Der Code steht in der Auswertung, `?level=own-scenario&seed=<Code>` öffnet ihn. Kestrel Klassik arbeitet nur mit Piste 27, deshalb ist starker Wind aus Osten nicht wählbar.
+- **Seed-Modus auf echten Plätzen**: `?level=seed-k1t7&seed=<Text>` und `?level=seed-edld&seed=<Text>`. Elf Flüge zu den Betriebszeiten, ohne Nebel. Der Seed-Modus von Kestrel Klassik heißt weiter `seed-challenge`.
 - **Umgebung** (`src/data/surroundings.ts`, `src/ui/surroundings.ts`, `src/views/surroundings-model.ts`): Karte im Umkreis von 5 km, Häuser im Umkreis von 3 km, gespeichert in IndexedDB. Reine Optik. Häuserhöhen sind meist geschätzt, das Gelände ist flach.
-- Die 18 Schichten: Auf Kestrel einzelne Landung, Abflug am Boden, Kreuzungsverkehr, Kurzschicht, Morgenverkehr, Nebelbank, dichte Welle, schwere Jets in der Dämmerung, Seed-Modus und Betriebslage. Auf Schwarze Heide „Info geben“, „Wochenende“, „Ostwind“, „Segelflug“, „Frühe Gäste“, „Mittagsruhe“, „Nachtflug“ und „Nebel“. Sind alle Flüge abgewickelt, endet die Schicht früher.
+- Die 18 Schichten: In Kestrel Klassik einzelne Landung, Abflug am Boden, Kreuzungsverkehr, Kurzschicht, Morgenverkehr, Nebelbank, dichte Welle, schwere Jets in der Dämmerung, Seed-Modus und Betriebslage. Auf Schwarze Heide „Info geben“, „Wochenende“, „Ostwind“, „Segelflug“, „Frühe Gäste“, „Mittagsruhe“, „Nachtflug“ und „Nebel“. Sind alle Flüge abgewickelt, endet die Schicht früher.
 - **Übungen** beginnen immer mit Schutz, damit ein Fehler abgelehnt wird und nicht die Schicht beendet. Deine Einstellung für andere Schichten bleibt unberührt.
 - **Kurzschicht „Fliegender Wechsel“**: 7 Flüge in etwa 14 Minuten. Du übernimmst mitten im Betrieb, das Spiel startet dafür pausiert. Was der Vorgänger getan hat, zählt nicht in deine Wertung. Um 12:08 Uhr ist eine Pistenkontrolle geplant. Wer sie nach der Ankündigung in eine Lücke vorzieht, spart Verspätung.
 - **Spielstände**: Laufende Schichten werden alle 10 Sekunden, beim Beenden und beim Schließen der Seite im Browser gespeichert, je Schicht und Seed ein Stand. Das Menü bietet dann „Weiterspielen“ und „Neu beginnen“, geladen wird immer pausiert. Eine beendete Schicht löscht ihren Stand. Passt ein Stand nach einer Spieländerung nicht mehr, wird das gemeldet und er wird entfernt. Per Link geöffnete Schichten (`?level=…`) speichern nicht.

@@ -107,4 +107,15 @@ test("Der Platz behält seinen Funkbetrieb, Kennzeichen werden buchstabiert", ()
   assert.equal(radioChoice(getLevel("morning-rush"), "tower"), "tower"); assert.equal(modeChoice(getLevel("morning-rush"), "assisted"), "assisted");
   assert.match(spokenText("D-EXWN, Wind 240 Grad"), /Delta.*Echo.*X-?ray.*Whiskey.*November/i);
 });
+test("Echter Kestrel: beide Richtungen, Höhe über Meer, Quelle und Hommage", () => {
+  const kestrel = AIRPORTS.k1t7, east = buildAirport(kestrel, "13"), west = buildAirport(kestrel, "31"); assert.deepEqual([east.runway.circuit?.side, west.runway.circuit?.side], ["left", "right"], "Platzrunde liegt immer nordöstlich"); assert(Math.abs(east.runway.lengthM - 914) < 6);
+  assert.equal(west.radio.service, "info"); assert.equal(west.radio.mhz("INFO").trim(), "122.975"); assert.equal(kestrel.source?.license, "ODbL-1.0");
+  // Runway, taxiways and buildings leave the lettering free.
+  const { text, url, pos, hdg, widthM } = kestrel.tribute!, up = { x: Math.sin(hdg * Math.PI / 180), y: Math.cos(hdg * Math.PI / 180) }, high = widthM * 280 / 2048; assert.equal(text, "STARLAKE4G"); assert.equal(url, "https://github.com/starlake4G/atc-sim");
+  const covers = (p: { x: number; y: number }, edge: number) => { const x = p.x - pos.x, y = p.y - pos.y; return Math.abs(x * up.x + y * up.y) < high / 2 + edge && Math.abs(x * up.y - y * up.x) < widthM / 2 + edge; };
+  for (let along = 0; along <= 918; along += 5) assert(!covers({ x: east.runway.threshold.x + east.dir.x * along, y: east.runway.threshold.y + east.dir.y * along }, 6));
+  for (const way of kestrel.scenery!.taxiways) way.slice(1).forEach((b, i) => { for (let t = 0; t <= 1; t += .02) assert(!covers({ x: way[i]!.x + (b.x - way[i]!.x) * t, y: way[i]!.y + (b.y - way[i]!.y) * t }, 3.7)); });
+  assert.equal(spokenText("N042KX"), "November null vier zwo Kilo X-Ray");
+  for (const file of ["../src/data/airports/k1t7.json", "./airports/k1t7.profile.json"]) assert.doesNotMatch(read(file), /GmbH|LLC|"(name|operator|phone|website)":\s*"[^"]*(www|@)|@/, file);
+});
 console.log(`\nTests zu Schwarze Heide bestanden: ${passed}`);

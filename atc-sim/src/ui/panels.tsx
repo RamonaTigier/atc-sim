@@ -12,6 +12,7 @@ import { dropSec } from "../sim/visitors";
 import { getType } from "../data/aircraft-types";
 import type { RadioAudio } from "./audio";
 import { atisAt, atisText } from "./atis";
+import { AccessButton } from "./accessibility";
 import { spokenText } from "./speech";
 import type { World } from "../sim/world";
 import type { ViewMode } from "../views/scene3d";
@@ -28,7 +29,13 @@ export function Metric({ label, value }: { label: string; value: string }) {
 }
 
 export function TopBar(props: { snap: SimState; paused: boolean; speed: number; view: ViewMode; onPause: () => void; onSpeed: (speed: number) => void; onView: (view: ViewMode) => void; onBack: () => void; onHelp: () => void; onOptions: () => void; editing: boolean; onLayout: () => void; onReset: () => void; onAdvance: () => void; canAdvance: boolean; sound: ReactNode; quality: "low" | "balanced" | "high"; onQuality: () => void; focused: boolean; onFocus: () => void; onSafety: () => void; readOnly?: boolean; hasTower: boolean }) {
-  return <div className="topbar">
+  // The bar may need more than one row, with large text for example. Everything below starts where it ends.
+  const bar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const root = document.documentElement, observer = new ResizeObserver(() => requestAnimationFrame(() => { if (bar.current) root.style.setProperty("--bar-height", `${bar.current.offsetHeight}px`); }));
+    observer.observe(bar.current!); return () => { observer.disconnect(); root.style.removeProperty("--bar-height"); };
+  }, []);
+  return <header className="topbar" ref={bar}>
     <button className="ghost exit-button" onClick={props.onBack}>{T.top.exit}</button><span className="top-brand">{GAME.name.toUpperCase()}<small>{GAME.subtitle.toUpperCase()}</small></span>
     <div className="clock">{fmtClock(props.snap.clockMin)}</div>
     <div className="stat"><b>{props.snap.score.landings + props.snap.score.takeoffs}/{props.snap.movementsTarget}</b><span>{T.top.movements}</span></div>
@@ -37,14 +44,14 @@ export function TopBar(props: { snap: SimState; paused: boolean; speed: number; 
     <div className="spacer" /><div className="toolbar-group time-controls"><button className="ghost" onClick={props.onPause}>{props.paused ? T.top.resume : T.top.pause}</button>
     {[1, 2, 4].map((speed) => <button key={speed} title={T.top.speed(speed)} className={`ghost ${props.speed === speed ? "on" : ""}`} onClick={() => props.onSpeed(speed)}>{speed}×</button>)}
     </div><button className="advance-button ghost" disabled={!props.canAdvance} title={props.canAdvance ? T.top.advanceTitle : T.top.advanceBlocked} onClick={props.onAdvance}>{T.top.advance}</button>
-    <div className="toolbar-group camera-controls">{(props.hasTower ? ["tower", "overview", "follow", "top"] as const : ["tower", "follow", "top"] as const).map((view) => <button key={view} title={withKeys(T.top.viewTitle[view])} className={`ghost ${props.view === view ? "on" : ""}`} onClick={() => props.onView(view)}>{T.top.view[view]}</button>)}</div>
+    <div className="toolbar-group camera-controls">{(props.hasTower ? ["tower", "overview", "follow", "top"] as const : ["tower", "follow", "top"] as const).map((view) => <button key={view} title={withKeys(T.top.viewTitle[view])} className={`ghost ${props.view === view ? "on" : ""}`} onClick={() => props.onView(view)}>{T.top.view[view === "tower" && !props.hasTower ? "overview" : view]}</button>)}</div>
     <button className={`ghost focus-button ${props.focused ? "on" : ""}`} aria-pressed={props.focused} title={withKeys(T.top.focusTitle)} onClick={props.onFocus}>{T.top.focus}</button>
     <button className={`ghost safety-toggle ${props.snap.safetyMode === "guarded" ? "on" : ""}`} role="switch" aria-checked={props.snap.safetyMode === "guarded"} disabled={props.readOnly || props.snap.status !== "running"} title={props.snap.safetyMode === "guarded" ? T.top.safetyOn : T.top.safetyOff} onClick={props.onSafety}>{T.top.safety(props.snap.safetyMode === "guarded")}</button>
-    <button className="ghost" onClick={props.onHelp}>{T.top.help}</button><button className="ghost options-button" title={T.options.open} aria-label={T.options.open} onClick={props.onOptions}>⚙</button>
+    <button className="ghost" onClick={props.onHelp}>{T.top.help}</button><AccessButton docked /><button className="ghost options-button" title={T.options.open} aria-label={T.options.open} onClick={props.onOptions}>⚙</button>
     <button className={`ghost ${props.editing ? "on" : ""}`} onClick={props.onLayout}>{props.editing ? T.top.layoutDone : T.top.layout}</button>
     {props.editing && <button className="ghost" onClick={props.onReset}>{T.top.layoutReset}</button>}
     {props.sound}<button className="ghost quality-button" onClick={props.onQuality}>{T.top.quality(props.quality)}</button>
-  </div>;
+  </header>;
 }
 
 export function FlightList({ snap, world, onPick }: { snap: SimState; world: World; onPick: (id: string) => void }) {
@@ -88,7 +95,7 @@ export function RadioLog({ snap, world, audio }: { snap: SimState; world: World;
   return <div className="panel radio"><div className="panel-title"><span>{T.radioLog.title}</span><span className="radio-stations">{radio.own.map((station) => <i key={station.id} title={stationTitle(world, station.id)}>{station.id} {station.mhz}</i>)}</span></div>
     {atis && <div className="atis" title={atisText(atis, radio.callName, world.idx.runway.id, baseClock)}><b>{T.atis.title(atis.letter)}</b><span>{atisStation.mhz}</span><button className="ghost" onClick={playAtis}>{audio.sampling ? `■ ${T.atis.stop}` : `▶ ${T.atis.play}`}</button></div>}
     {live.map((line) => <div key={line.id} className="radio-live"><b>{line.channel} · {line.seat === "PILOT" ? T.radioLog.pilot : radio.service === "info" ? T.radioLog.info : T.radioLog.controller}</b><span>{line.callsign} · {Math.ceil(line.endsAt! - snap.time)}s</span><progress max={line.endsAt! - line.t} value={snap.time - line.t} /></div>)}
-    <div className="radio-body" ref={ref} onScroll={() => { const el = ref.current!; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 30; }}>
+    <div className="radio-body" tabIndex={0} role="region" aria-label={T.radioLog.title} ref={ref} onScroll={() => { const el = ref.current!; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 30; }}>
       {snap.radio.map((line) => <div key={line.id} className={`line ${line.tone}`}><span className="t">{fmtClock(baseClock + Math.floor(line.t / 60))}</span><span className="from">{line.seat === "PILOT" ? line.seat : line.station ?? line.seat}</span><span className="txt">{line.callsign !== "—" ? `${line.callsign} ` : ""}{line.text}</span></div>)}
     </div>
   </div>;

@@ -1,7 +1,7 @@
 import { LEVELS } from "../data/levels";
-import { CHALLENGE_ID, createChallenge, normalizeChallengeSeed } from "../sim/challenge";
+import { normalizeChallengeSeed } from "../sim/challenge";
 import { isSavedShift, restoreShift, saveShift, type RestoreResult, type SavedShift } from "../sim/save";
-import { SCENARIO_ID, createScenario, parseScenario } from "../sim/scenario";
+import { SCENARIO_ID, createScenario, createSeedShift, parseScenario, seedAirport } from "../sim/scenario";
 import type { AirportSize, LevelDef } from "../sim/types";
 import type { World } from "../sim/world";
 
@@ -12,10 +12,10 @@ const MAX_SAVES = 12;
 /** The simulation part plus what only the interface needs. */
 export interface StoredShift extends SavedShift { voices?: unknown }
 export type Saves = Record<string, StoredShift>;
-export const saveKey = (levelId: string, seed?: string, radio?: AirportSize) => `${levelId}${levelId === CHALLENGE_ID ? `:${normalizeChallengeSeed(seed)}` : levelId === SCENARIO_ID ? `:${seed}` : ""}${radio ? `:${radio}` : ""}`;
+export const saveKey = (levelId: string, seed?: string, radio?: AirportSize) => `${levelId}${seedAirport(levelId) ? `:${normalizeChallengeSeed(seed)}` : levelId === SCENARIO_ID ? `:${seed}` : ""}${radio ? `:${radio}` : ""}`;
 /** Shifts from a generator are made again from their seed or code. */
 export function findLevel(id: string, seed?: string | null): LevelDef | undefined {
-  if (id === CHALLENGE_ID) return createChallenge(seed);
+  const airport = seedAirport(id); if (airport) return createSeedShift(airport, seed);
   if (id !== SCENARIO_ID) return LEVELS.find((level) => level.id === id);
   const config = parseScenario(seed); return config ? createScenario(config) : undefined;
 }

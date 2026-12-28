@@ -1,18 +1,18 @@
-import { AIRPORTS, getAirport, type AirportId } from "../data/airports";
+import { CLASSIC, REAL_AIRPORTS, getAirport, type AirportId } from "../data/airports";
 import { LEVELS } from "../data/levels";
 import { fmtClock, realMinutes } from "../format";
 import { rateShift } from "../sim/scoring";
-import { CHALLENGE_ID, CHALLENGE_VERSION, createChallenge, normalizeChallengeSeed } from "../sim/challenge";
+import { CHALLENGE_ID, normalizeChallengeSeed } from "../sim/challenge";
 import { AIRPORT_SIZES } from "../sim/frequencies";
 import { modeChoice, radioChoice } from "../data/airports";
-import { SCENARIO_ID, SCENARIO_VERSION, SIGHTS, TRAFFIC, WIND_DIRECTIONS, WIND_SPEEDS, createScenario, playable, runwayFor, sightPossible, startTimes, type ScenarioConfig, type Sight, type Traffic } from "../sim/scenario";
+import { SCENARIO_ID, SCENARIO_VERSION, SIGHTS, TRAFFIC, WIND_DIRECTIONS, WIND_SPEEDS, createScenario, createSeedShift, playable, seedAirport, seedLevelId, seedVersion, runwayFor, sightPossible, startTimes, type ScenarioConfig, type Sight, type Traffic } from "../sim/scenario";
 import type { AirportSize, ControlMode, LevelDef, SimState } from "../sim/types";
 import { saveKey, type Saves, type StoredShift } from "./saves";
 import type { World } from "../sim/world";
 import { Metric } from "./panels";
 import { AirportPreview, DataSource, Debrief, ShiftGoals } from "./experience";
 import { OperationReview } from "./operations";
-import { Credits, lessons, type Screen } from "./menu";
+import { Credits, type Screen } from "./menu";
 import { withKeys } from "./key-text";
 import { DownloadSave } from "./savegame";
 import { T, language } from "../i18n";
@@ -20,7 +20,7 @@ import { T, language } from "../i18n";
 export interface BestRecord { grade: string; points: number; movements: number; violations: number; delaySec?: number }
 export type Records = Record<string, BestRecord>;
 /** Other frequencies make a different game, so they have their own best results. */
-export const recordKey = (id: string, mode: ControlMode, seed?: string, radio?: AirportSize) => `${id}:${mode}${seed ? `:v${id === SCENARIO_ID ? SCENARIO_VERSION : CHALLENGE_VERSION}:${encodeURIComponent(normalizeChallengeSeed(seed))}` : ""}${radio ? `:radio-${radio}` : ""}`;
+export const recordKey = (id: string, mode: ControlMode, seed?: string, radio?: AirportSize) => `${id}:${mode}${seed ? `:v${id === SCENARIO_ID ? SCENARIO_VERSION : seedVersion(id)}:${encodeURIComponent(normalizeChallengeSeed(seed))}` : ""}${radio ? `:radio-${radio}` : ""}`;
 export function readRecords(): Records {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem("final-vector.records.v2") ?? "{}");
@@ -31,9 +31,13 @@ export function readRecords(): Records {
 export function writeRecords(records: Records) { try { localStorage.setItem("final-vector.records.v2", JSON.stringify(records)); } catch { /* Play still works when browser storage is unavailable. */ } }
 
 /** What each screen offers. The player's own scenario comes first, so nobody has to scroll for it. */
-export const levelsOn = (screen: Screen, airport: string): string[] => screen === "tutorials" ? lessons().map((level) => level.id) : [SCENARIO_ID, ...LEVELS.filter((level) => !level.lesson && level.airportId === airport).map((level) => level.id)];
+export const levelsOn = (screen: Screen, airport: string): string[] => {
+  const ready = LEVELS.filter((level) => level.airportId === (screen === "classic" ? CLASSIC : airport)).map((level) => level.id);
+  // The original starts with its lessons, so its generators come last. Its seed shift is one of the ready ones.
+  return screen === "classic" ? [...ready, SCENARIO_ID] : [SCENARIO_ID, seedLevelId(airport as AirportId), ...ready];
+};
 /** The first shift that is ready to play */
-export const firstOn = (screen: Screen, airport: string): string => levelsOn(screen, airport).find((id) => id !== SCENARIO_ID)!;
+export const firstOn = (screen: Screen, airport: string): string => { const ids = levelsOn(screen, airport); return ids.find((id) => id !== SCENARIO_ID && !seedAirport(id)) ?? ids.find((id) => id !== SCENARIO_ID)!; };
 
 /** Time, traffic, wind and visibility. Only mixes that can be played are on offer. */
 function ScenarioBuilder({ config, level, onChange }: { config: ScenarioConfig; level: LevelDef; onChange: (config: ScenarioConfig) => void }) {
@@ -53,44 +57,44 @@ function ScenarioBuilder({ config, level, onChange }: { config: ScenarioConfig; 
 }
 
 export function StartScreen({ screen, onBack, onOptions, scenario, onScenario, levelId, mode, records, saves, onResume, seed, onSeed, onNewSeed, onNormalizeSeed, onPick, onMode, onStart, radio, onRadio }: { screen: Exclude<Screen, "main">; onBack: () => void; onOptions: () => void; scenario: ScenarioConfig; onScenario: (config: ScenarioConfig) => void; levelId: string; mode: ControlMode; records: Records; saves: Saves; onResume: (save: StoredShift) => void; seed: string; onSeed: (seed: string) => void; onNewSeed: () => void; onNormalizeSeed: () => void; onPick: (id: string) => void; onMode: (mode: ControlMode) => void; onStart: () => void; radio: AirportSize | undefined; onRadio: (radio: AirportSize | undefined) => void }) {
-  const levelOf = (id: string): LevelDef => id === SCENARIO_ID ? createScenario(scenario) : id === CHALLENGE_ID ? createChallenge(seed) : LEVELS.find((level) => level.id === id)!;
+  const levelOf = (id: string): LevelDef => id === SCENARIO_ID ? createScenario(scenario) : seedAirport(id) ? createSeedShift(seedAirport(id)!, seed) : LEVELS.find((level) => level.id === id)!;
   const selected = levelOf(levelId);
   // Lessons explain the airport's own procedures step by step.
   const radioOf = (level: LevelDef) => radioChoice(level, radio), airport = getAirport(selected.airportId), infoOnly = airport.radio?.service === "info";
   const save = saves[saveKey(levelId, selected.seed, radioOf(selected))];
   const minutes = (level: LevelDef) => realMinutes(level.typicalMin ?? level.durationMin);
-  const changeAirport = (id: AirportId) => { if (id === selected.airportId) return; onScenario(playable({ ...scenario, airport: id })); if (levelId !== SCENARIO_ID) onPick(firstOn("sector", id)); };
-  return <div className="overlay menu-overlay"><div className="modal start-modal"><div className="menu-head"><button className="ghost menu-back" onClick={onBack}>‹ {T.main.back}</button><h1>{screen === "sector" ? T.main.sector : T.main.tutorials}</h1><button className="ghost" aria-label={T.main.options} onClick={onOptions}>⚙<span className="wide"> {T.main.options}</span></button></div>
-    {screen === "sector" && <div className="airport-picker" role="group" aria-label={T.main.airport}>{(Object.keys(AIRPORTS) as AirportId[]).map((id) => <button key={id} data-airport={id} className={id === selected.airportId ? "on" : ""} aria-pressed={id === selected.airportId} onClick={() => changeAirport(id)}><b>{getAirport(id).name} <small>{getAirport(id).icao}</small></b><span>{T.main.airportInfo[id]}</span></button>)}</div>}
+  const changeAirport = (id: AirportId) => { if (id === selected.airportId) return; onScenario(playable({ ...scenario, airport: id })); if (seedAirport(levelId)) onPick(seedLevelId(id)); else if (levelId !== SCENARIO_ID) onPick(firstOn("sector", id)); };
+  return <main className="overlay menu-overlay"><div className="modal start-modal"><div className="menu-head"><button className="ghost menu-back" onClick={onBack}>‹ {T.main.back}</button><h1>{screen === "sector" ? T.main.sector : T.main.classic}</h1><button className="ghost" aria-label={T.main.options} onClick={onOptions}>⚙<span className="wide"> {T.main.options}</span></button></div>
+    {screen === "sector" && <div className="airport-picker" role="group" aria-label={T.main.airport}>{REAL_AIRPORTS.map((id) => <button key={id} data-airport={id} className={id === selected.airportId ? "on" : ""} aria-pressed={id === selected.airportId} onClick={() => changeAirport(id)}><b>{getAirport(id).name} <small>{getAirport(id).icao}</small></b><span>{T.main.airportInfo[id]}</span></button>)}</div>}
     <div className="menu-layout"><div className="cards">{levelsOn(screen, selected.airportId).map((id, i) => {
       const level = id === levelId ? selected : levelOf(id), best = records[recordKey(level.id, modeChoice(level, mode), level.seed, radioOf(level))];
       return <button key={level.id} className={`card ${levelId === level.id ? "sel" : ""}`} onClick={() => onPick(level.id)}><span className="card-index">{id === SCENARIO_ID ? "+" : String(screen === "sector" ? i : i + 1).padStart(2, "0")}</span><div><div className="card-name">{level.name}</div><div className="card-meta">{id === SCENARIO_ID ? T.scenario.card : T.menu.meta(level.lesson ? T.menu.lesson : level.handover ? T.menu.short : T.menu.shift, level.flights.length, minutes(level))}{saves[saveKey(level.id, level.seed, radioOf(level))] && <span className="save-tag">{T.menu.saved}</span>}</div></div><span className="best-grade">{best?.grade ?? "—"}</span></button>;
-    })}</div><div className={`scenario-detail ${levelId === CHALLENGE_ID ? "with-seed" : ""} ${levelId === SCENARIO_ID ? "with-builder" : ""}`}><AirportPreview airport={airport} runwayId={selected.runwayId} evening={selected.startClockMin >= 17 * 60} /><span className="eyebrow">{selected.lesson ? T.menu.lessonTag : T.menu.shiftTag}</span><h2>{selected.name}</h2><p>{selected.description}</p><div className="scenario-stats"><Metric label={T.menu.airport} value={airport.icao} /><Metric label={T.menu.runway} value={selected.runwayId} /><Metric label={T.menu.goal} value={T.menu.goalValue(selected.targetMovements)} /></div>
+    })}</div><div className={`scenario-detail ${seedAirport(levelId) ? "with-seed" : ""} ${levelId === SCENARIO_ID ? "with-builder" : ""}`}><AirportPreview airport={airport} runwayId={selected.runwayId} evening={selected.startClockMin >= 17 * 60} /><span className="eyebrow">{selected.lesson ? T.menu.lessonTag : T.menu.shiftTag}</span><h2>{selected.name}</h2><p>{selected.description}</p><div className="scenario-stats"><Metric label={T.menu.airport} value={airport.icao} /><Metric label={T.menu.runway} value={selected.runwayId} /><Metric label={T.menu.goal} value={T.menu.goalValue(selected.targetMovements)} /></div>
       {levelId === SCENARIO_ID && <ScenarioBuilder config={scenario} level={selected} onChange={onScenario} />}
       {!infoOnly && <div className="mode-picker"><button className={mode === "standard" ? "on" : ""} onClick={() => onMode("standard")}>{T.menu.standard}<span>{T.menu.standardInfo}</span></button><button className={mode === "assisted" ? "on" : ""} onClick={() => onMode("assisted")}>{T.menu.assisted}<span>{T.menu.assistedInfo}</span></button></div>}
       <div className="radio-picker"><label htmlFor="radio-plan">{T.frequencies.label}</label><select id="radio-plan" disabled={selected.lesson || infoOnly} value={radioOf(selected) ?? "own"} onChange={(event) => onRadio(event.target.value === "own" ? undefined : event.target.value as AirportSize)}>{(["own", ...AIRPORT_SIZES] as const).map((id) => <option key={id} value={id}>{T.frequencies[id]}</option>)}</select><p>{infoOnly ? T.frequencies.infoOnly(airport.radio!.stations[0]!.mhz) : selected.lesson ? T.frequencies.lesson : T.frequencies.note[radio ?? "own"]}</p></div>
       <div className="scenario-note">{radioOf(selected) || infoOnly ? null : mode === "standard" ? T.menu.standardNote : T.menu.assistedNote}</div>
       {selected.handover && <div className="scenario-note">{T.menu.handoverNote}</div>}
       {selected.operations && <div className="scenario-operations">{selected.operations.map((event) => <div key={event.id}><b>{fmtClock(selected.startClockMin + event.atMin)}</b><span>{event.name}</span><em>{Math.round(event.durationSec / 60 * 10) / 10}′</em></div>)}<p>{T.menu.operationsNote}</p></div>}
-      {levelId === CHALLENGE_ID && <div className="seed-picker"><label htmlFor="challenge-seed">{T.menu.seed} <small>{T.menu.seedNote}</small></label><div><input id="challenge-seed" value={seed} maxLength={40} onChange={(event) => onSeed(event.target.value)} onBlur={onNormalizeSeed} spellCheck={false} /><button onClick={onNewSeed}>{T.menu.newSeed}</button></div><p>{T.menu.seedInfo(fmtClock(selected.startClockMin))}</p></div>}
+      {seedAirport(levelId) && <div className="seed-picker"><label htmlFor="challenge-seed">{T.menu.seed} <small>{T.menu.seedNote}</small></label><div><input id="challenge-seed" value={seed} maxLength={40} onChange={(event) => onSeed(event.target.value)} onBlur={onNormalizeSeed} spellCheck={false} /><button onClick={onNewSeed}>{T.menu.newSeed}</button></div><p>{levelId === CHALLENGE_ID ? T.menu.seedInfo(fmtClock(selected.startClockMin)) : T.level.fieldSeed.info(fmtClock(selected.startClockMin), selected.wind.dirDeg, selected.wind.speedKt)}</p></div>}
     </div></div>
     {save ? <><p className="save-info">{T.menu.saveInfo(fmtClock(save.record.level.startClockMin + save.record.endedAt / 60), `${save.movements}/${selected.targetMovements}`, save.record.mode === "standard" ? T.menu.standard : T.menu.assisted, new Date(save.savedAt).toLocaleString(language(), { dateStyle: "short", timeStyle: "short" }))}</p>
       <div className="save-actions"><button className="primary" onClick={() => onResume(save)}>{T.menu.resume} <span>→</span></button><button className="ghost restart-shift" onClick={onStart}>{T.menu.restart}</button></div></> :
     <button className="primary" onClick={onStart}>{T.menu.start} <span>→</span></button>}<div className="help menu-keys">{withKeys(T.menu.keys)}</div><Credits>{airport.source && <span className="data-credit"><DataSource airport={airport} full /></span>}</Credits>
-  </div></div>;
+  </div></main>;
 }
 
 export function Result({ world, snap, onRestart, onMenu, onNext, onReplay, onExport }: { world: World; snap: SimState; onRestart: () => void; onMenu: () => void; onNext?: () => void; onReplay: () => void; onExport: () => void }) {
   const movements = snap.score.landings + snap.score.takeoffs;
   const grade = rateShift(snap.score, world.level, world.mode, world.idx.radio.service);
   const averageDelay = movements ? Math.round(snap.score.totalDelaySec / movements / 60) : 0;
-  return <div className="overlay"><div className="modal result"><div className="result-heading"><div className="grade">{snap.status === "failed" ? "×" : grade.grade}</div><div><h2>{snap.status === "failed" ? T.result.failed : world.level.lesson ? T.result.lesson : T.result.title}</h2><div className="sub">{snap.failureReason ?? grade.note} · {world.mode === "standard" ? T.result.standard : T.result.assisted}</div></div></div>
+  return <div className="overlay"><div className="modal result" role="dialog" aria-modal="true" aria-labelledby="result-title"><div className="result-heading"><div className="grade">{snap.status === "failed" ? "×" : grade.grade}</div><div><h2 id="result-title">{snap.status === "failed" ? T.result.failed : world.level.lesson ? T.result.lesson : T.result.title}</h2><div className="sub">{snap.failureReason ?? grade.note} · {world.mode === "standard" ? T.result.standard : T.result.assisted}</div></div></div>
     <div className="result-grid"><Metric label={T.result.movements} value={`${movements}/${snap.movementsTarget}`} /><Metric label={T.result.parked} value={String(snap.score.serviced)} /><Metric label={T.result.incidents} value={String(snap.score.violations)} /><Metric label={T.result.goArounds} value={String(snap.score.goArounds)} /><Metric label={T.result.points} value={String(snap.score.points)} /><Metric label={T.result.delay} value={`${averageDelay}′`} /></div>
     <p className="result-note">{T.result.note}</p>
     <ShiftGoals snap={snap} world={world} />
     <Debrief snap={snap} world={world} onReplay={onReplay} onExport={onExport} />
     <OperationReview world={world} snap={snap} />
-    {world.level.seed && <div className="challenge-code">{world.level.id === SCENARIO_ID ? T.scenario.code : T.result.seed} <b>{world.level.seed}</b> · {world.level.id === SCENARIO_ID ? T.scenario.seedNote(SCENARIO_VERSION) : T.result.seedNote(CHALLENGE_VERSION)}</div>}
+    {world.level.seed && <div className="challenge-code">{world.level.id === SCENARIO_ID ? T.scenario.code : T.result.seed} <b>{world.level.seed}</b> · {world.level.id === SCENARIO_ID ? T.scenario.seedNote(SCENARIO_VERSION) : T.result.seedNote(seedVersion(world.level.id))}</div>}
     <details className="event-details"><summary>{T.result.log(snap.events.length)}</summary><div className="review-events">{snap.events.slice(-24).map((event) => <div key={event.id} className={`review-event ${event.kind}`}><span>{fmtClock(world.level.startClockMin + event.t / 60)}</span><b>{event.callsign}</b><span>{event.text}</span><em>{event.points > 0 ? `+${event.points}` : event.points || ""}</em></div>)}{snap.events.length === 0 && <p>{T.result.empty}</p>}</div></details>
     {snap.aircraft.some((a) => !a.glider && !a.visitor && !["parked", "done"].includes(a.phase) && !(a.phase === "departure" && (a.controller === "DEP" || world.mode === "assisted"))) && <div className="unfinished">{T.result.unfinished}{snap.aircraft.filter((a) => !a.glider && !a.visitor && !["parked", "done"].includes(a.phase) && !(a.phase === "departure" && (a.controller === "DEP" || world.mode === "assisted"))).map((a) => `${a.callsign}${a.phase === "departure" ? T.result.unfinishedHandoff : ""}`).join(", ")}</div>}
     <div className="row-btns">{onNext && <button className="primary" onClick={onNext}>{T.result.next}</button>}<button className={onNext ? "ghost" : "primary"} onClick={onRestart}>{T.result.again}</button><button className="ghost" onClick={onMenu}>{T.result.choose}</button></div>
@@ -99,5 +103,5 @@ export function Result({ world, snap, onRestart, onMenu, onNext, onReplay, onExp
 }
 
 export function Help({ onClose }: { onClose: () => void }) {
-  return <div className="overlay"><div className="modal help-modal"><h2>{T.help.title}</h2><p>{withKeys(T.help.intro)}</p><div className="help-flow"><b>{T.help.departure}</b><p>{T.help.departureFlow}</p><b>{T.help.arrival}</b><p>{T.help.arrivalFlow}</p></div>{T.help.paragraphs.map((text, i) => <p key={i}>{withKeys(text)}</p>)}<p>{T.help.radio}</p><button className="primary" onClick={onClose}>{T.help.back}</button></div></div>;
+  return <div className="overlay"><div className="modal help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title"><h2 id="help-title">{T.help.title}</h2><p>{withKeys(T.help.intro)}</p><div className="help-flow"><b>{T.help.departure}</b><p>{T.help.departureFlow}</p><b>{T.help.arrival}</b><p>{T.help.arrivalFlow}</p></div>{T.help.paragraphs.map((text, i) => <p key={i}>{withKeys(text)}</p>)}<p>{T.help.radio}</p><button className="primary" onClick={onClose}>{T.help.back}</button></div></div>;
 }

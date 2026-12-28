@@ -1,5 +1,5 @@
 import { getType } from "../data/aircraft-types";
-import { alongRunway, bearingToThreshold, glideAltM, lateralOffset, pickExit, routeFrom } from "./airport";
+import { alongRunway, bearingToThreshold, glideAltM, lateralOffset, lightAltM, pickExit, routeFrom } from "./airport";
 import type { SimEnv } from "./env";
 import { BASE_M, goAroundPoints, joiningPoints, joinsCircuit } from "./circuit";
 import { makeRoute } from "./route";
@@ -90,8 +90,8 @@ function touchdown(ac: Aircraft, env: SimEnv): void {
   env.countLanding(ac);
 }
 
-/** Straight ahead and round the circuit again, after a go-around or a touch-and-go */
-function joinCircuit(ac: Aircraft, env: SimEnv): boolean {
+/** Straight ahead and round the circuit again, after a go-around or a touch-and-go, or if the way ended too close to the field */
+export function joinCircuit(ac: Aircraft, env: SimEnv): boolean {
   const { circuit } = env.idx.runway, { light } = getType(ac.typeId); if (!circuit || !light) return false;
   ac.pendingHandoff = ac.approach = null; ac.landCleared = ac.lineupCleared = ac.expedite = ac.airHolding = false;
   const along = alongRunway(env.idx, ac.pos), slowerAhead = env.aircraftList().some((other) => {
@@ -479,7 +479,7 @@ export function spawnArrival(env: SimEnv, spec: SpawnSpec): Aircraft {
   if (ac.pilot && circuit) ac.pilot.baseM = BASE_M;
   if (ac.pilot) { ac.pilot.circuitsLeft = spec.circuits ?? 0; ac.pilot.quiet = !!spec.quiet; }
   ac.pos = { ...entry.pos };
-  ac.altM = ft(spec.initialAltFt ?? (type.light ? 1500 : 6000));
+  ac.altM = spec.initialAltFt === undefined && type.light ? lightAltM(idx.def, 1500) : ft(spec.initialAltFt ?? 6000);
   ac.hdg = bearing(points[0]!, points[1]!);
   ac.targetGs = kt(spec.initialSpeedKt ?? type.light?.cruiseKt ?? 250);
   ac.gs = Math.max(0, ac.targetGs + windComponent(ac, env));

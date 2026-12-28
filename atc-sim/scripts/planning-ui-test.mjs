@@ -50,7 +50,7 @@ try {
   await wait(".topbar"); await clickText(".topbar button", "Pause"); await assertPaused(true);
   await page.click(".plan-open"); await wait(".plan-modal");
   assert.equal(await page.$$eval(".plan-candidate", (items) => items.length), 3);
-  for (let i = 0; i < 3; i++) await page.click('.plan-candidate button[aria-label$="in den Plan"]');
+  for (let i = 0; i < 3; i++) await page.click('.plan-candidate button[aria-label^="Hinzufügen: "]');
   assert.deepEqual(await planOrder(), ["AUR201", "SKY310", "KST106"]);
   await page.click('button[aria-label="KST106 nach vorn"]');
   assert.deepEqual(await planOrder(), ["AUR201", "KST106", "SKY310"]);
@@ -59,7 +59,7 @@ try {
   await page.click('button[aria-label="AUR201 aus dem Plan nehmen"]');
   assert.deepEqual(await planOrder(), ["KST106", "SKY310"]);
   assert.equal(await page.$$eval(".plan-candidate", (items) => items.length), 1);
-  await page.click('button[aria-label="AUR201 in den Plan"]');
+  await page.click('button[aria-label="Hinzufügen: AUR201"]');
   assert.deepEqual(await planOrder(), ["KST106", "SKY310", "AUR201"]);
   await page.setDragInterception(true);
   const rows = await page.$$(".plan-row");
@@ -83,14 +83,14 @@ try {
   await page.goto(`${base}/?level=tutorial&mode=standard&fast=340&bot=1&lite=1`);
   await wait(".topbar"); await clickText(".topbar button", "Pause");
   await page.click(".plan-open"); await wait(".plan-modal");
-  await page.click('button[aria-label="AUR102 in den Plan"]');
+  await page.click('button[aria-label="Hinzufügen: AUR102"]');
   await wait(".plan-row.locked");
   assert.equal(await page.$eval(".plan-row.locked", (row) => row.draggable), false);
   assert(await page.$$eval(".plan-row.locked .plan-controls button", (buttons) => buttons.length === 3 && buttons.every((button) => button.disabled)));
   console.log("✓ Landefreigabe sperrt Verschieben, Entfernen und Ziehen");
 
-  await page.goto(`${base}/?menu=sector&lite=1`); await wait(".cards");
-  assert.equal(await page.$$eval(".card", (cards) => cards.length), 8);
+  await page.goto(`${base}/?menu=classic&lite=1`); await wait(".cards");
+  assert.equal(await page.$$eval(".card", (cards) => cards.length), 11);
   await clickText(".card", "Drei Ströme"); await wait("#challenge-seed");
   await page.click("#challenge-seed"); await page.keyboard.down("Control"); await page.keyboard.press("A"); await page.keyboard.up("Control"); await page.keyboard.type("  ui   alpha  ");
   await page.click(".scenario-detail h2");

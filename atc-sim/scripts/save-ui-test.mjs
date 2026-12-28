@@ -28,7 +28,7 @@ async function capture() {
 const situation = () => page.evaluate(() => { const w = window.testWorld; return { time: Math.round(w.time * 10), actions: w.exportReplay().actions.length, planes: w.aircraftList().map((a) => [a.callsign, a.phase, Math.round(a.pos.x), Math.round(a.pos.y)]) }; });
 
 try {
-  await page.goto(`${base}/?menu=sector`); await wait(".start-modal");
+  await page.goto(`${base}/?menu=classic`); await wait(".start-modal");
   assert.equal(await page.$(".save-actions"), null); assert.equal(await page.$(".save-tag"), null);
   await click(".card", "Fliegender Wechsel"); assert.match(await text(".scenario-detail"), /mitten im Betrieb/); assert.match(await text(".card.sel"), /etwa 14 min/);
   await page.screenshot({ path: ".tmp/save-menu-new.png" });
