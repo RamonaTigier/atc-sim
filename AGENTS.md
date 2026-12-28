@@ -79,7 +79,7 @@
 - Ein Spielstand ist das Aktionsprotokoll, kein Abbild der Welt (`src/sim/save.ts`). Beim Laden wird die Schicht nachgerechnet und mit gespeicherten Positionen verglichen. Ändert sich Physik, Bot oder Flugplan, lehnt das Laden alte Stände ab, statt falsch weiterzuspielen. Neue Spieleraktionen gehören deshalb immer ins Protokoll (`JournalAction` und `World.applyAction()`).
 - `LevelDef.handover` lässt den Bot (`src/sim/bot.ts`) die ersten Minuten spielen, bevor der Spieler übernimmt. Änderungen am Bot ändern also den Beginn dieser Schichten. `npm run save:test` prüft Dauer und Note.
 - Die Spielstanddatei (`src/ui/savefile.ts`) enthält nur die dort aufgezählten Einträge aus `localStorage`. Neue Schlüssel, etwa für die Karriere, in `OPTIONS` oder `belongsInFile` eintragen oder im Test bewusst ausnehmen. Bestwerte müssen auch aus älteren Dateien lesbar bleiben: Ändert sich ihr Format, beim Lesen umwandeln.
-- `atc-sim/save-keys.json` ist geheim und nie Teil eines Commits. Frühere Schlüssel nie löschen, Nummer 0 gehört dem öffentlichen Testschlüssel. `npm run build:itch` prüft, dass der eigene Schlüssel im Build steckt.
+- Die Schlüsseldatei `atc-sim-json/save-keys.json` liegt neben dem Repository, ist geheim und nie Teil eines Commits. Frühere Schlüssel nie löschen, Nummer 0 gehört dem öffentlichen Testschlüssel. `npm run build:itch` prüft, dass der eigene Schlüssel im Build steckt.
 
 ## Befehle (Arbeitsverzeichnis: `atc-sim/`)
 

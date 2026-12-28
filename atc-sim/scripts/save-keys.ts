@@ -1,9 +1,10 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** Own keys for saved game files. The file is not part of the repository, see `.gitignore`. */
-export const KEY_FILE = fileURLToPath(new URL("../save-keys.json", import.meta.url));
+/** Own keys for saved game files. They lie next to the repository, in the folder of the airport data, so no commit can contain them. */
+export const KEY_FILE = fileURLToPath(new URL("../../../atc-sim-json/save-keys.json", import.meta.url));
 interface KeyRing { current: number; keys: Record<number, string> }
 
 /** Rejects anything that would produce files nobody can open again. */
@@ -28,5 +29,5 @@ export function readKeys(file = KEY_FILE): KeyRing | null {
 export function addKey(file = KEY_FILE): KeyRing {
   const old = readKeys(file), current = Math.max(0, ...Object.keys(old?.keys ?? {}).map(Number)) + 1;
   const ring = checkKeys({ current, keys: { ...old?.keys, [current]: randomBytes(24).toString("base64url") } });
-  writeFileSync(`${file}.part`, `${JSON.stringify(ring, null, 2)}\n`); renameSync(`${file}.part`, file); return ring;
+  mkdirSync(dirname(file), { recursive: true }); writeFileSync(`${file}.part`, `${JSON.stringify(ring, null, 2)}\n`); renameSync(`${file}.part`, file); return ring;
 }

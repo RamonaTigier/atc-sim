@@ -55,7 +55,7 @@ npm run build
 
 ## Veröffentlichen auf itch.io
 
-1. `npm run save:key` legt einmalig `save-keys.json` mit einem eigenen Schlüssel an. **Davon eine Kopie an einem sicheren Ort ablegen.** Die Datei steht in `.gitignore`, GitHub sichert sie also nicht. Geht sie verloren, lassen sich ältere Spielstanddateien nicht mehr laden.
+1. `npm run save:key` legt einmalig `atc-sim-json/save-keys.json` neben dem Repository mit einem eigenen Schlüssel an. **Davon eine Kopie an einem sicheren Ort ablegen.** Sie liegt außerhalb des Repositorys, GitHub sichert sie also nicht. Geht sie verloren, lassen sich ältere Spielstanddateien nicht mehr laden.
 2. `npm run build:itch` baut das Spiel und legt `dist-itch/final-vector-<Version>.zip` an. Ohne eigene Schlüsseldatei bricht der Befehl ab.
 3. Die ZIP auf itch.io als Browserspiel hochladen.
 

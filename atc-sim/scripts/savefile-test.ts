@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 import { inflateRawSync } from "node:zlib";
 import { getLevel } from "../src/data/levels";
 import { botTick } from "../src/sim/bot";
@@ -10,7 +11,7 @@ import { saveShift } from "../src/sim/save";
 import { World } from "../src/sim/world";
 import { TEST_KEYS, belongsInFile, collect, decodeSave, encodeSave, fileName, gameKeys, replaceWith, summary, type KeyRing, type SaveContent } from "../src/ui/savefile";
 import { loadShift } from "../src/ui/saves";
-import { addKey, checkKeys, readKeys } from "./save-keys";
+import { KEY_FILE, addKey, checkKeys, readKeys } from "./save-keys";
 import { zip } from "./zip";
 
 let passed = 0;
@@ -74,11 +75,12 @@ test("Dateiname mit Datum", () => assert.equal(fileName(new Date(2026, 11, 8, 9,
 const folder = mkdtempSync(join(tmpdir(), "final-vector-"));
 try {
   test("Eigene Schlüssel: erzeugen, wechseln, falsche Dateien ablehnen", () => {
-    const file = join(folder, "save-keys.json"); assert.equal(readKeys(file), null); const first = addKey(file); assert.equal(first.current, 1); const second = addKey(file); assert.equal(second.current, 2); assert.equal(second.keys[1], first.keys[1]); assert.notEqual(second.keys[2], second.keys[1]); assert.deepEqual(readKeys(file), second);
+    const file = join(folder, "neu", "save-keys.json"); assert.equal(readKeys(file), null); const first = addKey(file); assert.equal(first.current, 1); const second = addKey(file); assert.equal(second.current, 2); assert.equal(second.keys[1], first.keys[1]); assert.notEqual(second.keys[2], second.keys[1]); assert.deepEqual(readKeys(file), second);
     for (const bad of [null, {}, { current: 1, keys: {} }, { current: 2, keys: { 1: "lang-genug-hier" } }, { current: 0, keys: { 0: "lang-genug-hier" } }, { current: 1, keys: { 1: "kurz" } }]) assert.throws(() => checkKeys(bad), /save-keys\.json/);
     assert.throws(() => checkKeys(JSON.parse(readFileSync(new URL("../save-keys.example.json", import.meta.url), "utf8"))), /Vorlage/); writeFileSync(file, "{kaputt"); assert.throws(() => addKey(file), /JSON/); assert.equal(readFileSync(file, "utf8"), "{kaputt");
   });
   test("Die Schlüsseldatei kann nicht versehentlich ins Repository", () => {
+    assert.equal(relative(fileURLToPath(new URL("../..", import.meta.url)), KEY_FILE).split(/[\\/]/).join("/"), "../atc-sim-json/save-keys.json");
     const lines = readFileSync(new URL("../../.gitignore", import.meta.url), "utf8").split(/\r?\n/); for (const entry of ["save-keys.json", "dist-itch/"]) assert(lines.includes(entry), entry);
     if (existsSync(new URL("../../.git", import.meta.url))) assert.equal(execFileSync("git", ["ls-files", "--", "save-keys.json"], { cwd: new URL("..", import.meta.url), encoding: "utf8" }).trim(), "");
   });

@@ -9,7 +9,7 @@ dist-itch/
 # Local tool state and temporary backups
 .workbuddy/
 
-# Own keys for saved game files. Keep a copy elsewhere, GitHub does not back them up
+# Own keys for saved game files belong in atc-sim-json next to the repository. This only catches copies
 save-keys.json
 save-keys.json.part
 

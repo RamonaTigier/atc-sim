@@ -2,6 +2,11 @@
 
 Versionen folgen dem Muster Major.Minor.Patch. Bis auf Weiteres erhöht jede neue Version nur den Patch. Die Nummer steht in `atc-sim/package.json`.
 
+## 0.2.13 (2026-12-28)
+
+- Die eigene Schlüsseldatei für Spielstände liegt jetzt außerhalb des Repositorys in `atc-sim-json/save-keys.json`, also bei den Flugplatzdaten. So kann sie nicht zu GitHub gelangen. `save:key`, `build:itch`, der Entwicklungsserver und `Start_ATC-Sim.ps1` nutzen den neuen Ort.
+- Am Spiel und an vorhandenen Spielstanddateien ändert sich nichts.
+
 ## 0.2.12 (2026-12-28)
 
 - Spielstand als Datei: In den Optionen lädst du laufende Schichten, Bestwerte und Optionen als eine Datei herunter und in einem anderen Browser oder auf einem anderen PC wieder ins Spiel. Umgebungsdaten sind nicht enthalten, das Spiel lädt sie neu.

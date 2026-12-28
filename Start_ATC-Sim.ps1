@@ -167,12 +167,12 @@ function Start-Preview {
 }
 
 function Start-ItchBuild {
-    if (-not (Test-Path (Join-Path $appDir 'save-keys.json'))) { throw 'Es fehlt ein eigener Schlüssel für die Spielstände. Bitte zuerst Punkt 12 ausführen.' }
+    if (-not (Test-Path (Join-Path $dataDir 'save-keys.json'))) { throw 'Es fehlt ein eigener Schlüssel für die Spielstände. Bitte zuerst Punkt 12 ausführen.' }
     Invoke-NpmScript 'build:itch'
 }
 
 function New-SaveKey {
-    if ((Test-Path (Join-Path $appDir 'save-keys.json')) -and -not (Confirm-Step 'Es gibt schon einen Schlüssel. Zusätzlich einen neuen anlegen und ab jetzt benutzen?')) {
+    if ((Test-Path (Join-Path $dataDir 'save-keys.json')) -and -not (Confirm-Step 'Es gibt schon einen Schlüssel. Zusätzlich einen neuen anlegen und ab jetzt benutzen?')) {
         Write-Host 'Abgebrochen, es wurde nichts geändert.'
         return
     }
