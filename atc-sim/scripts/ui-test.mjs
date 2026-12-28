@@ -195,7 +195,7 @@ try {
   console.log("✓ Anflug von Hand: ILS, Turm, Landung, Abrollen, Boden, Position, Auswertung");
   await clickText(".result button", "Zur Auswahl");
   await wait(".cards");
-  assert.equal(await page.$$eval(".card", (cards) => cards.length), 13);
+  assert.equal(await page.$$eval(".card", (cards) => cards.length), 16);
   await page.screenshot({ path: ".tmp/scenario-menu.png" });
   assert.deepEqual(errors, [], "Browserfehler im Ablauf von Hand");
 } catch (error) {

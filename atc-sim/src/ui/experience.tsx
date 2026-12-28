@@ -1,4 +1,5 @@
 import { fmtClock } from "../format";
+import { attentionFor } from "../sim/awareness";
 import { recommendedCommand, decisionFlights, flightProgress } from "../sim/flow";
 import { aggregateDelays, shiftObjectives, type DelayReason } from "../sim/debrief";
 import type { AirportDef, Aircraft, SimState } from "../sim/types";
@@ -18,6 +19,8 @@ function describeAction(action: JournalAction): string {
   if (cmd.kind === "speed") return T.action.speed(cmd.kt);
   if (cmd.kind === "direct") return T.action.direct(cmd.fix);
   if (cmd.kind === "handoff") return T.action.handoff(cmd.controller);
+  if (cmd.kind === "permit") return T.action.permit(cmd.granted);
+  if (cmd.kind === "drop") return T.action.drop(cmd.now);
   return T.action[cmd.kind];
 }
 
@@ -29,7 +32,7 @@ export function FlightSteps({ ac, world }: { ac: Aircraft; world: World }) {
 export function DispatchSummary({ world, onPick }: { world: World; onPick: (id: string) => void }) {
   const decisions = decisionFlights(world), next = decisions[0];
   return <div className="dispatch-summary"><div><span className={`dispatch-dot ${decisions.length ? "active" : ""}`} /><b>{decisions.length ? T.flights.todo(decisions.length) : T.flights.allBusy}</b><kbd>N</kbd></div>
-    {next ? <button className="next-decision" onClick={() => onPick(next.id)}><strong>{next.callsign}</strong><span>{recommendedCommand(world, next)?.label ?? T.flights.check}</span><em>→</em></button> : <p>{T.flights.idle}</p>}
+    {next ? <button className="next-decision" onClick={() => onPick(next.id)}><strong>{next.callsign}</strong><span>{recommendedCommand(world, next)?.label ?? (world.commandOptions(next).some((option) => option.hotkey) ? attentionFor(next, world.idx).text : T.flights.check)}</span><em>→</em></button> : <p>{T.flights.idle}</p>}
   </div>;
 }
 

@@ -9,6 +9,8 @@ import { angleDiff, ft, kt } from "./units";
 import { bearing, fromBearing } from "./vec";
 import { BASE_M, MAX_BASE_M, circuitLeg, circuitSpeed, descentM, extended, trackToThreshold } from "./circuit";
 import { makeRoute } from "./route";
+import { divert } from "./aircraft";
+import { landingNeedsRuling, mayLand, mayTrain } from "./rules";
 import { T } from "../i18n";
 
 /**
@@ -60,7 +62,7 @@ const rank = (ac: Aircraft): number => ac.phase !== "arrival" ? 3 : { base: 2, d
 /** Pilots line up in the order in which they would arrive. Result: seconds this one is too early and behind whom, given the traffic it knows. */
 function tooEarly(ac: Aircraft, env: SimEnv, aware: (other: Aircraft) => boolean): { early: number; after: Aircraft | null } {
   const own = landingETA(env, ac); let free = 0, after: Aircraft | null = null;
-  const others = env.aircraftList().filter((other) => other.id !== ac.id && ["arrival", "approach", "landing"].includes(other.phase) && aware(other)).map((other) => ({ other, at: landingETA(env, other), rank: rank(other) }));
+  const others = env.aircraftList().filter((other) => other.id !== ac.id && ["arrival", "approach", "landing"].includes(other.phase) && !other.pilot?.diverting && aware(other)).map((other) => ({ other, at: landingETA(env, other), rank: rank(other) }));
   for (const other of others.filter((item) => item.rank > rank(ac) || item.rank === rank(ac) && (item.rank === 1 ? alongRunway(env.idx, item.other.pos) < alongRunway(env.idx, ac.pos) : item.at <= own)).sort((x, y) => x.at - y.at)) { free = Math.max(free, other.at) + LANDING_GAP_SEC; after = other.other; }
   return { early: free - own, after };
 }
@@ -198,7 +200,7 @@ function fly(ac: Aircraft, env: SimEnv): void {
       return;
     case "hold_short": {
       // The yellow light means a cable may be in the air.
-      ac.blockedBy = env.gliders?.lightOn ? T.ground.warningLight : null; if (ac.blockedBy) return;
+      ac.blockedBy = env.gliders?.lightOn ? T.ground.warningLight : env.visitors?.airClosed ? T.ground.jumpers : null; if (ac.blockedBy) return;
       if (!runwayClear(ac, env) || wakeRemaining(env, ac) > 0) return;
       // Under visual rules a pilot needs the runway to himself, not the radar spacing a controller would keep.
       const inTheWay = departureWindowEstimates(env, ac).filter((window) => window.arrivalInSec < window.preparationSec + window.releaseSec + VISUAL_BUFFER_SEC)
@@ -209,7 +211,12 @@ function fly(ac: Aircraft, env: SimEnv): void {
       return;
     }
     case "arrival": case "approach": {
-      asked(ac, env, T.radio.requestLanding(Math.round(distanceToThreshold(env.idx, ac.pos) / 1000)));
+      if (pilot.diverting) { if (!ac.route || ac.route.remaining(ac.pos) < 400) env.finish(ac); return; }
+      const km = Math.round(distanceToThreshold(env.idx, ac.pos) / 1000);
+      if (pilot.requestedAt === null) judge(ac, env);
+      asked(ac, env, pilot.question === "landing" ? T.radio.requestPermission(km) : pilot.question === "circuits" ? T.radio.requestCircuits(km, pilot.circuitsLeft) : T.radio.requestLanding(km));
+      // Without an answer pilots play it safe: no permission, no landing, and no training.
+      if (pilot.missed && pilot.question && !pilot.informed) { pilot.informed = true; if (pilot.question === "circuits") pilot.circuitsLeft = 0; else if (!pilot.allowed) { divert(ac, env); return; } }
       if (ac.pendingClearance?.command.kind !== "traffic") flyApproach(ac, env, (other) => awareOf(ac, other));
       if (ac.phase !== "approach") return;
       const distance = -alongRunway(env.idx, ac.pos);
@@ -220,6 +227,13 @@ function fly(ac: Aircraft, env: SimEnv): void {
       return;
     }
   }
+}
+
+/** What the player will have to decide. The rules at the moment of the call count, not those at touchdown. */
+function judge(ac: Aircraft, env: SimEnv): void {
+  const pilot = ac.pilot!, airport = env.idx.def, clock = env.clockMin;
+  if (landingNeedsRuling(airport, clock)) { pilot.question = "landing"; pilot.allowed = mayLand(airport, clock, !!env.level.ppr?.includes(ac.callsign)); pilot.circuitsLeft = 0; }
+  else if (pilot.circuitsLeft) { pilot.question = "circuits"; pilot.allowed = mayTrain(airport, clock, { quiet: pilot.quiet, massKg: getType(ac.typeId).light?.massKg ?? Infinity }); }
 }
 
 export function stepStations(env: SimEnv): void {

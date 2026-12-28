@@ -55,7 +55,7 @@ class Emitter {
     this.hiss = noiseLayer(context, noises.white, "highpass", 2600, .4, this.air, this.sources);
     this.tyres = noiseLayer(context, noises.brown, "bandpass", 240, .7, this.air, this.sources);
     this.whine = [tone(context, "sine", this.air, this.sources), tone(context, "triangle", this.air, this.sources)];
-    if (shape === "turboprop" || shape === "light") {
+    if (shape === "turboprop" || shape === "light" || shape === "helicopter") {
       const soft = context.createBiquadFilter(); soft.type = "lowpass"; soft.frequency.value = 620; soft.connect(this.air);
       // Two propellers slightly apart give the typical slow beat.
       this.prop = [tone(context, "sawtooth", soft, this.sources), tone(context, "sawtooth", soft, this.sources)];
@@ -150,10 +150,10 @@ export class Soundscape {
 
   private updateAircraft(world: World, listener: Listener, dt: number): void {
     const elevation = world.idx.def.elevationM, loudness = new Map<string, number>(), sounds = new Map<string, { sound: ReturnType<typeof engineSound>; pitch: number; pan: number; touchdown: boolean; shape: Shape }>();
-    for (const ac of world.aircraft.values()) {
+    for (const ac of [...world.aircraft.values(), ...world.visitors?.list ?? []]) {
       const agl = Math.max(0, ac.altM - elevation), dx = ac.pos.x - listener.x, dy = agl - listener.height, dz = -ac.pos.y - listener.z;
       const distance = Math.hypot(dx, dy, dz), flat = Math.hypot(dx, dz) || 1, shape = getType(ac.typeId).shape;
-      const engine = engineFor({ phase: ac.phase, altAglM: agl, gs: ac.gs, vs: ac.vs, sinceTouchdown: ac.touchdownAt === null ? null : world.time - ac.touchdownAt, light: shape === "light" });
+      const engine = engineFor({ phase: ac.pilot?.touchAndGo && world.time - (ac.touchdownAt ?? world.time) > 3 ? "takeoff" : ac.phase, altAglM: agl, gs: ac.gs, vs: ac.vs, sinceTouchdown: ac.touchdownAt === null ? null : world.time - ac.touchdownAt, light: shape === "light" || shape === "helicopter" });
       const old = this.tracks.get(ac.id);
       const track: Track = old ?? { thrust: engine.thrust, reverse: 0, distance, time: world.time, approach: 0, touchdownAt: ac.touchdownAt };
       track.thrust += (engine.thrust - track.thrust) * (1 - Math.exp(-dt / SPOOL_SEC));
@@ -169,7 +169,7 @@ export class Soundscape {
       sounds.set(ac.id, { sound, pitch: doppler(track.approach), pan, touchdown, shape });
       loudness.set(ac.id, sound.level * (sound.rumble + sound.roar + sound.whine + sound.prop + sound.tyres));
     }
-    for (const id of this.tracks.keys()) if (!world.aircraft.has(id)) this.tracks.delete(id);
+    for (const id of this.tracks.keys()) if (!sounds.has(id)) this.tracks.delete(id);
     const chosen = new Set(pickLoudest(loudness, new Set(this.emitters.keys()), MAX_EMITTERS));
     for (const [id, emitter] of this.emitters) if (!chosen.has(id)) { emitter.stop(); this.emitters.delete(id); }
     for (const id of chosen) {

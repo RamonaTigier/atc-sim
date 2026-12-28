@@ -43,7 +43,7 @@ export interface AircraftTypeDef {
   decelKt: number;
   /** For 3D: fuselage length (m) and shape class */
   lengthM: number;
-  shape: "narrow" | "wide" | "turboprop" | "light" | "glider";
+  shape: "narrow" | "wide" | "turboprop" | "light" | "glider" | "helicopter";
   /** Small aircraft: fly lower and slower and stay close to the field */
   light?: { cruiseKt: number; massKg: number; wing: "high" | "low"; engines: 1 | 2; spanM: number };
 }
@@ -156,6 +156,11 @@ export interface AirportDef {
   scenery?: SceneryDef;
   /** Glider strips beside the runway, the area where gliders stay up, and the yellow warning lights */
   glider?: { takeoffStrip: { a: Vec2; b: Vec2 }; landingStrip: { a: Vec2; b: Vec2 }; area: { center: Vec2; topM: number }; lights: Vec2[] };
+  rules?: AirportRulesDef;
+  /** Landing spot for helicopters and the point where they wait before it */
+  heliport?: { pad: Vec2; hold: Vec2 };
+  /** Where parachutists land */
+  dropZone?: Vec2;
   /** Field elevation (m) */
   elevationM: number;
   /** Tower position and height up to the cab. Optional: without it there is no tower building and the tower view shows the whole field. */
@@ -175,6 +180,21 @@ export interface AirportDef {
   departure: string[];
 }
 
+/** Local time, "08:00" to "20:30" */
+export type ClockRange = [string, string];
+/** House rules. Everything left out is allowed. */
+export interface AirportRulesDef {
+  /** False: no approaches in the dark. Defaults to true. */
+  nightApproach?: boolean;
+  /** Open for everybody, and open only with prior permission (PPR). Closed at all other times. */
+  hours?: { regular: ClockRange; ppr: ClockRange[] };
+  /** Noise abatement for repeated circuits */
+  trainingCircuits?: { banned: ClockRange[]; quietOnly?: ClockRange[]; belowKg?: number };
+}
+
+export interface HelicopterPlanDef { callsign: string; atMin: number; stayMin: number }
+export interface JumpPlanDef { callsign: string; atMin: number; jumpers: number }
+
 export interface FlightPlanDef {
   callsign: string;
   airline: string;
@@ -189,6 +209,10 @@ export interface FlightPlanDef {
   arrivalRoute?: string[];
   initialAltFt?: number;
   initialSpeedKt?: number;
+  /** Training: this many touch-and-goes before the full stop landing */
+  circuits?: number;
+  /** Has a noise certificate for quiet hours */
+  quiet?: boolean;
 }
 
 export interface LevelDef {
@@ -225,6 +249,10 @@ export interface LevelDef {
   handover?: { atMin: number; predecessorUntilMin: number };
   /** Winch launches at an airfield with glider strips. Not counted as movements. */
   gliders?: GliderPlanDef[];
+  helicopters?: HelicopterPlanDef[];
+  jumps?: JumpPlanDef[];
+  /** Callsigns with prior permission */
+  ppr?: string[];
 }
 
 /** Launch times in minutes, and how long each flight stays up */
@@ -285,6 +313,7 @@ export interface Aircraft {
   /** Pilot at an uncontrolled airfield, otherwise null */
   pilot: PilotState | null;
   glider?: GliderState;
+  visitor?: VisitorState;
   pendingHandoff: { controller: Controller; confirmedAt: number } | null;
   touchdownAt: number | null;
   airHolding: boolean;
@@ -324,6 +353,18 @@ export interface Aircraft {
   scored: { landed: boolean; departed: boolean };
 }
 
+/** Only helicopters and jump aircraft have this. */
+export interface VisitorState {
+  kind: "heli" | "jump";
+  stage: "inbound" | "waiting" | "cleared" | "approach" | "landed" | "leaving" | "gone";
+  since: number;
+  wants: "land" | "depart" | "drop" | null;
+  askedAt: number;
+  staySec: number;
+  /** Parachutists on board */
+  count: number;
+}
+
 /** Only gliders have this. `phase` still tells the picture what they look like. */
 export interface GliderState {
   stage: "queued" | "ready" | "cleared" | "launch" | "soaring" | "circuit" | "landing";
@@ -353,6 +394,14 @@ export interface PilotState {
   /** Aircraft this pilot follows on an extended downwind leg */
   extendingFor: string | null;
   downwindCalled: boolean;
+  /** What the player has to decide, and what the rules say (fixed when the pilot asks) */
+  question: "landing" | "circuits" | null;
+  allowed: boolean;
+  circuitsLeft: number;
+  quiet: boolean;
+  /** Rolling through for another circuit */
+  touchAndGo: boolean;
+  diverting: boolean;
 }
 
 export interface Route {
@@ -390,6 +439,10 @@ export type Command =
   | { kind: "fieldInfo" }
   | { kind: "traffic"; about: string }
   /** Glider field: warning light on for a launch, and off again once the cable is down */
+  /** Decision by the rules of the airfield: landing without permission, training circuits */
+  | { kind: "permit"; granted: boolean }
+  | { kind: "heli" }
+  | { kind: "drop"; now: boolean }
   | { kind: "winch" }
   | { kind: "lightOff" };
 
@@ -402,6 +455,8 @@ export interface CommandOption {
   tone?: "primary" | "danger" | "muted";
   disabledReason?: string;
   warning?: string;
+  /** Key that gives this answer, for decisions without a recommendation */
+  hotkey?: string;
 }
 
 export type CommandResult =
@@ -459,6 +514,9 @@ export interface SimState {
     /** Answered and unanswered requests at an uncontrolled airfield */
     requests: number;
     requestsMissed: number;
+    /** Decisions against the rules of the airfield */
+    ruleErrors: number;
+    diverted: number;
   };
   runwayOccupant: string | null;
   runwayOccupants: string[];

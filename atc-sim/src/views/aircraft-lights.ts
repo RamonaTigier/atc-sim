@@ -57,7 +57,7 @@ export class AircraftLights {
   update(world: World, meshes: ReadonlyMap<string, THREE.Group>, camera: THREE.Camera, period: LightPeriod, sky: Sky, pixelRatio: number): void {
     const dark = Math.max(period === "night" ? 1 : period === "dusk" ? .7 : 0, sky.murk * .7), elevation = world.idx.def.elevationM;
     let count = 0;
-    for (const ac of world.aircraft.values()) {
+    for (const ac of [...world.aircraft.values(), ...world.visitors?.list ?? []]) {
       const mesh = meshes.get(ac.id); if (!mesh) continue;
       mesh.updateMatrixWorld();
       const heading = ac.hdg * Math.PI / 180;

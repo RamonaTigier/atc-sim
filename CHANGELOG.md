@@ -2,6 +2,16 @@
 
 Versionen folgen dem Muster Major.Minor.Patch. Bis auf Weiteres erhöht jede neue Version nur den Patch. Die Nummer steht in `atc-sim/package.json`.
 
+## 0.2.8 (2026-12-28)
+
+- Betriebszeiten und Voranmeldung auf Schwarze Heide: Außerhalb der regulären Zeit bitten Piloten um Erlaubnis zur Landung. Du entscheidest mit J oder K, die Regeln und die Liste der Angemeldeten stehen beim Flug.
+- Lärmschutz: Platzrunden zum Üben sind zu bestimmten Zeiten untersagt oder nur mit Lärmzeugnis möglich, ab 2000 kg gar nicht.
+- Aufsetzen und Durchstarten: Übungsflüge drehen mehrere Platzrunden, bevor sie endgültig landen.
+- Hubschrauber mit eigener Landestelle und Fallschirmspringer mit sichtbaren Schirmen. Solange Springer in der Luft sind, startet niemand.
+- Drei neue Schichten: „Frühe Gäste“, „Mittagsruhe“ und „Nachtflug“.
+- Nachtanflug ist auf allen Flugplätzen erlaubt. Der Schalter `rules.nightApproach` in der Flughafendatei verbietet ihn je Platz.
+- Falsche Entscheidungen zählen in Note und Auswertung.
+
 ## 0.2.7 (2026-12-27)
 
 - Segelflug auf Schwarze Heide: Windenstart mit sichtbarem Seil, Kreisen im Aufwind nördlich des Platzes, eigene Platzrunde und Landung auf der Grasbahn.

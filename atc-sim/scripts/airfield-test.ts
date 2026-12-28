@@ -55,7 +55,7 @@ test("Gebäude stehen nirgends auf Rollwegen, Parkpositionen oder Rollspuren", (
 
 for (const level of shifts) test(`${level.id}: mit Auskünften Note S ohne Verstoß, ohne Antworten schlechter`, () => {
   const good = finish(open(level)), idle = finish(open(level), () => {});
-  assert.equal(good.status, "finished"); assert.equal(good.score.violations, 0); assert.equal(good.score.goArounds, 0); assert.equal(good.score.landings + good.score.takeoffs, level.flights.length); assert.equal(grade(good), "S");
+  assert.equal(good.status, "finished"); assert.equal(good.score.violations, 0); assert.equal(good.score.goArounds, 0); assert.equal(good.score.landings + good.score.takeoffs + good.score.diverted, level.flights.length); assert.equal(grade(good), "S");
   assert.equal(idle.status, "finished"); assert(!"SA".includes(grade(idle)), grade(idle));
 });
 
@@ -72,7 +72,8 @@ test("Platzrunde: Ultraleichte und Einmotorige fliegen sie immer südlich, ab 2 
         assert(ac.altM > 300 && ac.altM < 700, `${ac.callsign}: ${ac.altM}`);
       }
     }
-    for (const flight of level.flights.filter((item) => item.kind === "arr")) assert.deepEqual([...seen.get(flight.callsign)!], flight.typeId === "MEP" ? ["arrival", "approach"] : ["joining", "downwind", "base", "approach"], flight.callsign);
+    const arrivals = level.flights.filter((item) => item.kind === "arr"), landed = arrivals.filter((item) => seen.get(item.callsign)!.has("approach")); assert.equal(arrivals.length - landed.length, world.score.diverted, "Nur Abgewiesene fliegen keine Platzrunde");
+    for (const flight of landed) assert.deepEqual([...seen.get(flight.callsign)!], flight.typeId === "MEP" ? ["arrival", "approach"] : ["joining", "downwind", "base", "approach"], flight.callsign);
   }
 });
 

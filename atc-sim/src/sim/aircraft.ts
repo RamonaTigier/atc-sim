@@ -81,7 +81,41 @@ function touchdown(ac: Aircraft, env: SimEnv): void {
   ac.touchdownAt = env.time;
   ac.approach = null;
   ac.pendingHandoff = null;
+  const { pilot } = ac;
+  // While the yellow light flashes or parachutists fall nobody may lift off again, so training ends here.
+  if (pilot?.circuitsLeft && (env.gliders?.lightOn || env.visitors?.airClosed)) { pilot.circuitsLeft = 0; env.say("INFO", ac.callsign, T.radio.selfFullStop); }
+  if (pilot?.circuitsLeft) { pilot.touchAndGo = true; env.say("INFO", ac.callsign, T.radio.selfTouchAndGo(env.idx.runway.id)); return; }
   env.countLanding(ac);
+}
+
+/** Straight ahead and round the circuit again, after a go-around or a touch-and-go */
+function joinCircuit(ac: Aircraft, env: SimEnv): boolean {
+  const { circuit } = env.idx.runway, { light } = getType(ac.typeId); if (!circuit || !light) return false;
+  ac.pendingHandoff = ac.approach = null; ac.landCleared = ac.lineupCleared = ac.expedite = ac.airHolding = false;
+  ac.phase = "arrival"; ac.route = makeRoute([ac.pos, ...goAroundPoints(env.idx, ac.pos)]);
+  if (ac.pilot) Object.assign(ac.pilot, { baseM: BASE_M, extendingFor: null, downwindCalled: false, orbitUntil: 0 });
+  ac.clearedHdg = null; ac.clearedAltM = ft(circuit.altFt); ac.targetGs = kt(light.cruiseKt); ac.missedApproachNotified = true; ac.controller = "APP";
+  return true;
+}
+
+/** Turned away: back the way it came, then gone */
+export function divert(ac: Aircraft, env: SimEnv): void {
+  const out = fromBearing(bearing({ x: 0, y: 0 }, ac.pos), 9000);
+  if (ac.pilot) Object.assign(ac.pilot, { diverting: true, baseM: null, circuitsLeft: 0 });
+  ac.phase = "arrival"; ac.approach = null; ac.landCleared = false; ac.route = makeRoute([ac.pos, { x: ac.pos.x + out.x, y: ac.pos.y + out.y }]);
+  env.countDiverted(ac);
+}
+
+/** Touch-and-go: brakes briefly, accelerates and lifts off again. Falls back to a full stop if the runway gets short. */
+function rollThrough(ac: Aircraft, env: SimEnv, dt: number): boolean {
+  const pilot = ac.pilot!, { idx } = env, along = alongRunway(idx, ac.pos), rotate = kt(getType(ac.typeId).rotationKt);
+  if (along > idx.runway.lengthM - (idx.runway.displacedM ?? 0) - 350 || runwayCollisionAhead(env, ac)) { pilot.touchAndGo = false; pilot.circuitsLeft = 0; env.countLanding(ac); return false; }
+  ac.gs = Math.max(kt(25), ac.gs + (env.time - (ac.touchdownAt ?? env.time) < 3 ? -1.6 : 2.1) * dt); turnTo(ac, idx.runway.hdg, dt); ac.altM = idx.def.elevationM;
+  const lateral = lateralOffset(idx, ac.pos) * Math.exp(-dt / 2), next = along + ac.gs * dt;
+  ac.pos = { x: idx.runway.threshold.x + idx.dir.x * next + idx.normal.x * lateral, y: idx.runway.threshold.y + idx.dir.y * next + idx.normal.y * lateral };
+  if (ac.gs < rotate || env.time - (ac.touchdownAt ?? env.time) < 3) return true;
+  env.vacateRunway(ac); pilot.touchAndGo = pilot.finalCalled = false; pilot.circuitsLeft -= 1; ac.touchdownAt = null; joinCircuit(ac, env); env.countTouchAndGo(ac);
+  return true;
 }
 
 export function goAround(ac: Aircraft, env: SimEnv): void {
@@ -94,15 +128,12 @@ export function goAround(ac: Aircraft, env: SimEnv): void {
   const { threshold } = env.idx.runway;
   const { dir, normal } = env.idx;
   const point = (along: number, side: number) => ({ x: threshold.x + dir.x * along + normal.x * side, y: threshold.y + dir.y * along + normal.y * side });
-  const { circuit } = env.idx.runway, light = getType(ac.typeId).light;
-  if (circuit && light) {
-    ac.route = makeRoute([ac.pos, ...goAroundPoints(env.idx, ac.pos)]);
-    if (ac.pilot) Object.assign(ac.pilot, { baseM: BASE_M, extendingFor: null, downwindCalled: false, orbitUntil: 0 });
-  } else ac.route = makeRoute([ac.pos, point(6000, 0), point(6000, 9000), point(-18000, 9000), point(-18000, 2000), point(-14000, 0)]);
+  if (joinCircuit(ac, env)) { env.notify(T.event.goingAround(ac.callsign), "warn"); return; }
+  ac.route = makeRoute([ac.pos, point(6000, 0), point(6000, 9000), point(-18000, 9000), point(-18000, 2000), point(-14000, 0)]);
   ac.clearedHdg = null;
-  ac.clearedAltM = ft(circuit && light ? circuit.altFt : 3000);
+  ac.clearedAltM = ft(3000);
   ac.expedite = false;
-  ac.targetGs = kt(light?.cruiseKt ?? 220);
+  ac.targetGs = kt(getType(ac.typeId).light?.cruiseKt ?? 220);
   ac.missedApproachNotified = true;
   ac.controller = "APP";
   ac.airHolding = false;
@@ -270,6 +301,7 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
     }
 
     case "landing": {
+      if (ac.pilot?.touchAndGo && rollThrough(ac, env, dt)) return;
       const obstacle = runwayCollisionAhead(env, ac);
       const emergency = obstacle && env.safetyMode !== "consequence";
       const sinceTouchdown = env.time - (ac.touchdownAt ?? env.time - 5);
@@ -371,6 +403,8 @@ export interface SpawnSpec {
   arrivalRoute?: string[];
   initialAltFt?: number;
   initialSpeedKt?: number;
+  circuits?: number;
+  quiet?: boolean;
 }
 
 function baseAircraft(env: SimEnv, spec: SpawnSpec, type: AircraftTypeDef): Aircraft {
@@ -388,7 +422,7 @@ function baseAircraft(env: SimEnv, spec: SpawnSpec, type: AircraftTypeDef): Airc
     phase: "parked",
     controller: spec.kind === "dep" ? env.mode === "standard" && env.idx.radio.has("DEL") ? "DEL" : "GND" : "APP",
     routeCleared: false,
-    pilot: env.idx.radio.service === "info" ? { requestedAt: null, informed: false, missed: false, known: [], waitUntil: env.time + 6, finalCalled: false, orbitUntil: 0, baseM: null, extendingFor: null, downwindCalled: false } : null,
+    pilot: env.idx.radio.service === "info" ? { requestedAt: null, informed: false, missed: false, known: [], waitUntil: env.time + 6, finalCalled: false, orbitUntil: 0, baseM: null, extendingFor: null, downwindCalled: false, question: null, allowed: true, circuitsLeft: 0, quiet: false, touchAndGo: false, diverting: false } : null,
     pendingClearance: null,
     pendingHandoff: null,
     touchdownAt: null,
@@ -430,6 +464,7 @@ export function spawnArrival(env: SimEnv, spec: SpawnSpec): Aircraft {
   const type = getType(spec.typeId);
   const ac = baseAircraft(env, spec, type);
   if (ac.pilot && circuit) ac.pilot.baseM = BASE_M;
+  if (ac.pilot) { ac.pilot.circuitsLeft = spec.circuits ?? 0; ac.pilot.quiet = !!spec.quiet; }
   ac.pos = { ...entry.pos };
   ac.altM = ft(spec.initialAltFt ?? (type.light ? 1500 : 6000));
   ac.hdg = bearing(points[0]!, points[1]!);

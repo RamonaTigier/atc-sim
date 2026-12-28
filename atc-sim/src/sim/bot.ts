@@ -18,11 +18,13 @@ export function botTick(world: World): void {
 
   for (const ac of world.gliders?.gliders ?? []) { const [option] = world.commandOptions(ac); if (option && !ac.pendingClearance && (option.command.kind !== "winch" || !world.gliders!.inTheWay(world, 2600))) world.issue(ac.id, option.command); }
 
+  for (const ac of world.visitors?.list ?? []) { const [option] = world.commandOptions(ac); if (option && !ac.pendingClearance) world.issue(ac.id, option.command); }
+
   for (const ac of list) {
     const d = distanceToThreshold(world.idx, ac.pos);
     if (ac.controller === "DEP" || ac.pendingClearance) continue;
     if (ac.pilot || ac.controller === "DEL") {
-      const option = world.commandOptions(ac)[0]; if (option && !option.disabledReason) world.issue(ac.id, option.command);
+      const options = world.commandOptions(ac), option = options.find((item) => item.command.kind === "permit" && item.command.granted === ac.pilot?.allowed) ?? options[0]; if (option && !option.disabledReason) world.issue(ac.id, option.command);
       continue;
     }
     if (world.idx.radio.externalApproach && ac.kind === "arr" && ac.controller === "APP") continue;

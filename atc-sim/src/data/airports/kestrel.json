@@ -4,6 +4,7 @@
   "name": "Kestrel International",
   "size": "regional",
   "elevationM": 8,
+  "rules": { "nightApproach": true },
   "tower": { "pos": { "x": 650, "y": 670 }, "heightM": 34 },
   "radio": {
     "service": "control",

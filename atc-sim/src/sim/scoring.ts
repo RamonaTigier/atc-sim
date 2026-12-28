@@ -9,9 +9,9 @@ export function rateShift(score: SimState["score"], level: LevelDef, mode: Contr
   const allTransferred = mode === "assisted" || score.departuresTransferred >= score.takeoffs;
   if (service === "info") {
     // Pilots decide themselves here. What counts is whether they knew enough to do it well.
-    if (complete && score.violations === 0 && score.requestsMissed === 0 && score.goArounds === 0 && averageDelay <= 240) return { grade: "S", note: T.grade.infoS };
-    if (complete && score.violations <= 1 && score.requestsMissed <= 1 && score.goArounds <= 1) return { grade: "A", note: T.grade.infoA };
-    return movements >= Math.ceil(level.targetMovements * .8) && score.violations < 3 ? { grade: "B", note: T.grade.infoB } : { grade: "C", note: T.grade.c };
+    if (complete && score.violations === 0 && score.ruleErrors === 0 && score.requestsMissed === 0 && score.goArounds === 0 && averageDelay <= 240) return { grade: "S", note: T.grade.infoS };
+    if (complete && score.violations + score.ruleErrors <= 1 && score.requestsMissed <= 1 && score.goArounds <= 1) return { grade: "A", note: T.grade.infoA };
+    return movements >= Math.ceil(level.targetMovements * .8) && score.violations + score.ruleErrors < 3 ? { grade: "B", note: T.grade.infoB } : { grade: "C", note: T.grade.c };
   }
   if (score.violations >= 3) return { grade: "C", note: T.grade.unsafe };
   if (complete && score.violations === 0 && allServiced && allTransferred && averageDelay <= 120) return { grade: "S", note: T.grade.s };

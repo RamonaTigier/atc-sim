@@ -5,6 +5,9 @@ import { arrivalETA, attentionFor, predictConflicts } from "../sim/awareness";
 import { wakeRemaining } from "../sim/runway";
 import type { Aircraft, Command, CommandOption, SimState } from "../sim/types";
 import { unseenTraffic } from "../sim/commands";
+import { landingRule, trainingRule } from "../sim/rules";
+import { dropSec } from "../sim/visitors";
+import { getType } from "../data/aircraft-types";
 import type { RadioAudio } from "./audio";
 import { atisAt, atisText } from "./atis";
 import { spokenText } from "./speech";
@@ -58,7 +61,7 @@ export function FlightList({ snap, world, onPick }: { snap: SimState; world: Wor
       const operational = ac.controller === "TWR" && (ac.phase === "hold_short" || ac.phase === "approach") ? world.operations.blockReason(world, ac) : undefined;
       const conflict = snap.conflicts.some((c) => c.split("|").includes(ac.id));
       return <button key={ac.id} className={`row ${ac.id === snap.selectedId ? "sel" : ""} ${conflict ? "conflict" : ""}`} onClick={() => onPick(ac.id)}>
-        <span className="cs">{ac.callsign}<small>{ac.glider ? "◇" : ac.kind === "arr" ? "↙" : "↗"}</small></span><span className="ty">{ac.typeId} · {ac.controller === "DEP" ? "DEP" : stationOf(ac) ?? ac.controller}</span>
+        <span className="cs">{ac.callsign}<small>{ac.glider ? "◇" : ac.visitor ? "◈" : ac.kind === "arr" ? "↙" : "↗"}</small></span><span className="ty">{ac.typeId} · {ac.controller === "DEP" ? "DEP" : stationOf(ac) ?? ac.controller}</span>
         <span className="ph">{phaseLabel(ac)}</span><span className="rt">{eta === null ? ac.kind === "arr" ? ac.standId ?? "" : fmtAlt(ac.altM) : `ETA ${fmtDuration(eta)}`}</span>
         {attention.priority > 0 && <span title={operational} className={`row-action ${attention.priority >= 60 ? "urgent" : ""}`}>{operational ? operational.split(", ")[0] : attention.text}</span>}
       </button>;
@@ -94,6 +97,18 @@ export function guidanceFor(ac: Aircraft, world: World): string {
     const waiting = world.aircraftList().filter((other) => other.phase === "hold_short").map((other) => other.callsign).join(", ");
     return ac.blockedBy ? T.guide.blocked(ac.blockedBy) : ac.glider.wants === "light" ? T.guide.gliderReady(waiting, world.gliders!.inTheWay(world, 2600)?.callsign) : ac.glider.wants === "off" ? T.guide.gliderOff : ac.glider.stage === "cleared" ? T.guide.gliderCleared : T.guide.glider;
   }
+  const clock = fmtClock(Math.floor(world.clockMin)), others = (phases: string[]) => world.aircraftList().filter((other) => other.kind === "dep" && phases.includes(other.phase)).map((other) => other.callsign).join(", ");
+  if (ac.visitor) {
+    const { kind, stage, wants, count } = ac.visitor;
+    if (wants === "drop") return T.guide.drop(dropSec(count), world.visitors!.inTheWay(world)?.callsign, others(["hold_short"]), others(["taxi_out", "taxi_ready"]));
+    return ac.blockedBy ? T.guide.blocked(ac.blockedBy) : kind === "heli" ? wants ? wants === "depart" ? T.guide.heliDepart : T.guide.heliRequest : T.guide.heli : stage === "cleared" ? T.guide.dropCleared : T.guide.jump;
+  }
+  if (ac.pilot?.diverting) return T.guide.diverting;
+  if (ac.pilot?.question && ac.pilot.requestedAt !== null && !ac.pilot.informed && !ac.pilot.missed) {
+    const type = getType(ac.typeId);
+    return ac.pilot.question === "landing" ? T.guide.ruling(clock, landingRule(world.idx.def, world.level)) : T.guide.rulingCircuits(clock, ac.pilot.circuitsLeft, type.name, type.light?.massKg ?? 0, ac.pilot.quiet, trainingRule(world.idx.def));
+  }
+  if (ac.pilot?.circuitsLeft && ac.pilot.informed && !unseenTraffic(ac, world).length) return T.guide.training(ac.pilot.circuitsLeft);
   const { radio } = world.idx, mhz = (role: "GND" | "TWR" | "DEP") => radio.mhz(role, { standId: ac.standId });
   if (ac.pilot && !ac.blockedBy) return ac.controller === "DEP" ? T.guide.departed : !ac.pilot.informed && !ac.pilot.missed && ac.pilot.requestedAt !== null ? T.guide.pilotRequest : unseenTraffic(ac, world).length ? T.guide.pilotTraffic : T.guide.pilot;
   if (radio.externalApproach && ac.kind === "arr" && ac.controller === "APP") return T.guide.external;
@@ -128,10 +143,10 @@ export function CommandStrip({ ac, world, options, onCmd, onPlanRoute }: { ac: A
   const delay = Math.max(0, world.time - ac.scheduledMovementAt);
   const showOpportunity = ac.kind === "dep" && (ac.phase === "hold_short" || ac.phase === "lineup");
   return <div className="strip"><div className="strip-info"><div className="strip-head"><b>{ac.callsign}</b><span>{ac.typeId} · {ac.controller === "DEP" ? "DEP" : world.idx.radio.station(ac.controller, { standId: ac.standId })?.id ?? ac.controller}</span><span className="phase">{phaseLabel(ac)}</span></div><div className="strip-metrics"><Metric label={T.strip.altitude} value={fmtAlt(ac.altM)} /><Metric label={T.strip.speed} value={`${fmtSpd(ac.gs)}kt`} /><Metric label={T.strip.heading} value={fmtHdg(ac.hdg)} /><Metric label={T.strip.distance} value={fmtDist(distanceToThreshold(world.idx, ac.pos))} /></div></div>
-    {!ac.glider && <div className="command-workflow"><FlightSteps ac={ac} world={world} /><span className={`flight-delay ${delay > 60 ? "late" : ""}`}>{ac.scored.departed || ac.scored.landed ? T.strip.done : delay > 0 ? T.strip.late(fmtDuration(delay)) : T.strip.target(fmtClock(world.level.startClockMin + ac.scheduledMovementAt / 60))}</span></div>}
+    {!ac.glider && !ac.visitor && <div className="command-workflow"><FlightSteps ac={ac} world={world} /><span className={`flight-delay ${delay > 60 ? "late" : ""}`}>{ac.scored.departed || ac.scored.landed ? T.strip.done : delay > 0 ? T.strip.late(fmtDuration(delay)) : T.strip.target(fmtClock(world.level.startClockMin + ac.scheduledMovementAt / 60))}</span></div>}
     {pending ? <div className="clearance-progress" role="status"><b>{world.time < pending.startsAt ? T.strip.waitChannel : world.time < pending.readbackAt ? T.strip.controller : T.strip.readback} · {T.strip.confirmIn(Math.ceil(pending.commitAt - world.time))}</b><span>{T.strip.effective(pending.radio)}</span><progress max={pending.commitAt - pending.startsAt} value={Math.max(0, world.time - pending.startsAt)} /></div> : showOpportunity ? <DepartureOpportunity ac={ac} world={world} /> : <div className={`guidance ${blocked ? "blocked" : warning ? "warning" : ""}`}>{blocked?.disabledReason ?? (warning ? T.strip.risk(warning) : guidanceFor(ac, world))}</div>}
     {ac.pendingHandoff && <div className="handoff-pending" role="status">{T.strip.handoff(ac.pendingHandoff.controller)}</div>}
-    <div className="strip-cmds">{recommended && <button title={recommended.warning} className={`cmd primary recommended-command ${recommended.warning ? "warning" : ""}`} onClick={() => onCmd(recommended.command)}><kbd>E</kbd>{recommended.warning ? "⚠ " : ""}{recommended.label}</button>}{options.length === 0 && !ac.glider && <span className="none">{T.strip.executing}</span>}{[...groups].map(([group, list]) => <div key={group} className="cmd-group"><span className="gname">{group}</span>{list.map((option) => <button key={option.key} disabled={!!option.disabledReason} title={option.disabledReason ?? option.warning} className={`cmd ${option.tone ?? ""} ${option.warning ? "warning" : ""}`} onClick={() => onCmd(option.command)}>{option.warning ? "⚠ " : ""}{option.label}</button>)}</div>)}{ac.phase === "taxi_ready" && <button disabled={!!pending} className="cmd" onClick={onPlanRoute}>{T.strip.planRoute}</button>}{options.some((option) => (advanced.includes(option.group) || option.command.kind === "pushback") && option.key !== recommended?.key) && <button className={`cmd vector-toggle ${expanded ? "on" : ""}`} aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>{ac.phase === "parked" ? expanded ? T.strip.lessPushback : T.strip.otherPushback : expanded ? T.strip.lessVectors : T.strip.vectors}</button>}</div>
+    <div className="strip-cmds">{recommended && <button title={recommended.warning} className={`cmd primary recommended-command ${recommended.warning ? "warning" : ""}`} onClick={() => onCmd(recommended.command)}><kbd>E</kbd>{recommended.warning ? "⚠ " : ""}{recommended.label}</button>}{options.length === 0 && !ac.glider && !ac.visitor && <span className="none">{T.strip.executing}</span>}{[...groups].map(([group, list]) => <div key={group} className="cmd-group"><span className="gname">{group}</span>{list.map((option) => <button key={option.key} disabled={!!option.disabledReason} title={option.disabledReason ?? option.warning} className={`cmd ${option.tone ?? ""} ${option.warning ? "warning" : ""}`} onClick={() => onCmd(option.command)}>{option.hotkey && <kbd>{option.hotkey}</kbd>}{option.warning ? "⚠ " : ""}{option.label}</button>)}</div>)}{ac.phase === "taxi_ready" && <button disabled={!!pending} className="cmd" onClick={onPlanRoute}>{T.strip.planRoute}</button>}{options.some((option) => (advanced.includes(option.group) || option.command.kind === "pushback") && option.key !== recommended?.key) && <button className={`cmd vector-toggle ${expanded ? "on" : ""}`} aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>{ac.phase === "parked" ? expanded ? T.strip.lessPushback : T.strip.otherPushback : expanded ? T.strip.lessVectors : T.strip.vectors}</button>}</div>
   </div>;
 }
 
@@ -144,6 +159,7 @@ export function Operations({ world, snap, onPick, onPlan, onInspect, readOnly = 
   const wind = runwayWind(snap.weather, world.idx.runway.hdg);
   return <div className="operations"><div className={`runway-state ${closure ? "closed" : occupant || wake > 0 ? "occupied" : ""}`}><span className="status-dot" /> RWY {world.idx.runway.id} · {closure ? closure.stage === "active" ? T.status.closed(fmtDuration(closure.endsAt! - snap.time)) : T.status.closing : occupant ? `${occupant.callsign} ${occupant.phase === "approach" ? T.status.reserved : T.status.occupied}` : wake > 0 ? T.status.wake(Math.ceil(wake)) : T.status.free}</div>
     {world.gliders?.lightOn && <div className="warning-light" role="status"><i /> {T.status.warningLight(fmtDuration(snap.time - world.gliders.switchedAt))}</div>}
+    {world.visitors?.airClosed && <div className="warning-light" role="status"><i /> {T.status.jumpers}</div>}
     <div className="weather"><span className="wind-arrow" style={{ transform: `rotate(${snap.weather.dirDeg + 180}deg)` }}>↑</span> {T.status.wind} {world.windDirDeg}° / {world.windKt}{snap.weather.gustKt! > world.windKt ? `G${snap.weather.gustKt}` : ""}kt · {T.status.crosswind(T.common.decimal(wind.crosswindKt))} · {T.status.remaining(Math.max(0, Math.ceil(world.level.durationMin - snap.time / 60)))}</div>
     <div className="plan-compact">{/* Pilots decide their own order where nobody controls. */ world.idx.radio.service === "control" && <button className="plan-open" onClick={onPlan}>{T.status.plan} <b>{snap.runwayPlan.length || "＋"}</b></button>}{snap.runwayPlan.slice(0, 2).map((entry) => <button key={entry.aircraftId} onClick={() => onPick(entry.aircraftId)}>{entry.position}. {entry.callsign} <span>{entry.kind === "arr" ? "↙" : "↗"}{entry.committed ? ` ${T.status.cleared}` : ""}</span></button>)}{world.level.seed && <span className="seed-label" title={T.status.seedTitle(world.level.seed)}>{T.status.seed} {world.level.seed}</span>}</div>
     {inbound.length > 0 && <div className="arrival-sequence"><span>{T.status.inbound}</span>{inbound.map(({ ac, eta }, i) => <button key={ac.id} onClick={() => onPick(ac.id)}><b>{i + 1}</b> {ac.callsign} <em>{Math.floor(eta! / 60)}:{String(Math.floor(eta! % 60)).padStart(2, "0")}</em></button>)}</div>}

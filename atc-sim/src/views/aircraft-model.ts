@@ -1,3 +1,4 @@
+import { makeHelicopterMesh } from "./visitor-model";
 import { makeGliderMesh } from "./glider-model";
 import * as THREE from "three";
 import { getType } from "../data/aircraft-types";
@@ -19,6 +20,7 @@ function wing(points: [number, number][], thickness: number, material: THREE.Mat
 export function makeAircraftMesh(typeId: string, airline: string): THREE.Group {
   const type = getType(typeId);
   if (type.shape === "glider") return makeGliderMesh();
+  if (type.shape === "helicopter") return makeHelicopterMesh(airline);
   if (type.light) return makeLightMesh(type, airline);
   const length = type.lengthM;
   const wide = type.shape === "wide", prop = type.shape === "turboprop";
@@ -217,13 +219,19 @@ export function updateAircraftModel(mesh: THREE.Group, ac: Aircraft, dt: number,
   const previous = mesh.userData.pose as { time: number; hdg: number } | undefined;
   const elapsed = previous ? time - previous.time : 0;
   for (const rotor of mesh.userData.rotors ?? []) rotor.rotation.x = (rotor.rotation.x + Math.max(0, elapsed) * (ac.gs > .5 ? 38 : 3)) % (Math.PI * 2);
+  const { mainRotor, tailRotor, rotorDisc } = mesh.userData as Partial<Record<"mainRotor" | "tailRotor" | "rotorDisc", THREE.Object3D>>;
+  if (mainRotor && tailRotor && rotorDisc) {
+    // The engine is shut down while it stands on its spot.
+    const spin = ac.phase === "parked" ? mesh.userData.spin = Math.max(0, (mesh.userData.spin ?? 0) - Math.max(0, elapsed) * 2.5) : mesh.userData.spin = 34;
+    mainRotor.rotation.y = (mainRotor.rotation.y + Math.max(0, elapsed) * spin) % (Math.PI * 2); tailRotor.rotation.z = (tailRotor.rotation.z + Math.max(0, elapsed) * spin * 1.7) % (Math.PI * 2); rotorDisc.visible = spin > 15;
+  }
   const turnRate = previous && elapsed > .001 && elapsed < 2 ? angleDiff(ac.hdg, previous.hdg) / elapsed * Math.PI / 180 : 0;
   if (!previous || elapsed < 0) mesh.userData.bankTarget = 0;
   if (elapsed > .001 && elapsed < 2) mesh.userData.bankTarget = clamp(Math.atan(turnRate * ac.gs / 9.81), ac.glider ? -.7 : -.44, ac.glider ? .7 : .44);
   const bank = airborne ? (mesh.userData.bankTarget ?? 0) : 0;
   const flare = ac.phase === "approach" && ac.altM - elevation < 20;
   const landingPitch = ac.phase === "landing" && ac.touchdownAt !== null ? .07 * Math.max(0, 1 - (time - ac.touchdownAt) / 4) : 0;
-  const pitch = flare ? .07 : airborne ? clamp(Math.atan2(ac.vs, Math.max(1, ac.gs)) + (ac.phase === "approach" ? .045 : 0), -.09, ac.glider ? .75 : .16) : landingPitch;
+  const pitch = mainRotor ? airborne ? -.1 * Math.min(1, ac.gs / 30) : 0 : flare ? .07 : airborne ? clamp(Math.atan2(ac.vs, Math.max(1, ac.gs)) + (ac.phase === "approach" ? .045 : 0), -.09, ac.glider ? .75 : .16) : landingPitch;
   if (airborne || ac.phase === "landing" && landingPitch > 0) {
     const blend = 1 - Math.exp(-dt * 5);
     mesh.rotation.x += (bank - mesh.rotation.x) * blend; mesh.rotation.z += (pitch - mesh.rotation.z) * blend;

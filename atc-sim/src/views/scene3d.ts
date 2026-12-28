@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { VisitorModel } from "./visitor-model";
 import { makeAircraftMesh, updateAircraftModel } from "./aircraft-model";
 import { buildAirportModel } from "./airport-model";
 import { buildAirfieldModel } from "./airfield-model";
@@ -70,6 +71,7 @@ export class Scene3D {
   private quality: "low" | "balanced" | "high";
   private environment: EnvironmentModel;
   private gliderField: GliderModel | null = null;
+  private visitorField: VisitorModel | null = null;
   /** Airfields are smaller, so cameras stay closer. */
   private small: boolean;
   private period: LightPeriod;
@@ -132,6 +134,7 @@ export class Scene3D {
     this.buildAirport();
     this.scene.add(this.environment.root);
     if (world.idx.def.glider) { this.gliderField = new GliderModel(world); this.scene.add(this.gliderField.root); }
+    if (world.idx.def.heliport || world.idx.def.dropZone) { this.visitorField = new VisitorModel(world); this.scene.add(this.visitorField.root); }
     this.weather = new WeatherModel(LIGHT_LOOKS[this.period].fog, this.period === "night");
     this.scene.add(this.weather.root, this.lights.points);
     this.scene.add(this.aircraftLayer);
@@ -339,7 +342,7 @@ export class Scene3D {
 
   update(world: World, dtReal: number, view: ViewMode, selected: string | null, follow: string | null): void {
     this.world = world;
-    this.environment.update(world); this.gliderField?.update(world);
+    this.environment.update(world); this.gliderField?.update(world); this.visitorField?.update(world, this.camera);
     this.followId = follow ?? selected;
 
     const alive = new Set<string>();
@@ -491,7 +494,7 @@ export class Scene3D {
       occupied.push({ x, y, width });
       el.style.display = "flex"; el.style.setProperty("--leader-height", `${8 + Math.max(0, anchorY - y)}px`);
       el.style.transform = `translate(-50%, -100%) translate(${x}px, ${y}px)`;
-      el.className = `ac-label ${ac.glider ? "glider" : ac.kind}${ac.id === selected ? " sel" : ""}${conflict ? " conflict" : ""}`;
+      el.className = `ac-label ${ac.glider ? "glider" : ac.visitor ? "visitor" : ac.kind}${ac.id === selected ? " sel" : ""}${conflict ? " conflict" : ""}`;
       const cs = el.firstElementChild as HTMLElement;
       const meta = el.lastElementChild as HTMLElement;
       if (cs.textContent !== ac.callsign) cs.textContent = ac.callsign;

@@ -1,7 +1,7 @@
 import { circuitLeg, trackToThreshold } from "./circuit";
 import { alongRunway, distanceToThreshold, findTaxiPath, usableExit } from "./airport";
 import type { SimEnv } from "./env";
-import { goAround, isAirborne, routeViaFix } from "./aircraft";
+import { divert, goAround, isAirborne, routeViaFix } from "./aircraft";
 import { makeRoute } from "./route";
 import { taxiRoute, lineupRoute, pushbackRoute } from "./ground";
 import { fromBearing } from "./vec";
@@ -22,7 +22,7 @@ const hands = (ac: Aircraft, env: SimEnv) => env.idx.radio.service === "info" ||
 export function unseenTraffic(ac: Aircraft, env: SimEnv): Aircraft[] {
   if (!ac.pilot || !["taxi_out", "hold_short", "arrival", "approach"].includes(ac.phase)) return [];
   const { idx } = env, own = trackToThreshold(idx, ac);
-  return env.aircraftList().filter((other) => other.id !== ac.id && ["arrival", "approach"].includes(other.phase) && !awareOf(ac, other) &&
+  return env.aircraftList().filter((other) => other.id !== ac.id && ["arrival", "approach"].includes(other.phase) && !other.pilot?.diverting && !awareOf(ac, other) &&
     (ac.kind === "dep" ? trackToThreshold(idx, other) < 16_000 : trackToThreshold(idx, other) < own && own - trackToThreshold(idx, other) < 12_000))
     .sort((a, b) => ac.kind === "dep" ? trackToThreshold(idx, a) - trackToThreshold(idx, b) : trackToThreshold(idx, b) - trackToThreshold(idx, a)).slice(0, 2);
 }
@@ -30,6 +30,9 @@ export function unseenTraffic(ac: Aircraft, env: SimEnv): Aircraft[] {
 function infoCommands(ac: Aircraft, env: SimEnv): CommandOption[] {
   if (!ac.pilot || ac.controller === "DEP") return [];
   const out: CommandOption[] = [];
+  if (ac.pilot.diverting) return out;
+  const open = !ac.pilot.informed && !ac.pilot.missed && ac.pilot.requestedAt !== null, { question } = ac.pilot;
+  if (open && question) return [true, false].map((granted): CommandOption => ({ key: granted ? "permit" : "deny", label: T.cmd.ruling[question][granted ? "yes" : "no"], group: T.group.ruling, command: { kind: "permit", granted }, hotkey: granted ? "J" : "K" }));
   if (!ac.pilot.informed && ac.pilot.requestedAt !== null && ["parked", "arrival", "approach"].includes(ac.phase)) out.push({ key: "field-info", label: T.cmd.fieldInfo, group: T.group.info, command: { kind: "fieldInfo" }, tone: "primary" });
   for (const other of unseenTraffic(ac, env)) out.push({ key: `traffic-${other.id}`, label: T.cmd.traffic(other.callsign, Math.round(distanceToThreshold(env.idx, other.pos) / 1000)), group: T.group.info, command: { kind: "traffic", about: other.id }, tone: out.length ? undefined : "primary" });
   return out;
@@ -161,6 +164,7 @@ type SimEnvFunctionKeys = {
 /** Methods replaced by no-ops during a preview (writes only). Register new write methods here first. */
 const PREVIEW_NOOP_KEYS = [
   "say", "notify", "countLanding", "countTakeoff", "countGoAround", "countService", "countHandoff", "countRequest",
+  "countRuling", "countTouchAndGo", "countDiverted",
   "addViolation", "occupyRunway", "vacateRunway", "finish",
 ] as const satisfies readonly SimEnvFunctionKeys[];
 
@@ -348,8 +352,19 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
       return { ok: true, seat: "DEL", radio: T.radio.clearance(idx.def.departure[0]!, 5000, squawk(ac.callsign), from?.id === ground?.id ? "" : T.radio.contact("GND", freq(env, ac, "GND"))) };
     }
 
+    case "permit": {
+      const { pilot } = ac; if (!pilot?.question || pilot.informed || pilot.missed) return reject(T.reject.noRequest);
+      const { question } = pilot, text = T.radio.fieldInfo(rwy, pad3(env.windDirDeg), Math.round(env.windKt), Math.round(env.windGustKt ?? env.windKt));
+      env.countRuling(ac, pilot.allowed === cmd.granted); pilot.informed = true; pilot.waitUntil = env.time + 5;
+      if (!cmd.granted) { if (question === "landing") divert(ac, env); else pilot.circuitsLeft = 0; }
+      return { ok: true, seat: "INFO", radio: cmd.granted ? T.radio.granted[question](text) : question === "landing" ? T.radio.refused : T.radio.fullStop(text) };
+    }
+
+    // Helicopters and jump aircraft are handled by VisitorField.
+    case "heli": case "drop": return reject(T.reject.noRequest);
+
     case "fieldInfo": {
-      if (!ac.pilot || ac.pilot.informed) return reject(T.reject.noRequest);
+      if (!ac.pilot || ac.pilot.question || ac.pilot.informed) return reject(T.reject.noRequest);
       ac.pilot.informed = true; ac.pilot.waitUntil = env.time + 5;
       if (!ac.pilot.missed) env.countRequest(ac, true);
       return { ok: true, seat: "INFO", radio: T.radio.fieldInfo(rwy, pad3(env.windDirDeg), Math.round(env.windKt), Math.round(env.windGustKt ?? env.windKt)) };
@@ -450,6 +465,9 @@ export function readbackText(ac: Aircraft, cmd: Command, env: SimEnv): string {
     case "clearance": return reply(T.radio.rbClearance(env.idx.def.departure[0]!, 5000, squawk(ac.callsign)));
     case "fieldInfo": return reply(T.radio.rbFieldInfo(env.idx.runway.id));
     case "traffic": return reply(T.radio.rbTraffic);
+    case "permit": return reply(cmd.granted ? T.radio.rbFieldInfo(env.idx.runway.id) : ac.pilot?.question === "landing" ? T.radio.rbRefused : T.radio.rbFullStop);
+    case "heli": return reply(T.radio.rbHeli);
+    case "drop": return reply(cmd.now ? T.radio.rbDropNow : T.radio.rbDropLater);
     case "winch": return reply(T.radio.rbLightOn);
     case "lightOff": return reply(T.radio.rbLightOff);
     case "holdAir": return reply(T.radio.rbHoldAir);
@@ -475,6 +493,9 @@ export function seatOf(cmd: Command): Seat {
       return "DEL";
     case "fieldInfo":
     case "traffic":
+    case "permit":
+    case "heli":
+    case "drop":
     case "winch":
     case "lightOff":
       return "INFO";

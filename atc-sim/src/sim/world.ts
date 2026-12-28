@@ -15,6 +15,8 @@ import { runwayBlockReason, runwayTraffic, type RunwayUse } from "./runway";
 import { delayReason, emptyDelays } from "./debrief";
 import { botTick } from "./bot";
 import { GliderField } from "./gliders";
+import { VisitorField } from "./visitors";
+import { checkRules, isNight, nightApproach } from "./rules";
 import type { JournalAction, PlanEdit, ReplayRecord } from "./journal";
 import type { AirportSize, Aircraft, Command, CommandOption, CommandResult, ControlMode, LevelDef, MovementReport, RadioLine, SafetyMode, Seat, SimEvent, SimState } from "./types";
 import { stepStations, syncController } from "./pilots";
@@ -38,6 +40,8 @@ export class World implements SimEnv {
   readonly operations: OperationsManager;
   /** Winch launches beside the runway, if this shift has any */
   readonly gliders: GliderField | null;
+  /** Helicopters and parachutists, if this shift has any */
+  readonly visitors: VisitorField | null;
 
   time = 0;
   /** Moment the player takes control. Later than 0 only for shifts with a handover. */
@@ -58,7 +62,7 @@ export class World implements SimEnv {
   private readonly initialSafetyMode: SafetyMode;
   /** Set if the player chose other frequencies than the airport's own */
   readonly radioPreset: AirportSize | undefined;
-  score = { landings: 0, takeoffs: 0, violations: 0, goArounds: 0, points: 0, serviced: 0, totalDelaySec: 0, departuresTransferred: 0, requests: 0, requestsMissed: 0 };
+  score = { landings: 0, takeoffs: 0, violations: 0, goArounds: 0, points: 0, serviced: 0, totalDelaySec: 0, departuresTransferred: 0, requests: 0, requestsMissed: 0, ruleErrors: 0, diverted: 0 };
   conflicts: string[] = [];
 
   private channelAvailable = new Map<string, number>();
@@ -97,6 +101,8 @@ export class World implements SimEnv {
     this.windGustKt = level.wind.speedKt;
     this.operations = new OperationsManager(level);
     this.gliders = level.gliders?.length ? new GliderField(this.idx, level) : null;
+    checkRules(this.idx.def);
+    this.visitors = level.helicopters?.length || level.jumps?.length ? new VisitorField(this.idx, level) : null;
     this.rng = new Rng(level.seed ? challengeSeedHash(level.seed) : level.id.length * 7919 + level.flights.length * 104729);
     this.mode = options.mode ?? "assisted";
     this.startedAt = this.runPredecessor();
@@ -125,8 +131,11 @@ export class World implements SimEnv {
   }
 
   /** Powered traffic and gliders. Rules of the runway only look at `aircraftList`. */
-  everyone(): Aircraft[] { return this.gliders ? [...this.aircraft.values(), ...this.gliders.gliders] : this.aircraftList(); }
-  find(id: string | null): Aircraft | undefined { return id === null ? undefined : this.aircraft.get(id) ?? this.gliders?.gliders.find((ac) => ac.id === id); }
+  everyone(): Aircraft[] { return [...this.aircraft.values(), ...this.gliders?.gliders ?? [], ...this.visitors?.list ?? []]; }
+  get clockMin(): number { return this.level.startClockMin + this.time / 60; }
+  /** Who answers for traffic that never uses the runway */
+  private side(ac: Aircraft): GliderField | VisitorField | null { return ac.glider ? this.gliders : ac.visitor ? this.visitors : null; }
+  find(id: string | null): Aircraft | undefined { return id === null ? undefined : this.aircraft.get(id) ?? this.gliders?.gliders.find((ac) => ac.id === id) ?? this.visitors?.list.find((ac) => ac.id === id); }
 
   say(seat: Seat, callsign: string, text: string): void {
     const ac = this.aircraftList().find((item) => item.callsign === callsign), station = this.stationFor(seat, ac);
@@ -192,6 +201,25 @@ export class World implements SimEnv {
     if (answered) this.score.requests += 1; else this.score.requestsMissed += 1;
     this.event(ac, "handoff", text, answered ? 3 : -5);
     if (!answered) this.notify(`${ac.callsign}: ${text}`, "warn");
+  }
+
+  countRuling(ac: Aircraft, right: boolean): void {
+    this.score.requests += 1; if (!right) this.score.ruleErrors += 1;
+    const text = right ? T.event.ruledRight : T.event.ruledWrong[ac.pilot!.question ?? "landing"][ac.pilot!.allowed ? "allowed" : "banned"];
+    this.event(ac, right ? "handoff" : "violation", text, right ? 8 : -15);
+    if (!right) this.notify(`${ac.callsign}: ${text}`, "danger");
+  }
+
+  countTouchAndGo(ac: Aircraft): void {
+    // Every round takes its time. It is not a delay.
+    ac.scheduledMovementAt = this.time + 7 * 60; const report = this.reports.get(ac.callsign); if (report) report.targetAt = ac.scheduledMovementAt;
+    this.lastRunwayUse = { callsign: ac.callsign, typeId: ac.typeId, at: this.time };
+    this.event(ac, "landing", T.event.touchAndGo, 4); this.notify(`${ac.callsign}: ${T.event.touchAndGo}`, "warn");
+  }
+
+  countDiverted(ac: Aircraft): void {
+    this.score.diverted += 1; const report = this.reports.get(ac.callsign); if (report) report.closed = true;
+    this.event(ac, "handoff", T.event.diverted, 0); this.notify(`${ac.callsign}: ${T.event.diverted}`, "warn");
   }
 
   operationEvent(text: string): void {
@@ -287,6 +315,7 @@ export class World implements SimEnv {
     this.flushRadio();
     for (const ac of this.aircraftList()) { if (this.status !== "running") break; ac.lastPos = { ...ac.pos }; completeHandoff(ac, this); stepAircraft(ac, this); completeHandoff(ac, this); if (this.aircraft.has(ac.id)) syncController(ac, this); }
     this.gliders?.step(this);
+    if (this.visitors) { this.visitors.step(this); if (!this.find(this.selectedId)) this.selectedId = null; }
     if (this.status === "running" && Math.round(this.time / TICK) % 10 === 0) stepStations(this);
     this.checkCollisions();
     if (this.status !== "running") return;
@@ -301,7 +330,7 @@ export class World implements SimEnv {
       this.status = "finished";
       this.systemLine(T.event.shiftOver);
     } else if (this.spawnedFlights.size === this.level.flights.length &&
-      this.score.serviced + this.score.takeoffs >= this.level.flights.length &&
+      this.score.serviced + this.score.takeoffs + this.score.diverted >= this.level.flights.length &&
       (this.mode === "assisted" || this.aircraftList().every((ac) => ac.kind === "arr" || ac.controller === "DEP"))) {
       this.status = "finished";
       this.systemLine(this.level.lesson ? T.event.lessonDone : T.event.allDone);
@@ -313,6 +342,10 @@ export class World implements SimEnv {
     for (let flightIndex = 0; flightIndex < flights.length; flightIndex++) {
       const f = flights[flightIndex]!;
       if (this.spawnedFlights.has(flightIndex) || this.time < f.atMin * 60) continue;
+      if (f.kind === "arr" && this.idx.radio.service === "control" && isNight(this.clockMin) && !nightApproach(this.idx.def)) {
+        // Approach control already sends them elsewhere. At an airfield with radio service the player decides.
+        this.spawnedFlights.add(flightIndex); this.score.diverted += 1; this.reports.get(f.callsign)!.closed = true; this.systemLine(T.event.nightClosed(f.callsign)); continue;
+      }
       if (this.aircraft.size >= this.level.maxAircraft) break;
 
       const standId = f.standId ?? this.idx.def.stands.find((s) => !this.isStandTaken(s.id) && (getType(f.typeId).wake !== "H" || s.size === "L"))?.id;
@@ -343,6 +376,8 @@ export class World implements SimEnv {
           standId: null,
           entryFix: f.entryFix,
           arrivalRoute: f.arrivalRoute,
+          circuits: f.circuits,
+          quiet: f.quiet,
           initialAltFt: f.initialAltFt,
           initialSpeedKt: f.initialSpeedKt,
         });
@@ -378,7 +413,7 @@ export class World implements SimEnv {
       }
       if (this.time >= p.commitAt - 1e-6) {
         ac.pendingClearance = null;
-        const result = ac.glider ? this.gliders!.command(ac.id, p.command, this, true) : executeCommand(this, ac, p.command);
+        const result = this.side(ac)?.command(ac.id, p.command, this, true) ?? executeCommand(this, ac, p.command);
         if (!result.ok) { this.systemLine(T.event.notExecuted(ac.callsign, result.reason)); this.notify(`${ac.callsign}: ${result.reason}`, "danger"); }
         else if (result.warning) this.notify(`${ac.callsign}: ${result.warning}`, "warn");
       }
@@ -460,7 +495,7 @@ export class World implements SimEnv {
   }
 
   commandOptions(ac: Aircraft): CommandOption[] {
-    return ac.glider ? this.gliders!.options(ac.id) : availableCommands(ac, this);
+    return this.side(ac)?.options(ac.id) ?? availableCommands(ac, this);
   }
 
   issue(acId: string, cmd: Command): CommandResult {
@@ -469,7 +504,7 @@ export class World implements SimEnv {
     if (!ac) return { ok: false, reason: T.reject.noAircraft };
     if (ac.pendingClearance) return { ok: false, reason: T.reject.talking };
     const reason = this.notMine(ac, cmd); if (reason) return { ok: false, reason };
-    const result = ac.glider ? this.gliders!.command(ac.id, cmd, this, false) : previewCommand(this, ac, cmd);
+    const result = this.side(ac)?.command(ac.id, cmd, this, false) ?? previewCommand(this, ac, cmd);
     if (result.ok) {
       if (this.recording) this.journal.push({ tick: Math.round(this.time / TICK), aircraftId: acId, callsign: ac.callsign, kind: "command", command: structuredClone(cmd) });
       const seat = result.seat ?? seatOf(cmd);
@@ -487,8 +522,8 @@ export class World implements SimEnv {
 
   /** Instructions need a controller. At an airfield there is none, and an external approach unit keeps its arrivals. */
   private notMine(ac: Aircraft, cmd: Command): string | undefined {
-    if (ac.glider) return undefined;
-    const informing = cmd.kind === "fieldInfo" || cmd.kind === "traffic", { radio } = this.idx;
+    if (this.side(ac)) return undefined;
+    const informing = ["fieldInfo", "traffic", "permit"].includes(cmd.kind), { radio } = this.idx;
     if (radio.service === "info") return informing ? undefined : T.reject.noControl;
     if (informing) return T.reject.infoOnly;
     return radio.externalApproach && ac.kind === "arr" && ac.controller === "APP" ? T.reject.externalApproach : undefined;
@@ -514,7 +549,7 @@ export class World implements SimEnv {
     const aircraft = this.everyone().map((a) => {
       const route = a.route ? makeRoute(a.route.points.map((p) => ({ ...p }))) : null;
       if (route && a.route) route.minS = a.route.minS;
-      return { ...a, pendingClearance: a.pendingClearance ? structuredClone(a.pendingClearance) : null, pendingHandoff: a.pendingHandoff ? { ...a.pendingHandoff } : null, pos: { ...a.pos }, lastPos: { ...a.lastPos }, pilot: a.pilot ? { ...a.pilot, known: [...a.pilot.known] } : null, scored: { ...a.scored }, ...(a.glider && { glider: { ...a.glider } }), approach: a.approach ? { ...a.approach } : null, route };
+      return { ...a, pendingClearance: a.pendingClearance ? structuredClone(a.pendingClearance) : null, pendingHandoff: a.pendingHandoff ? { ...a.pendingHandoff } : null, pos: { ...a.pos }, lastPos: { ...a.lastPos }, pilot: a.pilot ? { ...a.pilot, known: [...a.pilot.known] } : null, scored: { ...a.scored }, ...(a.glider && { glider: { ...a.glider } }), ...(a.visitor && { visitor: { ...a.visitor } }), approach: a.approach ? { ...a.approach } : null, route };
     });
     return {
       time: this.time,

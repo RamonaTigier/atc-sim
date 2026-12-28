@@ -1,9 +1,10 @@
 import * as THREE from "three";
+import { isNight } from "../sim/rules";
 
 export type LightPeriod = "day" | "dusk" | "night";
 export function lightPeriod(clockMin: number): LightPeriod {
   const hour = ((clockMin / 60) % 24 + 24) % 24;
-  return hour < 5.5 || hour >= 20 ? "night" : hour < 7 || hour >= 17 ? "dusk" : "day";
+  return isNight(clockMin) ? "night" : hour < 7 || hour >= 17 ? "dusk" : "day";
 }
 
 export const LIGHT_LOOKS = {

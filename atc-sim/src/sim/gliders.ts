@@ -68,6 +68,7 @@ export class GliderField {
 
   /** Powered aircraft the winch has to wait for: on the runway, or this close to landing on it */
   inTheWay(env: SimEnv, finalM = 900): Aircraft | undefined {
+    if (env.visitors?.airClosed) return env.visitors.list.find((ac) => ac.visitor!.kind === "jump");
     return env.aircraftList().find((ac) => ["lineup", "takeoff", "landing"].includes(ac.phase) || ac.phase === "approach" && trackToThreshold(env.idx, ac) < finalM || ac.phase === "departure" && Math.abs(lateralOffset(env.idx, ac.pos)) < 300 && ac.altM - env.idx.def.elevationM < 60);
   }
 

@@ -30,6 +30,14 @@
 - Einzige Verbindung zum Motorflug ist `lightOn`: `pilots.ts` lässt dann niemanden starten, und die Winde wartet auf die Piste (`inTheWay`).
 - Segelflugzeuge haben `kind: "dep"` und `glider`. Neuer Code, der `kind` oder `phase` auswertet, muss `glider` zuerst prüfen.
 
+## Platzregeln, Hubschrauber und Fallschirmspringer
+
+- `src/sim/rules.ts` leitet aus `rules` in der Flughafendatei und der Uhrzeit ab, was erlaubt ist. Zeiten sind Ortszeiten. Fehlt eine Angabe, gibt es keine Einschränkung. Die Grenze zur Nacht (`isNight`) gilt für Regeln und Bild gemeinsam.
+- `pilots.ts` legt beim ersten Funkspruch fest, was zu entscheiden ist (`pilot.question`) und was richtig wäre (`pilot.allowed`). `allowed` darf nie in der Oberfläche erscheinen.
+- Entscheidungen ohne Empfehlung tragen in `CommandOption` ein `hotkey` (J oder K). `recommendedCommand` liefert dann nichts, `decisionFlights` zählt sie trotzdem.
+- `src/sim/visitors.ts` steuert Hubschrauber und Absetzflugzeuge. Wie Segelflugzeuge stehen sie nicht in `aircraftList()` und haben `visitor`. Die Position der Springer wird nur aus der Zeit berechnet.
+- Wer auf andere wartet, darf nicht gleichzeitig von ihnen erwartet werden: Ein Hubschrauber am Boden blockiert keinen Absprung, sonst warten beide ewig.
+
 ## Funk und Frequenzen
 
 - Aufgabe und Frequenz sind getrennt. Regeln fragen nach einer Aufgabe (`TWR`, `GND`, `DEL` ...), `RadioPlan` in `src/sim/frequencies.ts` liefert die zuständige Stelle. Frequenzen nie in Code oder Texte schreiben.
@@ -64,9 +72,9 @@
 
 - `npm run dev`: Vite-Entwicklungsserver auf http://localhost:5173, nur auf diesem Rechner erreichbar. `npm run dev:lan` öffnet ihn bewusst für das lokale Netz.
 - `npm run accept`: das Prüftor (läuft auch in der CI), Typprüfung + alle Logiktests. Vor jedem „fertig“ ausführen.
-- Einzelne Logiktests (ohne Browser): `npm run sim:test`, `gameplay:test`, `planning:test`, `challenge:test`, `edge:test`, `experience:test`, `operations:test`, `decisions:test`, `control:test`, `i18n:test`, `save:test`, `radio:test`, `view:test`, `stations:test`, `airfield:test`, `glider:test`. Jeder ist ein `tsx`-Skript in `scripts/`. Für neue Tests die Hilfsfunktionen und das Muster der passenden Gruppe übernehmen. Bei Fehlern endet das Skript mit einem Code ungleich null.
+- Einzelne Logiktests (ohne Browser): `npm run sim:test`, `gameplay:test`, `planning:test`, `challenge:test`, `edge:test`, `experience:test`, `operations:test`, `decisions:test`, `control:test`, `i18n:test`, `save:test`, `radio:test`, `view:test`, `stations:test`, `airfield:test`, `glider:test`, `everyday:test`. Jeder ist ein `tsx`-Skript in `scripts/`. Für neue Tests die Hilfsfunktionen und das Muster der passenden Gruppe übernehmen. Bei Fehlern endet das Skript mit einem Code ungleich null.
 - `npm run typecheck`: `tsc --noEmit` mit `strict` + `noUnusedLocals`.
-- Browsertests: `npm run dev` in einem Terminal starten, dann `npm run ui:test` (Varianten: `planning:ui:test`, `experience:ui:test`, `operations:ui:test`, `decisions:ui:test`, `control:ui:test`, `visual:ui:test`, `save:ui:test`, `sound:ui:test`, `view:ui:test`, `stations:ui:test`, `airfield:ui:test`). Benötigt lokales Chrome/Edge (Pfad per Umgebungsvariable `CHROME_PATH`), dauert Minuten, Screenshots landen in `.tmp/`. Andere Adresse als Argument: `npm run ui:test -- http://localhost:5174`. Die Tests suchen nach deutschen Texten, bei Textänderungen also mit anpassen.
+- Browsertests: `npm run dev` in einem Terminal starten, dann `npm run ui:test` (Varianten: `planning:ui:test`, `experience:ui:test`, `operations:ui:test`, `decisions:ui:test`, `control:ui:test`, `visual:ui:test`, `save:ui:test`, `sound:ui:test`, `view:ui:test`, `stations:ui:test`, `airfield:ui:test`, `everyday:ui:test`). Benötigt lokales Chrome/Edge (Pfad per Umgebungsvariable `CHROME_PATH`), dauert Minuten, Screenshots landen in `.tmp/`. Andere Adresse als Argument: `npm run ui:test -- http://localhost:5174`. Die Tests suchen nach deutschen Texten, bei Textänderungen also mit anpassen.
 - `npm run build` = Typprüfung + `vite build`. Die CI (`.github/workflows/deploy.yml`, bei Push auf `main`) führt `npm run accept` und danach `vite build --base=/atc-sim/` für GitHub Pages aus. Lokale Builds brauchen `--base` nicht.
 - Es gibt weder Linter noch Formatter. Typprüfung und Testskripte sind das ganze Prüftor.
 

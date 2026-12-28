@@ -207,6 +207,7 @@ export default function App() {
       else if (event.key.toLowerCase() === "n" && !event.repeat) { const next = decisionFlights(world)[0]; if (next) pick(next.id); }
       else if (event.key.toLowerCase() === "v" && !event.repeat && innerWidth > 760) { setFocused((value) => !value); setLayoutEditing(false); setFocusPane(null); }
       else if (event.key.toLowerCase() === "e" && !event.repeat && !reviewRef.current && world.selectedId && world.status === "running") { const ac = world.find(world.selectedId)!; const command = recommendedCommand(world, ac); if (command) issue(command.command); }
+      else if (["j", "k"].includes(event.key.toLowerCase()) && !event.repeat && !reviewRef.current && world.selectedId && world.status === "running") { const ac = world.find(world.selectedId)!; const option = ac.pendingClearance ? undefined : world.commandOptions(ac).find((item) => item.hotkey?.toLowerCase() === event.key.toLowerCase()); if (option) issue(option.command); }
       else if (event.key === "Tab") {
         if (target.closest("button") && !target.closest(".flights")) return;
         event.preventDefault(); const aircraft = world.everyone().filter((ac) => ac.glider?.stage !== "queued"); if (!aircraft.length) return;

@@ -90,7 +90,7 @@ try {
   console.log("✓ Landefreigabe sperrt Verschieben, Entfernen und Ziehen");
 
   await page.goto(`${base}/?lite=1`); await wait(".cards");
-  assert.equal(await page.$$eval(".card", (cards) => cards.length), 13);
+  assert.equal(await page.$$eval(".card", (cards) => cards.length), 16);
   await clickText(".card", "Drei Ströme"); await wait("#challenge-seed");
   await page.click("#challenge-seed"); await page.keyboard.down("Control"); await page.keyboard.press("A"); await page.keyboard.up("Control"); await page.keyboard.type("  ui   alpha  ");
   await page.click(".scenario-detail h2");

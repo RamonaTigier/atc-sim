@@ -137,6 +137,24 @@ Die Schicht bestimmt mit `gliders: [{ callsign, launchesMin, flightMin }]`, wer 
 
 ---
 
+### 1.10 Platzregeln, Hubschrauber und Sprungzone
+
+```json
+"rules": {
+  "nightApproach": true,
+  "hours": { "regular": ["08:00", "20:30"], "ppr": [["06:00", "08:00"], ["20:30", "22:00"]] },
+  "trainingCircuits": { "banned": [["06:00", "09:00"], ["20:00", "22:00"]], "quietOnly": [["13:00", "15:00"]], "belowKg": 2000 }
+},
+"heliport": { "pad": { "x": -254, "y": -112 }, "hold": { "x": -330, "y": -1150 } },
+"dropZone": { "x": 350, "y": 395 }
+```
+
+- `nightApproach: false` verbietet Anflüge von 20:00 bis 5:30 Uhr. An Plätzen mit Lotsen werden sie dann schon vorher umgeleitet, am Info-Platz entscheidet der Spieler. Ohne Angabe ist Nachtanflug erlaubt.
+- `hours`: `regular` ist für alle offen, `ppr` nur mit Voranmeldung, sonst ist geschlossen. Ein Zeitraum darf nicht über Mitternacht gehen, dafür zwei Einträge anlegen.
+- `trainingCircuits`: `banned` untersagt Platzrunden, `quietOnly` verlangt ein Lärmzeugnis, ab `belowKg` sind sie nie erlaubt.
+- In der Schicht: `ppr: ["D-EHXQ"]` meldet Flüge an, `circuits` und `quiet` an einem Flug beschreiben Übungsrunden, `helicopters: [{ callsign, atMin, stayMin }]` und `jumps: [{ callsign, atMin, jumpers }]` bringen Hubschrauber und Springer. Springer und Segelflug schließen sich in einer Schicht aus.
+- Bei echten Plätzen gehören diese Angaben ins Profil unter `airport`, sonst überschreibt sie der nächste Import.
+
 ## 2. Schicht hinzufügen
 
 Zuerst Name und Beschreibung in beiden Sprachen unter `level` eintragen (`src/i18n/de.ts` und `en.ts`), dann in den Daten darauf verweisen:

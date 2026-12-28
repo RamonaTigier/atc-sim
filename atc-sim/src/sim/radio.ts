@@ -33,6 +33,8 @@ function radioUnits(ac: Aircraft, cmd: Command, env: SimEnv): [number, number] {
     case "clearance": return [34, 28];
     case "fieldInfo": return [18, 5];
     case "traffic": return [14, 5];
+    case "permit": return [16, 6];
+    case "heli": case "drop": return [10, 5];
     case "winch": case "lightOff": return [6, 4];
   }
 }

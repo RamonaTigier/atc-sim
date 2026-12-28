@@ -19,6 +19,11 @@ export const en: Messages = {
   language: { label: "Language" },
 
   phase: {
+    jumpers: "Waiting for parachutists",
+    touchAndGo: "Touch-and-go",
+    diverting: "Turning away",
+    heli: { inbound: "Inbound", waiting: "Waiting", cleared: "Flying to the holding point", approach: "Landing at the helipad", landed: "At the helipad", leaving: "Departing", gone: "Gone" },
+    jump: { inbound: "Circling with jumpers", waiting: "Circling, jump postponed", cleared: "Ready to drop", approach: "Approaching", landed: "Landed", leaving: "Jumpers out, descending", gone: "Gone" },
     warningLight: "Waiting for the warning light",
     glider: { queued: "At the winch launch point", ready: "Ready for winch launch", cleared: "Taking up slack", launch: "Winch launch", soaring: "Circling in lift", circuit: "Northern circuit", landing: "On the landing strip" },
     parked: "Parked",
@@ -43,7 +48,7 @@ export const en: Messages = {
     holding: "Holding",
   },
 
-  aircraft: { UL: "microlight", SEP: "single engine, high wing", SEPL: "single engine, low wing", MEP: "twin engine", GLD: "Glider" },
+  aircraft: { UL: "microlight", SEP: "single engine, high wing", SEPL: "single engine, low wing", MEP: "twin engine", GLD: "Glider", HELI: "helicopter" },
 
   delays: {
     traffic: "Ground / capacity",
@@ -71,6 +76,7 @@ export const en: Messages = {
   },
 
   goals: {
+    ruleErrors: (n) => n === 1 ? "1 wrong decision" : `${n} wrong decisions`,
     safety: "Safety",
     incidents: (n) => n === 1 ? "1 incident" : `${n} incidents`,
     clean: "No violations",
@@ -88,6 +94,8 @@ export const en: Messages = {
   },
 
   attention: {
+    ruling: { landing: "Allow the landing?", circuits: "Allow circuits?" },
+    drop: "Drop the jumpers?",
     warningLight: "Asks for the warning light",
     lightOff: "Cable down, light off",
     request: "Asks for information",
@@ -109,7 +117,19 @@ export const en: Messages = {
     none: "Following clearance",
   },
 
+  rules: {
+    hours: (range) => `Regular hours ${range}, before and after only with prior permission.`,
+    registered: (list) => list ? `Registered: ${list}.` : "Nobody is registered today.",
+    noNight: "No night approaches at this airfield.",
+    trainingFree: "No restrictions for circuits.",
+    banned: (range) => `Circuits are forbidden ${range}.`,
+    quietOnly: (range) => `Only with a noise certificate ${range}.`,
+    belowKg: (kg) => `Not at all from ${kg} kg.`,
+  },
+
   group: {
+    ruling: "Decide",
+    jump: "Parachuting",
     winch: "Gliding",
     delivery: "Clearance",
     info: "Information",
@@ -125,6 +145,11 @@ export const en: Messages = {
   },
 
   cmd: {
+    ruling: { landing: { yes: "Allow landing", no: "Refuse landing" }, circuits: { yes: "Allow circuits", no: "Full stop only" } },
+    heliLand: "Give wind and landing spot",
+    heliDepart: "Give wind",
+    dropNow: "Drop now, stop takeoffs",
+    dropLater: "Wait two minutes",
     lightOn: "Switch warning light on",
     nextLaunch: "Next winch launch, light stays on",
     lightOff: "Switch warning light off",
@@ -160,6 +185,25 @@ export const en: Messages = {
   },
 
   radio: {
+    requestPermission: (km) => `${km} kilometres out, request permission to land`,
+    requestCircuits: (km, n) => `${km} kilometres out, request ${n === 1 ? "one circuit" : `${n} circuits`} with touch-and-go`,
+    granted: { landing: (info) => `landing possible, ${info}`, circuits: (info) => `circuits possible, ${info}` },
+    refused: "landing not possible at this time, please proceed to your alternate",
+    rbRefused: "understood, proceeding to alternate",
+    fullStop: (info) => `circuits not possible at this time, please make a full stop, ${info}`,
+    rbFullStop: "understood, full stop",
+    selfFullStop: "full stop",
+    selfTouchAndGo: (rwy) => `touch-and-go runway ${rwy}`,
+    heliRequest: "helicopter, landing at the helipad, request landing information",
+    heliDepart: "ready for departure at the helipad, request wind",
+    heliInfo: (dir, kt) => `helipad south of the taxiway, wind ${dir} degrees, ${kt} knots`,
+    rbHeli: "wind copied",
+    requestDrop: (n) => `at drop altitude above the field, ${n} jumpers on board, ready to drop`,
+    dropNow: "drop possible, takeoffs will be held",
+    rbDropNow: "dropping as soon as the airspace is clear",
+    dropLater: "please wait two minutes",
+    rbDropLater: "waiting two minutes",
+    dropping: (n) => `${n} jumpers away`,
     winchName: "Winch",
     requestLight: (cs) => `${cs} ready for launch, request warning light`,
     cableDown: "cable on the ground, warning light can go off",
@@ -357,6 +401,7 @@ export const en: Messages = {
   },
 
   ground: {
+    jumpers: "Parachutists in the air",
     warningLight: "Warning light on, takeoff after the winch launch",
     yieldTo: (cs) => `Following ${cs} · giving way at junction`,
     junction: "Giving way at junction",
@@ -366,6 +411,12 @@ export const en: Messages = {
   },
 
   event: {
+    ruledRight: "Decided correctly by the airfield rules",
+    ruledWrong: { landing: { allowed: "Wrongly refused, the landing was allowed", banned: "Landing allowed although the airfield rules forbid it" }, circuits: { allowed: "Wrongly refused, the circuits were allowed", banned: "Circuits allowed although noise abatement forbids them" } },
+    touchAndGo: "Touched down and took off again",
+    diverted: "Proceeds to its alternate",
+    nightClosed: (cs) => `${cs} proceeds to its alternate, there are no night approaches here`,
+    jumpersDown: "All jumpers have landed, takeoffs possible again",
     winchUnanswered: "Got no answer, the launch marshal switches the warning light on",
     lightLeftOn: "Warning light on for too long, the launch marshal switches it off",
     answered: "Request answered",
@@ -500,6 +551,16 @@ export const en: Messages = {
   },
 
   guide: {
+    ruling: (clock, rule) => `It is ${clock}. ${rule} Decide with J or K.`,
+    rulingCircuits: (clock, n, type, kg, quiet, rule) => `It is ${clock}. Wants ${n === 1 ? "one circuit" : `${n} circuits`}, ${type}, ${kg} kg, ${quiet ? "with" : "without"} noise certificate. ${rule} Decide with J or K.`,
+    diverting: "Proceeds to its alternate and leaves the frequency.",
+    training: (n) => `Practising circuits, ${n} to go. A full stop landing follows.`,
+    heliRequest: "The helicopter asks for wind and landing spot. It does not need the runway.",
+    heliDepart: "The helicopter wants to leave and asks for the wind. It does not need the runway.",
+    heli: "Helicopters use their own landing spot and come from the south. You do not have to guide them.",
+    drop: (sec, busy, waiting, near) => `${busy ? `The jump only starts once ${busy} is gone. ` : ""}After that all takeoffs stop for about ${Math.round(sec / 60)} minutes.${waiting ? ` ${waiting} is waiting at the holding point.` : ""}${near ? ` Ready soon: ${near}.` : ""} J drops now, K postpones by two minutes.`,
+    dropCleared: "Drops as soon as nobody is taking off or climbing near the field.",
+    jump: "Circles far above the traffic circuit. Nobody takes off while canopies are in the air. Landing stays possible.",
     gliderReady: (waiting, busy) => `${busy ? `${busy} is on the runway or about to land, the winch waits for that. ` : ""}The warning light stops all powered takeoffs for a good minute.${waiting ? ` ${waiting} is holding short.` : " Nobody is holding short right now."} After three minutes the launch marshal decides alone.`,
     gliderOff: "The cable is down. No powered aircraft takes off while the light flashes.",
     gliderCleared: "The launch starts once the runway is clear and nobody is about to land.",
@@ -565,6 +626,7 @@ export const en: Messages = {
   },
 
   status: {
+    jumpers: "Parachutists · no takeoffs",
     warningLight: (time) => `Warning light on · no powered takeoffs · ${time}`,
     closed: (time) => `Inspection · opens in ${time}`,
     closing: "Inspection due · clearing runway",
@@ -681,6 +743,9 @@ export const en: Messages = {
   },
 
   action: {
+    permit: (granted) => granted ? "Allowed" : "Refused",
+    heli: "Helicopter informed",
+    drop: (now) => now ? "Drop reported possible" : "Jump postponed",
     clearance: "Route clearance given",
     fieldInfo: "Field information given",
     traffic: "Traffic information given",
@@ -801,7 +866,7 @@ export const en: Messages = {
   },
 
   help: {
-    radio: "Choose the radio setup in the start menu. If Tower and Ground share a frequency there are no handoffs, but every call holds up the others. With Delivery, departures need a route clearance first. At an info airfield you give no clearances: answer requests within a minute and point out traffic pilots cannot see yet. ATIS plays weather and runway from a recording. When the winch asks for the yellow warning light, switching it on stops all powered takeoffs. Switch it off once the cable is on the ground.",
+    radio: "Choose the radio setup in the start menu. If Tower and Ground share a frequency there are no handoffs, but every call holds up the others. With Delivery, departures need a route clearance first. At an info airfield you give no clearances: answer requests within a minute and point out traffic pilots cannot see yet. ATIS plays weather and runway from a recording. When the winch asks for the yellow warning light, switching it on stops all powered takeoffs. Switch it off once the cable is on the ground. If somebody asks to land outside opening hours or to fly circuits, you decide with J or K by the rules shown below. Nobody takes off while parachutists are in the air.",
     title: "You decide the sequence and the clearances",
     intro: "Open requests are listed on the right. N selects the next one, E issues the highlighted clearance below. Heading, altitude and speed can be shown when needed.",
     departure: "Departure",
@@ -852,6 +917,9 @@ export const en: Messages = {
   },
 
   level: {
+    heideMorning: { name: "Schwarze Heide · Early Guests", description: "Before 8:00 only registered aircraft may land, and circuits are forbidden until 9:00. You decide by the rules of the airfield who may come." },
+    heideNoon: { name: "Schwarze Heide · Quiet Hours", description: "From 13:00 only quiet aircraft may practise circuits. Add a helicopter and parachutists: nobody takes off while they fall." },
+    heideNight: { name: "Schwarze Heide · Night Flight", description: "Darkness above runway 26. Regular hours end at 20:30, after that only registered aircraft may land. Circuits are off limits." },
     heideFirst: { name: "Schwarze Heide · Give information", description: "A small airfield without controllers. Three aircraft ask for runway and wind and decide for themselves. Answer quickly and point out traffic." },
     heideWeekend: { name: "Schwarze Heide · Weekend", description: "Runway 26 in use: microlights and singles fly the circuit south of the field, twins come straight in. There are departures from the apron and the western hangar." },
     heideEast: { name: "Schwarze Heide · East wind", description: "Evening on runway 08, with the circuit still south of the field. Everything taxis the other way round and the way to takeoff is longer. Haze moves in later." },
@@ -870,6 +938,10 @@ export const en: Messages = {
   },
 
   error: {
+    clockRange: (icao, range) => `Airport ${icao}: invalid time ${range}`,
+    noHeliport: (icao) => `Airport ${icao} has no landing spot for helicopters`,
+    noDropZone: (icao) => `Airport ${icao} has no drop zone`,
+    jumpsAndGliders: (id) => `${id}: parachutists and gliders cannot share a shift`,
     noGliders: (icao) => `Airport ${icao} has no glider strips`,
     radio: (icao, detail) => `Airport ${icao}: invalid radio frequencies (${detail})`,
     root: "#root not found",

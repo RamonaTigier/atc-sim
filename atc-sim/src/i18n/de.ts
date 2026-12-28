@@ -24,6 +24,11 @@ export const de = {
   language: { label: "Sprache" },
 
   phase: {
+    jumpers: "Wartet auf Fallschirmspringer",
+    touchAndGo: "Setzt auf und startet durch",
+    diverting: "Dreht ab",
+    heli: { inbound: "Im Anflug", waiting: "Wartet", cleared: "Fliegt zum Wartepunkt", approach: "Landet am Hubschrauberplatz", landed: "Am Hubschrauberplatz", leaving: "Fliegt ab", gone: "Weg" },
+    jump: { inbound: "Kreist mit Springern", waiting: "Kreist, Absprung verschoben", cleared: "Bereit zum Absetzen", approach: "Im Anflug", landed: "Gelandet", leaving: "Springer abgesetzt, sinkt", gone: "Weg" },
     warningLight: "Wartet auf Warnlicht",
     glider: { queued: "Am Windenstart", ready: "Startbereit an der Winde", cleared: "Seil wird angezogen", launch: "Windenstart", soaring: "Kreist im Aufwind", circuit: "Platzrunde Nord", landing: "Auf der Landebahn" },
     parked: "Geparkt",
@@ -48,7 +53,7 @@ export const de = {
     holding: "Hält",
   },
 
-  aircraft: { UL: "Ultraleicht", SEP: "Einmotorig, Hochdecker", SEPL: "Einmotorig, Tiefdecker", MEP: "Zweimotorig", GLD: "Segelflugzeug" },
+  aircraft: { UL: "Ultraleicht", SEP: "Einmotorig, Hochdecker", SEPL: "Einmotorig, Tiefdecker", MEP: "Zweimotorig", GLD: "Segelflugzeug", HELI: "Hubschrauber" },
 
   delays: {
     traffic: "Boden / Kapazität",
@@ -76,6 +81,7 @@ export const de = {
   },
 
   goals: {
+    ruleErrors: (n: number) => n === 1 ? "1 falsche Entscheidung" : `${n} falsche Entscheidungen`,
     safety: "Sicherheit",
     incidents: (n: number) => n === 1 ? "1 Vorfall" : `${n} Vorfälle`,
     clean: "Kein Verstoß",
@@ -93,6 +99,8 @@ export const de = {
   },
 
   attention: {
+    ruling: { landing: "Landung erlauben?", circuits: "Platzrunden erlauben?" },
+    drop: "Springer absetzen?",
     warningLight: "Bittet um Warnlicht",
     lightOff: "Seil liegt, Warnlicht aus",
     talking: "Im Funk · wartet auf Rückmeldung",
@@ -114,7 +122,20 @@ export const de = {
     clearance: "Wartet auf Streckenfreigabe",
   },
 
+  /** House rules of an airfield, shown next to a decision */
+  rules: {
+    hours: (range: string) => `Regulärer Betrieb ${range}, davor und danach nur mit Voranmeldung.`,
+    registered: (list: string) => list ? `Angemeldet: ${list}.` : "Heute ist niemand angemeldet.",
+    noNight: "Kein Nachtanflug an diesem Platz.",
+    trainingFree: "Keine Einschränkungen für Platzrunden.",
+    banned: (range: string) => `Platzrunden sind untersagt ${range}.`,
+    quietOnly: (range: string) => `Nur mit Lärmzeugnis ${range}.`,
+    belowKg: (kg: number) => `Ab ${kg} kg gar nicht.`,
+  },
+
   group: {
+    ruling: "Entscheiden",
+    jump: "Fallschirmsprung",
     winch: "Segelflug",
     handoff: "Übergabe",
     taxi: "Rollen",
@@ -130,6 +151,11 @@ export const de = {
   },
 
   cmd: {
+    ruling: { landing: { yes: "Landung erlauben", no: "Landung ablehnen" }, circuits: { yes: "Platzrunden erlauben", no: "Nur Abschlusslandung" } },
+    heliLand: "Wind und Landestelle durchgeben",
+    heliDepart: "Wind durchgeben",
+    dropNow: "Absetzen jetzt, Starts sperren",
+    dropLater: "Zwei Minuten warten",
     lightOn: "Warnlicht einschalten",
     nextLaunch: "Nächster Windenstart, Licht bleibt an",
     lightOff: "Warnlicht ausschalten",
@@ -166,6 +192,25 @@ export const de = {
 
   /** Controller transmissions and crew readbacks (`rb…`). */
   radio: {
+    requestPermission: (km: number) => `${km} Kilometer entfernt, erbitten Erlaubnis zur Landung`,
+    requestCircuits: (km: number, n: number) => `${km} Kilometer entfernt, erbitten ${n === 1 ? "eine Platzrunde" : `${n} Platzrunden`} mit Aufsetzen und Durchstarten`,
+    granted: { landing: (info: string) => `Landung möglich. ${info}`, circuits: (info: string) => `Platzrunden möglich. ${info}` },
+    refused: "Landung zurzeit nicht möglich, bitte Ausweichplatz anfliegen",
+    rbRefused: "Verstanden, fliegen zum Ausweichplatz",
+    fullStop: (info: string) => `Platzrunden zurzeit nicht möglich, bitte Abschlusslandung. ${info}`,
+    rbFullStop: "Verstanden, Abschlusslandung",
+    selfFullStop: "Abschlusslandung",
+    selfTouchAndGo: (rwy: string) => `Aufsetzen und Durchstarten Piste ${rwy}`,
+    heliRequest: "Hubschrauber, zur Landung am Hubschrauberplatz, erbitten Landeinformationen",
+    heliDepart: "Abflugbereit am Hubschrauberplatz, erbitten Wind",
+    heliInfo: (dir: string, kt: number) => `Hubschrauberplatz südlich der Rollbahn, Wind ${dir} Grad, ${kt} Knoten`,
+    rbHeli: "Wind verstanden",
+    requestDrop: (n: number) => `In Absetzhöhe über dem Platz, ${n} Springer an Bord, bereit zum Absetzen`,
+    dropNow: "Absetzen möglich, Starts werden angehalten",
+    rbDropNow: "Setzen ab, sobald der Luftraum frei ist",
+    dropLater: "Bitte zwei Minuten warten",
+    rbDropLater: "Warten zwei Minuten",
+    dropping: (n: number) => `${n} Springer draußen`,
     winchName: "Winde",
     requestLight: (cs: string) => `${cs} startbereit, erbitten Warnlicht`,
     cableDown: "Seil liegt am Boden, Warnlicht kann aus",
@@ -364,6 +409,7 @@ export const de = {
   },
 
   ground: {
+    jumpers: "Fallschirmspringer in der Luft",
     warningLight: "Warnlicht an, Start erst nach dem Windenstart",
     yieldTo: (cs: string) => `Folgt ${cs} · gibt Vorrang an der Kreuzung`,
     junction: "Gibt Vorrang an der Kreuzung",
@@ -373,6 +419,12 @@ export const de = {
   },
 
   event: {
+    ruledRight: "Richtig nach Platzregeln entschieden",
+    ruledWrong: { landing: { allowed: "Zu Unrecht abgelehnt, die Landung war erlaubt", banned: "Landung erlaubt, obwohl die Platzregeln sie nicht zulassen" }, circuits: { allowed: "Zu Unrecht abgelehnt, die Platzrunden waren erlaubt", banned: "Platzrunden erlaubt, obwohl der Lärmschutz sie untersagt" } },
+    touchAndGo: "Aufgesetzt und durchgestartet",
+    diverted: "Fliegt zum Ausweichplatz",
+    nightClosed: (cs: string) => `${cs} fliegt zum Ausweichplatz, hier gibt es keinen Nachtanflug`,
+    jumpersDown: "Alle Springer sind gelandet, Starts wieder möglich",
     winchUnanswered: "Keine Antwort bekommen, Startleiter schaltet das Warnlicht selbst",
     lightLeftOn: "Warnlicht unnötig lange an, Startleiter schaltet es aus",
     answered: "Anfrage beantwortet",
@@ -508,6 +560,16 @@ export const de = {
   },
 
   guide: {
+    ruling: (clock: string, rule: string) => `Es ist ${clock} Uhr. ${rule} Entscheide mit J oder K.`,
+    rulingCircuits: (clock: string, n: number, type: string, kg: number, quiet: boolean, rule: string) => `Es ist ${clock} Uhr. ${n === 1 ? "Eine Platzrunde" : `${n} Platzrunden`} gewünscht, ${type}, ${kg} kg, ${quiet ? "mit" : "ohne"} Lärmzeugnis. ${rule} Entscheide mit J oder K.`,
+    diverting: "Fliegt zum Ausweichplatz und verlässt den Funk.",
+    training: (n: number) => `Übt Platzrunden, noch ${n}. Danach folgt die Abschlusslandung.`,
+    heliRequest: "Der Hubschrauber fragt nach Wind und Landestelle. Er braucht die Piste nicht.",
+    heliDepart: "Der Hubschrauber möchte abfliegen und fragt nach dem Wind. Er braucht die Piste nicht.",
+    heli: "Hubschrauber nutzen eine eigene Landestelle und kommen von Süden. Du musst sie nicht führen.",
+    drop: (sec: number, busy: string | undefined, waiting: string, near: string) => `${busy ? `Der Absprung beginnt erst, wenn ${busy} weg ist. ` : ""}Danach ruhen alle Starts etwa ${Math.round(sec / 60)} Minuten.${waiting ? ` ${waiting} wartet am Rollhalt.` : ""}${near ? ` Bald startbereit: ${near}.` : ""} J setzt jetzt ab, K verschiebt um zwei Minuten.`,
+    dropCleared: "Setzt ab, sobald niemand mehr startet oder nahe am Platz steigt.",
+    jump: "Kreist weit über der Platzrunde. Solange Schirme in der Luft sind, startet niemand. Landen bleibt möglich.",
     gliderReady: (waiting: string, busy: string | undefined) => `${busy ? `${busy} belegt gleich oder gerade die Piste, so lange wartet die Winde. ` : ""}Das Warnlicht sperrt alle Motorstarts für gut eine Minute.${waiting ? ` ${waiting} wartet am Rollhalt.` : " Gerade wartet niemand am Rollhalt."} Nach drei Minuten schaltet der Startleiter selbst.`,
     gliderOff: "Das Seil liegt. Solange das Licht blinkt, startet kein Motorflugzeug.",
     gliderCleared: "Der Windenstart beginnt, sobald die Piste frei ist und niemand kurz vor der Landung steht.",
@@ -573,6 +635,7 @@ export const de = {
   },
 
   status: {
+    jumpers: "Fallschirmspringer · keine Starts",
     warningLight: (time: string) => `Warnlicht an · keine Motorstarts · ${time}`,
     closed: (time: string) => `Kontrolle · offen in ${time}`,
     closing: "Kontrolle steht an · Piste wird geräumt",
@@ -689,6 +752,9 @@ export const de = {
   },
 
   action: {
+    permit: (granted: boolean): string => granted ? "Erlaubt" : "Abgelehnt",
+    heli: "Hubschrauber informiert",
+    drop: (now: boolean): string => now ? "Absetzen möglich gemeldet" : "Absprung verschoben",
     clearance: "Streckenfreigabe erteilt",
     fieldInfo: "Platzinformation gegeben",
     traffic: "Verkehrshinweis gegeben",
@@ -825,7 +891,7 @@ export const de = {
       "Leertaste für Pause, F1 blickt aus dem Turm auf den gewählten Flug und bleibt an ihm, bis du selbst ziehst. Ziehen dreht den Kopf und das Mausrad zoomt wie ein Fernglas. F2 folgt dem gewählten Flug, F3 zeigt alles von oben, F4 den ganzen Flughafen schräg von oben. Nebel und Regen verändern nur Bild und Ton, nicht die Regeln. Auf schmalen Bildschirmen wechselst du unten zwischen Flügen, Radar, Boden und Funk.",
     ],
     back: "Zurück zur Schicht",
-    radio: "Im Startmenü wählst du den Funkbetrieb. Teilen sich Turm und Boden eine Frequenz, entfallen Übergaben, aber jeder Spruch hält die anderen auf. Mit Delivery brauchen Abflüge zuerst eine Streckenfreigabe. Am Info-Platz gibst du keine Freigaben: Beantworte Anfragen innerhalb einer Minute und weise Piloten auf Verkehr hin, den sie noch nicht sehen. ATIS spricht Wetter und Piste auf Band. Bittet die Winde um das gelbe Warnlicht, sperrst du damit alle Motorstarts. Schalte es aus, sobald das Seil am Boden liegt.",
+    radio: "Im Startmenü wählst du den Funkbetrieb. Teilen sich Turm und Boden eine Frequenz, entfallen Übergaben, aber jeder Spruch hält die anderen auf. Mit Delivery brauchen Abflüge zuerst eine Streckenfreigabe. Am Info-Platz gibst du keine Freigaben: Beantworte Anfragen innerhalb einer Minute und weise Piloten auf Verkehr hin, den sie noch nicht sehen. ATIS spricht Wetter und Piste auf Band. Bittet die Winde um das gelbe Warnlicht, sperrst du damit alle Motorstarts. Schalte es aus, sobald das Seil am Boden liegt. Fragt jemand außerhalb der Betriebszeit nach einer Landung oder nach Platzrunden, entscheidest du mit J oder K nach den Regeln, die unten stehen. Solange Fallschirmspringer in der Luft sind, startet niemand.",
   },
 
   app: {
@@ -860,6 +926,9 @@ export const de = {
   },
 
   level: {
+    heideMorning: { name: "Schwarze Heide · Frühe Gäste", description: "Vor 8 Uhr darf nur landen, wer angemeldet ist, und Platzrunden sind bis 9 Uhr untersagt. Du entscheidest nach den Regeln des Platzes, wer kommen darf." },
+    heideNoon: { name: "Schwarze Heide · Mittagsruhe", description: "Ab 13 Uhr üben nur noch leise Flugzeuge Platzrunden. Dazu ein Hubschrauber und Fallschirmspringer: Solange sie fallen, startet niemand." },
+    heideNight: { name: "Schwarze Heide · Nachtflug", description: "Dunkelheit über Piste 26. Um 20:30 Uhr endet der reguläre Betrieb, danach landet nur, wer angemeldet ist. Platzrunden sind tabu." },
     heideFirst: { name: "Schwarze Heide · Info geben", description: "Ein kleiner Flugplatz ohne Lotsen. Drei Flugzeuge fragen nach Piste und Wind und entscheiden selbst. Antworte schnell und weise auf Verkehr hin." },
     heideWeekend: { name: "Schwarze Heide · Wochenende", description: "Betrieb auf Piste 26: Ultraleichte und Einmotorige fliegen südlich die Platzrunde, Zweimotorige kommen direkt. Dazu Abflüge vom Vorfeld und von der westlichen Halle." },
     heideEast: { name: "Schwarze Heide · Ostwind", description: "Abendbetrieb auf Piste 08, die Platzrunde bleibt südlich. Alles rollt andersherum, die Wege zum Start sind länger. Später zieht Dunst auf." },
@@ -879,6 +948,10 @@ export const de = {
 
   /** Messages for invalid data, only seen during development. */
   error: {
+    clockRange: (icao: string, range: string) => `Flughafen ${icao}: ungültige Uhrzeit ${range}`,
+    noHeliport: (icao: string) => `Flughafen ${icao} hat keine Landestelle für Hubschrauber`,
+    noDropZone: (icao: string) => `Flughafen ${icao} hat keine Sprungzone`,
+    jumpsAndGliders: (id: string) => `${id}: Fallschirmspringer und Segelflug gibt es nicht in derselben Schicht`,
     noGliders: (icao: string) => `Flughafen ${icao} hat keine Bahnen für Segelflug`,
     radio: (icao: string, detail: string) => `Flughafen ${icao}: Funkfrequenzen ungültig (${detail})`,
     root: "#root nicht gefunden",

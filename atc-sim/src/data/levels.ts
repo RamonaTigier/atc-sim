@@ -173,7 +173,46 @@ const FIELD_GLIDERS: LevelDef = {
   ],
 };
 
-export const LEVELS: LevelDef[] = [TUTORIAL, GROUND_SCHOOL, MERGE, HANDOVER, MORNING_RUSH, PEAK, HEAVY, createChallenge(), OPERATIONS, FIELD_LESSON, FIELD_WEEKEND, FIELD_EAST, FIELD_GLIDERS];
+/** Early in the morning: only registered guests until 08:00, no circuits until 09:00 */
+const FIELD_MORNING: LevelDef = {
+  id: "heide-morning", get name() { return T.level.heideMorning.name; }, get description() { return T.level.heideMorning.description; },
+  airportId: "edld", startClockMin: 7 * 60 + 45, durationMin: 36, typicalMin: 28, runwayId: "26", wind: { dirDeg: 230, speedKt: 4 },
+  maxAircraft: 10, targetMovements: 9, sky: [{ atMin: 0, visibilityM: 9000, rain: 0 }],
+  ppr: ["D-EHXQ", "D-GXQP", "D-MXTH"],
+  flights: [
+    light("D-EHXQ", "SEP", "arr", 0, "DINSLAKEN"), light("D-EQTX", "SEPL", "dep", 1, "P2"), light("D-EXTQ", "SEPL", "arr", 2, "BOTTROP"),
+    light("D-GXQP", "MEP", "arr", 4.5, "GLADBECK", ["F26"]), light("D-MXTQ", "UL", "arr", 6, "DINSLAKEN"), light("D-EWTX", "SEP", "dep", 7, "W1"),
+    light("D-MXTH", "UL", "arr", 9, "BOTTROP"), { ...light("D-EXTW", "SEP", "arr", 15, "DINSLAKEN"), circuits: 2, quiet: true }, light("D-EQXT", "SEPL", "dep", 14, "P4"),
+    light("D-MYXT", "UL", "arr", 17.5, "BOTTROP"), light("D-EXHT", "SEP", "dep", 18, "P1"),
+  ],
+};
+/** Around noon: training until and into the quiet hours, a helicopter and one load of parachutists */
+const FIELD_NOON: LevelDef = {
+  id: "heide-noon", get name() { return T.level.heideNoon.name; }, get description() { return T.level.heideNoon.description; },
+  airportId: "edld", startClockMin: 12 * 60 + 45, durationMin: 42, typicalMin: 32, runwayId: "26", wind: { dirDeg: 260, speedKt: 7 },
+  maxAircraft: 10, targetMovements: 10,
+  helicopters: [{ callsign: "D-HXQA", atMin: 3, stayMin: 9 }], jumps: [{ callsign: "D-EXJP", atMin: 9, jumpers: 6 }],
+  flights: [
+    { ...light("D-EXCQ", "SEP", "arr", 0, "DINSLAKEN"), circuits: 1 }, light("D-MQXC", "UL", "dep", .5, "W1"), light("D-EXCH", "SEPL", "dep", 3.5, "P3"),
+    { ...light("D-GXCQ", "MEP", "arr", 5.5, "GLADBECK", ["F26"]), circuits: 1, quiet: true }, light("D-EQXC", "SEP", "dep", 10, "P1"),
+    { ...light("D-MXCW", "UL", "arr", 13.5, "BOTTROP"), circuits: 1, quiet: true }, light("D-EWXC", "SEPL", "dep", 14, "P4"),
+    { ...light("D-EXCY", "SEPL", "arr", 17, "DINSLAKEN"), circuits: 2 }, light("D-MXCK", "UL", "dep", 19, "W2"), light("D-EYXC", "SEP", "arr", 21, "BOTTROP"), light("D-EHXC", "SEP", "dep", 22, "P2"),
+  ],
+};
+/** After dark: regular hours end at 20:30 */
+const FIELD_NIGHT: LevelDef = {
+  id: "heide-night", get name() { return T.level.heideNight.name; }, get description() { return T.level.heideNight.description; },
+  airportId: "edld", startClockMin: 20 * 60 + 12, durationMin: 40, typicalMin: 32, runwayId: "26", wind: { dirDeg: 270, speedKt: 5 },
+  maxAircraft: 10, targetMovements: 8, ppr: ["D-GXNK", "D-EXNW", "D-EQXN"],
+  helicopters: [{ callsign: "D-HNXA", atMin: 9, stayMin: 5 }],
+  flights: [
+    light("D-EXNQ", "SEP", "arr", 0, "DINSLAKEN"), light("D-EHXN", "SEPL", "dep", 1, "P3"), { ...light("D-EWXN", "SEP", "arr", 5, "BOTTROP"), circuits: 2, quiet: true },
+    light("D-GXNH", "MEP", "dep", 8, "P5"), light("D-GXNK", "MEP", "arr", 17.5, "GLADBECK", ["F26"]), light("D-EXNY", "SEPL", "arr", 18.5, "DINSLAKEN"),
+    light("D-EXNW", "SEP", "arr", 20, "BOTTROP"), light("D-MXNQ", "UL", "arr", 21, "DINSLAKEN"), light("D-EYXN", "SEP", "dep", 21.5, "P1"), light("D-EQXN", "SEPL", "arr", 23, "DINSLAKEN"),
+  ],
+};
+
+export const LEVELS: LevelDef[] = [TUTORIAL, GROUND_SCHOOL, MERGE, HANDOVER, MORNING_RUSH, PEAK, HEAVY, createChallenge(), OPERATIONS, FIELD_LESSON, FIELD_WEEKEND, FIELD_EAST, FIELD_GLIDERS, FIELD_MORNING, FIELD_NOON, FIELD_NIGHT];
 
 export function getLevel(id: string): LevelDef {
   const lvl = LEVELS.find((l) => l.id === id);

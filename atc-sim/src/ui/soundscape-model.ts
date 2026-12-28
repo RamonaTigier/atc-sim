@@ -57,6 +57,11 @@ export function engineSound(shape: Shape, thrust: number, reverse: number, dista
     // Piston engine with a fixed propeller: power is heard as speed.
     prop: power ? .14 + power * .5 : 0, propHz: 38 + 48 * Math.min(1, power), tyres: tyres * .5,
   };
+  if (shape === "helicopter") return {
+    level: level * .8, cutoffHz, rumble: power * .22, roar: (.06 * power + jet * .12) * behind, hiss: jet * .02, whine: power ? .012 : 0, whineHz: 1150,
+    // Rotor speed stays the same, the slow beat of three blades is what carries.
+    prop: power ? .3 + power * .3 : 0, propHz: 21, tyres: 0,
+  };
   const heavy = shape === "wide" ? 1 : 0;
   return {
     level: level * (heavy ? 1.2 : 1), cutoffHz,
