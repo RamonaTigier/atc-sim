@@ -13,6 +13,9 @@ function read(id: string): Rect | null {
 }
 function save(id: string, rect: Rect) { try { localStorage.setItem(storageKey(id), JSON.stringify(rect)); } catch { /* Layout remains usable in memory. */ } }
 
+/** Works from the menu too, where no window exists that could reset itself. */
+export function clearLayout() { try { for (const key of Object.keys(localStorage)) if (key.startsWith(storageKey(""))) localStorage.removeItem(key); } catch { /* Nothing stored. */ } }
+
 export function WorkspaceWindow({ id, editing, resetToken, children }: { id: string; editing: boolean; resetToken: number; children: ReactNode }) {
   const element = useRef<HTMLDivElement>(null);
   const [rect, setRect] = useState<Rect | null>(() => read(id));

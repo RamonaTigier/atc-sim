@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import { getAirport } from "../src/data/airports";
+import { areaOf, clipArea, contains, convertSurroundings, HOUSES_M, houseHeight, isSurroundings, RADIUS_M, simplify, surroundingsQuery, toLocal, type MapReply } from "../src/data/surroundings";
+// @ts-expect-error Plain JavaScript, shared with the browser test
+import { mapReply } from "./test-map.mjs";
+
+let passed = 0;
+function test(name: string, run: () => void) { run(); passed++; console.log(`✓ ${name}`); }
+const airport = getAirport("edld"), reply = () => mapReply() as unknown as MapReply, data = convertSurroundings(reply(), airport, "2026-12-28T12:00:00Z");
+
+test("Abfrage: nur Formen, begrenzter Umkreis, Häuser enger als der Rest", () => {
+  const query = surroundingsQuery(airport.geo!); assert.match(query, /^\[out:json\]\[timeout:90\];\(.*\);out geom;$/);
+  const box = (part: string) => query.split(";").find((item) => item.includes(part))!.match(/\(([-\d.,]+)\)$/)![1]!.split(",").map(Number) as [number, number, number, number];
+  const km = ([south, west, north, east]: [number, number, number, number]) => [(north - south) * 111.2, (east - west) * 69.2].map(Math.round);
+  assert.deepEqual(km(box('"building"')), [HOUSES_M * 2 / 1000, HOUSES_M * 2 / 1000]); assert.deepEqual(km(box('"railway"')), [RADIUS_M * 2 / 1000, RADIUS_M * 2 / 1000]);
+  for (const type of ["way", "relation"]) assert(query.includes(`${type}["landuse"`)); assert(!/name|addr|phone|shop|amenity/.test(query));
+});
+test("Der Ursprung passt zur Flughafendatei", () => {
+  // Both runway ends as they are on the map
+  const local = toLocal(airport.geo!), west = local({ lat: 51.6155025, lon: 6.8504411 }), east = local({ lat: 51.6165786, lon: 6.8720303 }), runway = airport.runways.find((item) => item.id === "26")!;
+  assert(Math.abs(west.x + east.x) < .1 && Math.abs(west.y + east.y) < .1);
+  for (const end of [west, east]) assert(Math.min(Math.hypot(end.x - runway.threshold.x, end.y - runway.threshold.y), Math.hypot(end.x - runway.end.x, end.y - runway.end.y)) < 160);
+});
+test("Umwandlung: Flächen, Linien und Häuser, nichts davon auf dem Platz", () => {
+  const kinds = (kind: string) => data.areas.filter((area) => area.kind === kind).length;
+  assert.deepEqual(["crop", "meadow", "wood", "water", "scrub", "settled"].map(kinds), [3, 1, 3, 1, 1, 1]);
+  assert.deepEqual(["motorway", "main", "road", "rail", "river", "stream"].map((kind) => data.lines.filter((line) => line.kind === kind).length), [1, 2, 0, 1, 1, 1]);
+  assert(data.houses.length > 60); assert.equal(data.houses.filter((house) => contains(house.outline[0]!, airport.scenery!.boundary!)).length, 0); assert.equal(data.mapDate, "2026-12-28");
+});
+test("Ein Wald aus zwei Teilstücken wird geschlossen, beschnitten und behält seine Lichtung", () => {
+  const forest = data.areas.find((area) => area.holes.length)!; assert.equal(forest.kind, "wood"); assert.equal(forest.holes.length, 1); assert(Math.abs(areaOf(forest.holes[0]!) - 300_000) < 5_000);
+  for (const area of data.areas) for (const p of area.outline) assert(Math.abs(p.x) <= RADIUS_M && Math.abs(p.y) <= RADIUS_M);
+  assert.deepEqual(clipArea([{ x: 9, y: 9 }, { x: 12, y: 9 }, { x: 12, y: 12 }], 5), []); assert.equal(areaOf(clipArea([{ x: -10, y: -10 }, { x: 10, y: -10 }, { x: 10, y: 10 }, { x: -10, y: 10 }], 5)), 100);
+});
+test("Namen, Adressen und Telefonnummern bleiben draußen", () => {
+  const text = JSON.stringify(data); assert(!/Muster|Beispiel|GmbH|Verein|Kirche|\+49|addr|phone|A 999|name/i.test(text)); assert.deepEqual(Object.keys(data).sort(), ["airport", "areas", "houses", "lines", "loadedAt", "mapDate", "version"]);
+});
+test("Häuserhöhen: Angabe, Stockwerke, sonst Art und Größe", () => {
+  assert.equal(houseHeight({ building: "church", height: "21 m" }, 300), 21); assert.equal(houseHeight({ building: "yes", "building:levels": "3" }, 300), 11); assert.equal(houseHeight({ building: "garage" }, 30), 3);
+  assert.equal(houseHeight({ building: "yes" }, 30), 3); assert.equal(houseHeight({ building: "yes" }, 120), 7); assert.equal(houseHeight({ building: "yes", height: "Quatsch" }, 120), 7); assert.equal(houseHeight({ building: "yes", height: "9000" }, 120), 120);
+});
+test("Vereinfachen behält die Form", () => {
+  const line = Array.from({ length: 101 }, (_, i) => ({ x: i, y: i === 50 ? 20 : 0 })); assert.deepEqual(simplify(line, 1).map((p) => p.x), [0, 49, 50, 51, 100]); assert.equal(simplify([{ x: 0, y: 0 }, { x: 1, y: 1 }], 5).length, 2);
+});
+test("Unvollständige Antworten und alte Speicherinhalte schaden nicht", () => {
+  const broken: MapReply = { elements: [{ type: "way", id: 1, tags: { building: "yes" } }, { type: "way", id: 2, tags: { natural: "wood" }, geometry: [null, { lat: 51.6, lon: 6.8 }] }, { type: "relation", id: 3, tags: { landuse: "forest" } }, { type: "node", id: 4 }, { type: "way", id: 5, tags: { highway: "primary" }, geometry: [] }] };
+  const empty = convertSurroundings(broken, airport, ""); assert.deepEqual([empty.areas, empty.lines, empty.houses], [[], [], []]);
+  const stored: Record<string, unknown> = JSON.parse(JSON.stringify(data)); assert(isSurroundings({ ...stored }, "edld")); assert(!isSurroundings({ ...stored }, "kestrel")); assert(!isSurroundings({ ...stored, version: 0 }, "edld")); assert(!isSurroundings(null, "edld")); assert(!isSurroundings({ ...stored, houses: undefined }, "edld"));
+  assert.throws(() => convertSurroundings(reply(), getAirport("kestrel"), ""));
+});
+console.log(`\n${passed} Prüfungen der Umgebungsdaten bestanden`);

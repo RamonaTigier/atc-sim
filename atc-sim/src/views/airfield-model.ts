@@ -34,8 +34,8 @@ function solarMaterial(): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ map, roughness: .38, metalness: .25 }); material.userData.worldTile = 0; return material;
 }
 
-/** Draws an airport from its scenery data: real outlines, no assumptions about the layout. */
-export function buildAirfieldModel(idx: AirportIndex, period: LightPeriod = "day", detailed = true): THREE.Group {
+/** Draws an airport from its scenery data: real outlines, no assumptions about the layout. With `mapped` the drawn woods and fields give way to the loaded map. */
+export function buildAirfieldModel(idx: AirportIndex, period: LightPeriod = "day", detailed = true, mapped = false): THREE.Group {
   const root = new THREE.Group(), scenery = idx.def.scenery!, runway = idx.runway;
   const cache = new Map<string, THREE.MeshStandardMaterial>();
   const mat = (color: number, roughness = .85, metalness = 0) => { const key = `${color}/${roughness}/${metalness}`; if (!cache.has(key)) cache.set(key, new THREE.MeshStandardMaterial({ color, roughness, metalness })); return cache.get(key)!; };
@@ -63,7 +63,7 @@ export function buildAirfieldModel(idx: AirportIndex, period: LightPeriod = "day
     return add(new THREE.Mesh(geometry, material));
   }
   const ground = { pit: mat(0xcbb58d, 1), crop: tint(0x7f7358), grain: tint(0xc9b77c), green: tint(0x7fa35f) };
-  for (const field of scenery.fields) area(field.outline, ground[field.kind], LAYER.field);
+  for (const field of scenery.fields) if (!mapped || field.kind === "pit") area(field.outline, ground[field.kind], LAYER.field);
   const mown = tint(0xb3b88a); for (const strip of scenery.strips) band([strip.a, strip.b], strip.widthM, mown, LAYER.strip);
   for (const apron of scenery.aprons) area(apron, asphalt, LAYER.apron);
   for (const way of scenery.taxiways) {
@@ -185,15 +185,15 @@ export function buildAirfieldModel(idx: AirportIndex, period: LightPeriod = "day
   for (const pit of pits) { const box = boundingBox(pit.outline); for (let i = 0; i < 26; i++) { const p = { x: box.center.x + Math.sin(i * 12.9) * box.length * .46, y: box.center.y + Math.sin(i * 7.7 + 2) * box.width * .42 }; if (!contains(p, pit.outline)) continue; const mound = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), ground.pit); mound.scale.set(14 + i % 5 * 9, 2.5 + i % 4 * 1.6, 11 + i % 3 * 10); mound.rotation.y = i; mound.position.set(p.x, -.6, -p.y); add(mound, 3); } }
 
   // ---- trees ----
-  const trees: { p: Vec2; size: number; shade: number }[] = [], total2 = scenery.woods.reduce((sum, wood) => sum + areaOf(wood), 0), spacing = Math.max(9, Math.sqrt(total2 / (detailed ? 6500 : 2200)));
+  const trees: { p: Vec2; size: number; shade: number }[] = [], groves = mapped ? scenery.woods.filter((wood) => areaOf(wood) < 20_000) : scenery.woods, total2 = groves.reduce((sum, wood) => sum + areaOf(wood), 0), spacing = Math.max(9, Math.sqrt(total2 / (detailed ? 6500 : 2200)));
   let seed = 4711; const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
   const floorOfWood = mat(0x3d5136, 1);
-  for (const wood of scenery.woods) {
+  for (const wood of groves) {
     const small = areaOf(wood) < 20_000, step = small ? 11 : spacing, xs = wood.map((p) => p.x), ys = wood.map((p) => p.y); if (!small) area(wood, floorOfWood, LAYER.field + .05);
     for (let x = Math.min(...xs); x < Math.max(...xs); x += step) for (let y = Math.min(...ys); y < Math.max(...ys); y += step) { const p = { x: x + (random() - .5) * step, y: y + (random() - .5) * step }; if (contains(p, wood)) trees.push({ p, size: (small ? 4.5 : step * .5) * (.8 + random() * .5), shade: random() }); }
   }
   // Groves on the horizon: this area is flat and full of woods.
-  for (let i = 0; i < 80; i++) {
+  for (let i = 0; i < (mapped ? 0 : 80); i++) {
     const angle = i * 2.39996, radius = 2200 + (i * 37 % 100) * 30, center = { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius }, turn = random() * Math.PI;
     for (let n = 0; n < 24; n++) { const along = (random() - .5) * 210, side = (random() - .5) * 46; trees.push({ p: { x: center.x + Math.cos(turn) * along - Math.sin(turn) * side, y: center.y + Math.sin(turn) * along + Math.cos(turn) * side }, size: 7 + random() * 4, shade: random() }); }
   }

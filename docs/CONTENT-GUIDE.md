@@ -38,7 +38,7 @@ Flughäfen sind JSON-Dateien. JSON erlaubt keine Kommentare, die Erklärungen hi
   fixes:   [{ name, pos }],
   arrival: { entryFix, iafFix },
   departure: ["BEKTO", "LUSAK"],
-  source: { attribution, url, license, licenseUrl, retrieved }, // freiwillig: Herkunft fremder Daten, erscheint im Startmenü und in der 3D-Ansicht
+  source: { attribution, url, license, licenseUrl, retrieved }, // freiwillig: Herkunft fremder Daten, erscheint bei der Auswahl und in der 3D-Ansicht
   scenery: { ... },                  // freiwillig: Gebäude, Flächen und Umgebung, siehe 1.8
 }
 ```
@@ -223,7 +223,7 @@ Regeln:
 - `operations?: OperationDef[]` fügt feste Betriebsereignisse hinzu. Jedes braucht eine eindeutige `id`, `name` (ebenfalls als Getter), `announceMin` (Ankündigung), `atMin` (geplanter Beginn) und `durationSec` (Dauer in Spielsekunden). `kind: "inspection"` lässt sich nach der Ankündigung vorziehen. Zum Termin gibt es keine neuen Freigaben, die Kontrolle beginnt nach dem letzten freigegebenen Flug, die Dauer zählt ab dem echten Beginn. `kind: "weather"` hat zusätzlich `wind: { dirDeg, speedKt, gustKt? }`, gilt zu festen Zeiten und stellt danach den Grundwind wieder her. Wetterfenster dürfen sich nicht überschneiden, jedes Ereignis muss innerhalb der Schicht enden.
 - Windanteile auf der Piste und die Seitenwindgrenzen leicht / mittel / schwer 15 / 24 / 28 kt stehen in `sim/operations.ts`. Das sind Spielregeln. Flüge auf der Piste oder mit Landefreigabe werden nicht durch Wetter oder Kontrollen verdrängt. Bei neuen Ereignissen Ankündigung, gemeinsame Freigabeprüfung, Ende, Planprognose und deterministische Wiederholung testen, damit niemand ohne Vorwarnung scheitert.
 
-Zum Schluss die Schicht im Array `LEVELS` in `src/data/levels.ts` eintragen, dann erscheint sie im Startmenü.
+Zum Schluss die Schicht im Array `LEVELS` in `src/data/levels.ts` eintragen, dann erscheint sie im Offenen Sektor, mit `lesson: true` unter Tutorials.
 
 ---
 
@@ -231,7 +231,9 @@ Zum Schluss die Schicht im Array `LEVELS` in `src/data/levels.ts` eintragen, dan
 
 | Parameter | Wirkung |
 |---|---|
-| `?level=tutorial` | Startmenü überspringen, Schicht direkt öffnen |
+| `?level=tutorial` | Menü überspringen, Schicht direkt öffnen |
+| `?menu=sector` | Bildschirm direkt öffnen, ohne Splashscreen (`main`, `sector`, `tutorials`, `options`) |
+| `?level=own-scenario&seed=EDLD-0930-N-270-08-CLEAR-0001` | Eigenes Szenario nach Code öffnen |
 | `&fast=540` | Welt vor dem ersten Bild 540 Spielsekunden vorspulen (für spätere Szenen) |
 | `&bot=1` | Test-Bot steuert während des Vorspulens (zeigt sofort Landungen und Starts) |
 | `&lite=1` | Schatten aus, Pixelverhältnis 1 (für Screenshots ohne Bildschirm, nicht zum Spielen) |

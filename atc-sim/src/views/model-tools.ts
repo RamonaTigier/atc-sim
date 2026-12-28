@@ -77,3 +77,13 @@ export function mergeStatic(root: THREE.Group): void {
     geometries.forEach((geometry) => geometry.dispose());
   }
 }
+
+/** Frees everything a static model holds on the graphics card. */
+export function disposeModel(root: THREE.Object3D): void {
+  root.traverse((item) => {
+    if (!(item instanceof THREE.Mesh || item instanceof THREE.Line || item instanceof THREE.Points)) return;
+    item.geometry.dispose();
+    for (const material of Array.isArray(item.material) ? item.material : [item.material]) { for (const value of Object.values(material)) if (value instanceof THREE.Texture) value.dispose(); material.dispose(); }
+    if (item instanceof THREE.InstancedMesh) item.dispose();
+  });
+}

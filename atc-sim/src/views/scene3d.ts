@@ -9,6 +9,9 @@ import { toFt, toKt } from "../sim/units";
 import { AircraftLights } from "./aircraft-lights";
 import { WeatherModel } from "./weather-model";
 import { GliderModel } from "./glider-model";
+import type { Surroundings } from "../data/surroundings";
+import { disposeModel } from "./model-tools";
+import { buildSurroundings } from "./surroundings-model";
 import { EnvironmentModel } from "./environment-model";
 import { LIGHT_LOOKS, lightPeriod, skyTexture, type LightPeriod } from "./lighting";
 
@@ -193,8 +196,20 @@ export class Scene3D {
     }
   }
 
+  private airportModel: THREE.Group | null = null;
+  private surroundings: THREE.Group | null = null;
+
+  /** The map arrives later than the first picture, so the airport is built again without the drawn woods. */
+  setSurroundings(data: Surroundings | null): void {
+    const detailed = this.shadows && this.quality !== "low";
+    for (const old of [this.surroundings, this.airportModel]) if (old) { this.scene.remove(old); disposeModel(old); }
+    this.surroundings = data ? buildSurroundings(data, this.period, detailed) : null; if (this.surroundings) this.scene.add(this.surroundings);
+    this.buildAirport(); if (this.towerModel) this.towerModel.visible = !this.seated;
+  }
+
   private buildAirport(): void {
-    const airport = (this.small ? buildAirfieldModel : buildAirportModel)(this.world.idx, this.period, this.shadows && this.quality !== "low");
+    const detailed = this.shadows && this.quality !== "low";
+    const airport = this.airportModel = this.small ? buildAirfieldModel(this.world.idx, this.period, detailed, !!this.surroundings) : buildAirportModel(this.world.idx, this.period, detailed);
     this.towerModel = airport.getObjectByName("tower") ?? null;
     this.halos = (airport.getObjectByName("lamp-halos") as THREE.Points | undefined)?.material as THREE.PointsMaterial ?? null;
     this.scene.add(airport);

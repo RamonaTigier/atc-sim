@@ -1,7 +1,8 @@
 import { LEVELS } from "../data/levels";
 import { CHALLENGE_ID, createChallenge, normalizeChallengeSeed } from "../sim/challenge";
 import { isSavedShift, restoreShift, saveShift, type RestoreResult, type SavedShift } from "../sim/save";
-import type { AirportSize } from "../sim/types";
+import { SCENARIO_ID, createScenario, parseScenario } from "../sim/scenario";
+import type { AirportSize, LevelDef } from "../sim/types";
 import type { World } from "../sim/world";
 
 const STORAGE_KEY = "final-vector.saves.v1";
@@ -11,8 +12,14 @@ const MAX_SAVES = 12;
 /** The simulation part plus what only the interface needs. */
 export interface StoredShift extends SavedShift { voices?: unknown }
 export type Saves = Record<string, StoredShift>;
-export const saveKey = (levelId: string, seed?: string, radio?: AirportSize) => `${levelId}${levelId === CHALLENGE_ID ? `:${normalizeChallengeSeed(seed)}` : ""}${radio ? `:${radio}` : ""}`;
-const levelFor = (save: SavedShift) => save.levelId === CHALLENGE_ID ? createChallenge(save.record.level.seed) : LEVELS.find((level) => level.id === save.levelId);
+export const saveKey = (levelId: string, seed?: string, radio?: AirportSize) => `${levelId}${levelId === CHALLENGE_ID ? `:${normalizeChallengeSeed(seed)}` : levelId === SCENARIO_ID ? `:${seed}` : ""}${radio ? `:${radio}` : ""}`;
+/** Shifts from a generator are made again from their seed or code. */
+export function findLevel(id: string, seed?: string | null): LevelDef | undefined {
+  if (id === CHALLENGE_ID) return createChallenge(seed);
+  if (id !== SCENARIO_ID) return LEVELS.find((level) => level.id === id);
+  const config = parseScenario(seed); return config ? createScenario(config) : undefined;
+}
+const levelFor = (save: SavedShift) => findLevel(save.levelId, save.record.level.seed);
 
 export function readSaves(): Saves {
   try {

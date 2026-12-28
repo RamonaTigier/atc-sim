@@ -5,6 +5,7 @@ import { clearOldStorage } from "./ui/storage";
 import "./styles.css";
 import "./ui/experience.css";
 import "./ui/visual.css";
+import "./ui/menu.css";
 
 clearOldStorage(localStorage);
 restoreLanguage();

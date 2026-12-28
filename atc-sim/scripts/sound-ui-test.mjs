@@ -9,7 +9,7 @@ const errors = [];
 mkdirSync(".tmp", { recursive: true });
 
 /** Test machines have no voices, so a stand-in records what would be spoken. */
-async function open(voices, url = "/?lite=1") {
+async function open(voices, url = "/?menu=options&lite=1") {
   const context = await browser.createBrowserContext(), page = await context.newPage();
   page.on("pageerror", (error) => errors.push(error.message)); page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
   await page.evaluateOnNewDocument((voices) => {
@@ -37,26 +37,25 @@ const setVolume = (page, id, value) => page.$eval(`[data-volume=${id}]`, (input,
 const clickText = async (page, selector, text) => { for (const element of await page.$$(selector)) if ((await element.evaluate((el) => el.textContent)).includes(text)) { await element.click(); return; } throw new Error(`Nicht gefunden: ${text}`); };
 
 try {
-  let page = await open(local); await page.waitForSelector(".cards");
+  let page = await open(local, "/?menu=main&lite=1"); await page.waitForSelector(".main-menu");
   assert.equal(await page.title(), "Final Vector: Air Traffic Control Strategy");
   assert.match(await page.$eval(".credits", (el) => el.textContent), /^v\d+\.\d+\.\d+ · Weiterentwickelt von CAMASS · Basiert auf atc-sim von starlake4G · MIT-Lizenz$/);
   console.log("✓ Name, Version und Urheber im Startmenü");
-  await page.click(".sound-button"); await page.click(".sound-more"); await page.waitForSelector(".sound-panel");
+  await page.click(".entry-options"); await page.waitForSelector(".volumes"); await page.click(".sound-switch button");
   assert.equal(await page.$(".sound-online"), null, "Ohne Online-Stimmen kein Schalter dafür");
   await setVolume(page, "voice", 50); await page.screenshot({ path: ".tmp/sound-menu.png" });
   assert.deepEqual(await page.$$eval("#own-voice option", (options) => options.map((option) => option.textContent)), ["Hedda", "Katja", "Stefan"]);
   await clickText(page, ".own-voice button", "Probe hören"); await page.waitForFunction(() => window.spoken.at(-1)?.state === "done");
   let last = (await spoken(page)).at(-1); assert.equal(last.text, "Aurora eins null zwo, Piste zwo sieben, Landung frei"); assert.equal(last.volume, .4);
-  await page.keyboard.press("Escape"); assert.equal(await page.$(".sound-panel"), null);
-  await page.reload(); await page.waitForSelector(".cards");
-  assert.equal(await page.$eval(".sound-button", (el) => el.getAttribute("aria-pressed")), "true");
-  await page.click(".sound-more"); assert.equal(await page.$eval("[data-volume=voice]", (el) => el.value), "50"); await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape"); assert.equal(await page.$(".options-modal"), null); await page.waitForSelector(".main-menu");
+  await page.goto(`${base}/?menu=options&lite=1`); await page.waitForSelector(".options-modal");
+  assert.equal(await page.$eval(".sound-switch button", (el) => el.getAttribute("aria-pressed")), "true"); assert.equal(await page.$eval("[data-volume=voice]", (el) => el.value), "50");
   await page.select("#own-voice", "Stefan"); await page.waitForFunction(() => window.spoken.at(-1).voice === "Stefan" && window.spoken.at(-1).state === "done");
   await page.reload(); await page.waitForSelector(".own-voice"); assert.equal(await page.$eval("#own-voice", (el) => el.value), "Stefan");
   console.log("✓ Eigene Stimme: Auswahl spricht zur Probe und bleibt gespeichert");
-  console.log("✓ Lautstärken wirken, bleiben gespeichert, Escape schließt das Feld");
+  console.log("✓ Lautstärken wirken, bleiben gespeichert, Escape schließt die Optionen");
 
-  await clickText(page, ".start-modal .primary", "Schicht"); await page.waitForSelector(".pause-banner");
+  await page.click(".options-head .primary"); await page.click(".entry-tutorials"); await clickText(page, ".start-modal .primary", "Schicht"); await page.waitForSelector(".pause-banner");
   await page.keyboard.press("n"); await page.waitForSelector(".recommended-command"); await page.keyboard.press("e");
   await new Promise((resolve) => setTimeout(resolve, 600)); assert.equal((await spoken(page)).length, 0, "In der Pause wird nicht gesprochen");
   await page.keyboard.press("Space"); await page.waitForFunction(() => window.spoken.at(-1)?.state === "speaking");
@@ -82,7 +81,7 @@ try {
   console.log("✓ Lautstärkefeld passt in vier Größen und wird nicht verdeckt");
 
   page = await open([{ name: "Microsoft Katja Online (Natural)", lang: "de-DE", localService: false, broken: true }, ...local]);
-  await page.waitForSelector(".cards"); await clickText(page, ".own-voice button", "Probe hören");
+  await page.waitForSelector(".options-modal"); await clickText(page, ".own-voice button", "Probe hören");
   await page.waitForFunction(() => window.spoken.at(-1)?.state === "done");
   assert.deepEqual((await spoken(page)).map((entry) => entry.state), ["failed", "done"]); assert.equal((await spoken(page))[1].voice, "Hedda");
   console.log("✓ Ohne Internet übernimmt eine installierte Stimme");
@@ -91,24 +90,24 @@ try {
   last = (await spoken(page)).at(-1); assert.equal(last.voice, "Hazel"); assert.match(last.text, /cleared to land/);
   console.log("✓ Englisch nutzt englische Stimmen");
 
-  page = await open([{ name: "Microsoft Katja Online (Natural)", lang: "de-DE", localService: false }, ...local]); await page.waitForSelector(".cards");
+  page = await open([{ name: "Microsoft Katja Online (Natural)", lang: "de-DE", localService: false }, ...local]); await page.waitForSelector(".options-modal");
   assert.match(await page.$eval("#own-voice", (el) => el.selectedOptions[0].textContent), /Katja \(online\)/);
-  await page.click(".sound-more"); await page.click(".sound-online input"); await page.screenshot({ path: ".tmp/sound-online.png" }); await page.keyboard.press("Escape");
+  await page.click(".sound-online input"); await page.screenshot({ path: ".tmp/sound-online.png" });
   assert.deepEqual(await page.$$eval("#own-voice option", (options) => options.map((option) => option.textContent)), ["Hedda", "Katja", "Stefan"]);
-  await page.evaluate(() => { localStorage.setItem("kestrel.quality", "low"); }); await page.reload(); await page.waitForSelector(".cards");
+  await page.evaluate(() => { localStorage.setItem("kestrel.quality", "low"); }); await page.reload(); await page.waitForSelector(".options-modal");
   assert.deepEqual(await page.evaluate(() => [localStorage.getItem("kestrel.quality"), localStorage.getItem("final-vector.quality")]), [null, null]);
   console.log("✓ Online-Stimmen lassen sich abschalten, Daten unter dem alten Namen werden entfernt");
 
-  page = await open([]); await page.waitForSelector(".cards"); await page.click(".sound-button"); await page.click(".sound-more");
-  assert.match(await page.$eval(".sound-panel", (el) => el.textContent), /keine deutsche Stimme/); await page.keyboard.press("Escape");
-  await clickText(page, ".start-modal .primary", "Schicht"); await page.waitForSelector(".pause-banner"); await page.keyboard.press("n"); await page.keyboard.press("e"); await page.keyboard.press("Space");
+  page = await open([]); await page.waitForSelector(".options-modal"); await page.click(".sound-switch button");
+  assert.match(await page.$eval(".option-sound", (el) => el.textContent), /keine deutsche Stimme/); await page.keyboard.press("Escape");
+  await page.click(".entry-tutorials"); await clickText(page, ".start-modal .primary", "Schicht"); await page.waitForSelector(".pause-banner"); await page.keyboard.press("n"); await page.keyboard.press("e"); await page.keyboard.press("Space");
   await page.waitForFunction(() => document.querySelector(".radio-body")?.textContent.includes("PILOT"), { timeout: 20000 });
   assert.equal((await spoken(page)).length, 0);
-  await page.setViewport({ width: 390, height: 844 }); await page.goto(`${base}/?lite=1`); await page.waitForSelector(".cards"); await page.click(".sound-more");
-  assert(await page.evaluate(() => { const panel = document.querySelector(".sound-panel").getBoundingClientRect(), modal = document.querySelector(".start-modal"); return panel.left >= 0 && panel.right <= innerWidth && modal.scrollWidth <= modal.clientWidth + 1; }), "Lautstärkefeld am Handy");
+  await page.setViewport({ width: 390, height: 844 }); await page.goto(`${base}/?menu=options&lite=1`); await page.waitForSelector(".options-modal");
+  assert(await page.evaluate(() => { const panel = document.querySelector(".option-sound").getBoundingClientRect(), modal = document.querySelector(".options-modal"); return panel.left >= 0 && panel.right <= innerWidth && modal.scrollWidth <= modal.clientWidth + 1; }), "Lautstärkefeld am Handy");
   console.log("✓ Ohne Stimmen läuft das Spiel mit Signaltönen weiter");
   // Renders the real sound graph faster than real time and measures it.
-  page = await open([]); await page.waitForSelector(".cards");
+  page = await open([]); await page.waitForSelector(".options-modal");
   const levels = await page.evaluate(async () => {
     const [{ Soundscape }, { World }, { LEVELS }] = await Promise.all([import("/src/ui/soundscape.ts"), import("/src/sim/world.ts"), import("/src/data/levels.ts")]);
     const rush = LEVELS.find((level) => level.id === "morning-rush"), rate = 24000, seconds = 4;

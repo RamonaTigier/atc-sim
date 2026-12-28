@@ -2,6 +2,18 @@
 
 Versionen folgen dem Muster Major.Minor.Patch. Bis auf Weiteres erhöht jede neue Version nur den Patch. Die Nummer steht in `atc-sim/package.json`.
 
+## 0.2.10 (2026-12-28)
+
+- Splashscreen beim Start, etwa drei Sekunden, Taste oder Klick überspringt. Die Rufzeichen im Bild stammen aus den Flugplänen des Spiels.
+- Hauptmenü mit Karriere (noch gesperrt), Offener Sektor, Tutorials und Optionen. Eine gespeicherte Schicht steht ganz oben unter „Weiterspielen“.
+- Offener Sektor: Flugplatz wählen, dann eine fertige Schicht oder „Eigenes Szenario“ mit Beginn, Verkehr, Wind und Sicht. Angeboten werden nur Mischungen, die der Platz hergibt.
+- Optionen für Sprache, Ton, Stimme, Grafik, Schutz, Umgebungsdaten und Zurücksetzen, aus dem Hauptmenü und über ⚙ im Spiel. Die Schicht hält so lange an.
+- Umgebung von Schwarze Heide: Wälder, Felder, Gewässer, Straßen, Bahnlinien und Häuser aus OpenStreetMap. Das Spiel lädt sie beim ersten Besuch und speichert sie im Browser. Ohne Netz bleibt der Platz wie bisher spielbar.
+- Nach einem Fehlschlag fragt das Spiel den Kartenserver frühestens nach einer Stunde von selbst wieder, von Hand nach zwei Minuten.
+- Sprache, Ton und eigene Stimme stehen nicht mehr im Startbildschirm, sondern in den Optionen.
+- `FinalVector.svg` liegt jetzt unter `atc-sim/src/assets/final-vector.svg`.
+- Neue Prüfungen: `surroundings:test` und `scenario:test` (Teil von `accept`), `menu:ui:test` im Browser.
+
 ## 0.2.9 (2026-12-28)
 
 - Schlechte Sicht wirkt jetzt auf das Spiel. Über der Ansicht stehen Sicht, Tendenz, geltende Regeln und Vorhersage.

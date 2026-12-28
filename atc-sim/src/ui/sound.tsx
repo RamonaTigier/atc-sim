@@ -21,11 +21,21 @@ function voiceLabel(voice: VoiceInfo): string {
   return `${shortName(voice)}${place}${voice.localService ? "" : ` (${T.voice.online})`}`;
 }
 
-/** On/off button with a panel for volumes. Used in the start menu and in the top bar. */
+/** Volumes and the choice about online voices, for the top bar and the options screen */
+export function Volumes({ settings, audio, onChange, hint = true }: Props & { hint?: boolean }) {
+  const voices = useVoices(audio);
+  return <div className="volumes">
+    {VOLUMES.map((id) => <label key={id}><span>{T.sound[id]}</span><input type="range" min="0" max="100" step="5" value={Math.round(settings[id] * 100)} disabled={!settings.enabled} data-volume={id}
+      onChange={(event) => onChange({ ...settings, [id]: Number(event.target.value) / 100 })} onPointerUp={(event) => event.currentTarget.blur()} /><b>{Math.round(settings[id] * 100)}</b></label>)}
+    {(!settings.online || voices.some((voice) => !voice.localService)) && <label className="sound-online"><input type="checkbox" checked={settings.online} onChange={(event) => { onChange({ ...settings, online: event.target.checked }); event.currentTarget.blur(); }} /><span>{T.voice.useOnline}<small>{T.voice.onlineNote}</small></span></label>}
+    {hint && !voices.length && <p>{T.sound.noVoice}</p>}
+  </div>;
+}
+
+/** On/off button with a panel for volumes in the top bar */
 export function SoundControl({ settings, audio, onChange }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  const voices = useVoices(audio);
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
@@ -38,15 +48,12 @@ export function SoundControl({ settings, audio, onChange }: Props) {
     <button className={`ghost sound-button ${settings.enabled ? "on" : ""}`} aria-pressed={settings.enabled} onClick={() => onChange({ ...settings, enabled: !settings.enabled })}>{T.top.sound(settings.enabled)}</button>
     <button className={`ghost sound-more ${open ? "on" : ""}`} aria-expanded={open} aria-label={T.sound.title} title={T.sound.title} onClick={() => setOpen((value) => !value)}>▾</button>
     {open && <div className="sound-panel" role="group" aria-label={T.sound.title}>
-      {VOLUMES.map((id) => <label key={id}><span>{T.sound[id]}</span><input type="range" min="0" max="100" step="5" value={Math.round(settings[id] * 100)} disabled={!settings.enabled} data-volume={id}
-        onChange={(event) => onChange({ ...settings, [id]: Number(event.target.value) / 100 })} onPointerUp={(event) => event.currentTarget.blur()} /><b>{Math.round(settings[id] * 100)}</b></label>)}
-      {(!settings.online || voices.some((voice) => !voice.localService)) && <label className="sound-online"><input type="checkbox" checked={settings.online} onChange={(event) => { onChange({ ...settings, online: event.target.checked }); event.currentTarget.blur(); }} /><span>{T.voice.useOnline}<small>{T.voice.onlineNote}</small></span></label>}
-      {!voices.length && <p>{T.sound.noVoice}</p>}
+      <Volumes settings={settings} audio={audio} onChange={onChange} />
     </div>}
   </div>;
 }
 
-/** Start menu: the player's voice as controller, with a sample call. */
+/** The player's voice as controller, with a sample call. */
 export function OwnVoice({ settings, audio, onChange }: Props) {
   const voices = useVoices(audio);
   if (!voices.length) return <div className="own-voice"><p>{T.sound.noVoice}</p></div>;

@@ -89,8 +89,8 @@ try {
   assert(await page.$$eval(".plan-row.locked .plan-controls button", (buttons) => buttons.length === 3 && buttons.every((button) => button.disabled)));
   console.log("✓ Landefreigabe sperrt Verschieben, Entfernen und Ziehen");
 
-  await page.goto(`${base}/?lite=1`); await wait(".cards");
-  assert.equal(await page.$$eval(".card", (cards) => cards.length), 18);
+  await page.goto(`${base}/?menu=sector&lite=1`); await wait(".cards");
+  assert.equal(await page.$$eval(".card", (cards) => cards.length), 8);
   await clickText(".card", "Drei Ströme"); await wait("#challenge-seed");
   await page.click("#challenge-seed"); await page.keyboard.down("Control"); await page.keyboard.press("A"); await page.keyboard.up("Control"); await page.keyboard.type("  ui   alpha  ");
   await page.click(".scenario-detail h2");

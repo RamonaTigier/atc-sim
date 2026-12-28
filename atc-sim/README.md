@@ -38,7 +38,10 @@ npm run fog:ui:test # Anzeige von Sicht, Regeln und Vorhersage im Browser
 npm run sources:test # Umwandlung der Internetdaten und Import, ohne Netz
 npm run airport:fetch -- --icao edld # Daten eines Flugplatzes aus dem Internet holen, siehe ../docs/CONTENT-GUIDE.md §1.8
 npm run airport:import # OpenStreetMap-Export in Flughafendaten umwandeln, siehe ../docs/CONTENT-GUIDE.md §1.8
-npm run accept     # Typprüfung + alle neunzehn Logikgruppen
+npm run surroundings:test # Umgebungsdaten: Abfrage, Umwandlung, keine Namen
+npm run scenario:test # Eigene Szenarien: Codes, Grenzen, 81 Schichten mit dem Bot
+npm run menu:ui:test # Splashscreen, Hauptmenü, Offener Sektor, Optionen, Umgebung im Browser
+npm run accept     # Typprüfung + alle einundzwanzig Logikgruppen
 npm run ui:test    # erst den Entwicklungsserver starten; Bedienung im Browser (Chrome/Edge nötig)
 npm run build
 ```
@@ -48,7 +51,7 @@ npm run build
 
 ## Sprache
 
-Deutsch ist voreingestellt, im Startmenü lässt sich Englisch wählen. Die Wahl wird gespeichert, `?lang=en` in der Adresse hat Vorrang. Alle Texte stehen in `src/i18n/de.ts` (Vorlage) und `src/i18n/en.ts`. Fehlt eine Übersetzung, schlägt `npm run typecheck` fehl.
+Deutsch ist voreingestellt, in den Optionen lässt sich Englisch wählen. Die Wahl wird gespeichert, `?lang=en` in der Adresse hat Vorrang. Alle Texte stehen in `src/i18n/de.ts` (Vorlage) und `src/i18n/en.ts`. Fehlt eine Übersetzung, schlägt `npm run typecheck` fehl.
 
 ## Bedienung
 
@@ -67,7 +70,7 @@ Deutsch ist voreingestellt, im Startmenü lässt sich Englisch wählen. Die Wahl
 | Esc | Fenster schließen / Auswahl aufheben |
 | Mausrad / Ziehen | Zoomen / Ansicht drehen |
 | Layout | Fenster am Titel verschieben, unten rechts skalieren; wird gespeichert, „Zurücksetzen“ stellt den Standard her |
-| Grafik / Ton | Grafik in drei Stufen: Sparsam, Mittel, Hoch. Ton ist zunächst aus und lässt sich im Startmenü oder oben einschalten, ▾ öffnet die Lautstärken. Beides wird gespeichert |
+| Grafik / Ton | Grafik in drei Stufen: Sparsam, Mittel, Hoch. Ton ist zunächst aus und lässt sich in den Optionen oder oben einschalten, ▾ öffnet die Lautstärken. Beides wird gespeichert |
 
 ## Spielregeln
 
@@ -76,7 +79,7 @@ Deutsch ist voreingestellt, im Startmenü lässt sich Englisch wählen. Die Wahl
 - **Modus „Mit Hilfe“**: Normales Rollen läuft automatisch, Reihenfolge und Sicherheitsregeln bleiben. Gut zum Einstieg.
 - **Verkehr am Boden**: Zwei Parallelrollwege A / B. Gleiche Richtung folgt automatisch mit weichem Abbremsen, an Kreuzungen gilt Vorrang, bei genug Abstand geht es von selbst weiter. A4 ergänzt den westlichen Abrollweg, alle vier Abrollwege sind mit allen Positionen verbunden. Sind alle Positionen belegt, verlässt ein gelandetes Flugzeug zuerst die Piste und wartet dann auf einen passenden Platz.
 - **Funk mit Rückmeldung**: Anweisung → vollständige Rückmeldung → Wirkung. Auf derselben Frequenz geht es der Reihe nach, verschiedene Frequenzen laufen parallel, unten siehst du den Fortschritt. Boden lässt sich direkt nach dem Aufsetzen rufen, der Turm schon während des Rollens.
-- **Funkbetrieb**: Im Startmenü wählbar, voreingestellt sind die Frequenzen des Flughafens. Jede Art hat eigene Bestwerte und Spielstände, Übungen nutzen immer die des Flughafens.
+- **Funkbetrieb**: Im Offenen Sektor wählbar, voreingestellt sind die Frequenzen des Flughafens. Jede Art hat eigene Bestwerte und Spielstände, Übungen nutzen immer die des Flughafens.
   - *Flugplatz: nur Info*: Eine Frequenz, keine Freigaben. Piloten bitten um Informationen und warten höchstens eine Minute. Verkehr sehen sie erst ab 4,5 km, davor hilft nur dein Hinweis. Gewertet werden beantwortete Anfragen, Starts knapp vor unbekanntem Verkehr und Durchstarts.
   - *Klein*: Turm und Boden teilen sich eine Frequenz. Übergaben entfallen, jeder Spruch hält die anderen auf. Der Anflug kommt von außen.
   - *Regional*: Turm und Boden getrennt, der Anflug kommt von außen.
@@ -86,7 +89,7 @@ Deutsch ist voreingestellt, im Startmenü lässt sich Englisch wählen. Die Wahl
 - **Platzregeln, Hubschrauber, Springer**: Außerhalb der regulären Betriebszeit darf auf Schwarze Heide nur landen, wer angemeldet ist. Übungsflüge fragen nach Platzrunden, die der Lärmschutz zeitweise untersagt. Du entscheidest mit J oder K, das Spiel empfiehlt hier nichts. Es zählt die Uhrzeit der Anfrage. Hubschrauber fragen nur nach Wind und nutzen eine eigene Landestelle. Beim Fallschirmsprung legst du den Zeitpunkt fest: Danach startet einige Minuten niemand, Landen bleibt möglich.
 - **Schlechte Sicht**: An Plätzen mit Lotsen muss die Landefreigabe unter 5000 m Sicht 1 km vor der Piste stehen, unter 1500 m 2 km davor. Starts brauchen dann 3 oder 4 NM Abstand. Jets landen ab 600 m, Turboprops ab 1000 m, Kleinflugzeuge fliegen ab 1500 m. Reicht die Sicht nicht, empfiehlt das Spiel die Warteschleife und meldet die Besserung. Auf Schwarze Heide fragen Piloten, ob sich Warten lohnt: höchstens 15 Minuten, sonst Ausweichplatz. Regen verändert nur Bild und Ton.
 - **ATIS**: Wind, Piste, Sicht und Regen auf Band, abrufbar im Funkfenster. Ändert sich das Wetter, gibt es einen neuen Kennbuchstaben. Reine Information ohne Einfluss auf die Regeln.
-- **Funkstimmen**: Bei eingeschaltetem Ton sprechen Lotse und Crews die Sprüche, deine Stimme wählst du im Startmenü unter „Deine Stimme im Funk“ (mit Probe, je Sprache gespeichert). Jedes Flugzeug bekommt eine andere und behält sie, auch nach dem Laden. Sind zu wenige Stimmen da, teilen sich Flugzeuge eine in anderer Tonlage. Es spricht immer nur einer. Durchstarten, zurückgenommene Landefreigaben und „Position halten“ kommen zuerst dran, veraltete Sprüche fallen weg, bei 4× auch normale Rückmeldungen. Pause bricht ab und wiederholt den Spruch danach. Die Stimmen kommen aus Browser und Windows. Edge bietet neben den installierten auch Online-Stimmen an und schickt dafür den Text des Funkspruchs an Microsoft. Unter ▾ lassen sie sich abschalten, ohne Internet übernimmt eine installierte Stimme. Gibt es keine passende Stimme, bleiben die Signaltöne. Die Simulation wartet nie auf den Ton.
+- **Funkstimmen**: Bei eingeschaltetem Ton sprechen Lotse und Crews die Sprüche, deine Stimme wählst du in den Optionen unter „Deine Stimme im Funk“ (mit Probe, je Sprache gespeichert). Jedes Flugzeug bekommt eine andere und behält sie, auch nach dem Laden. Sind zu wenige Stimmen da, teilen sich Flugzeuge eine in anderer Tonlage. Es spricht immer nur einer. Durchstarten, zurückgenommene Landefreigaben und „Position halten“ kommen zuerst dran, veraltete Sprüche fallen weg, bei 4× auch normale Rückmeldungen. Pause bricht ab und wiederholt den Spruch danach. Die Stimmen kommen aus Browser und Windows. Edge bietet neben den installierten auch Online-Stimmen an und schickt dafür den Text des Funkspruchs an Microsoft. Unter ▾ lassen sie sich abschalten, ohne Internet übernimmt eine installierte Stimme. Gibt es keine passende Stimme, bleiben die Signaltöne. Die Simulation wartet nie auf den Ton.
 - **Klang**: Zu hören sind die fünf lautesten Flugzeuge, mit Leerlauf, Rollen, Startschub, Anflug, Aufsetzen und Schubumkehr. Jets und Propeller klingen verschieden, Entfernung macht leiser und dumpfer. Nahe am Boden hörst du Vögel, Gras und Vorfeld, nachts Grillen. Mit der Höhe bleibt nur Wind, beim Mitfliegen kommt Fahrtwind dazu. Wind und Böen folgen der Simulation. Während eines Funkspruchs wird alles leiser, in der Pause still.
 - **Wetter**: Morgenverkehr beginnt im Nebel, der sich auflöst. In der Verkehrswelle regnet es, bei der Betriebslage kommt ein Schauer mit den Böen, Seeds haben ihr eigenes Wetter. Alles davon ist nur zu sehen und zu hören. Von oben ist der Dunst dünner, damit der Überblick bleibt.
 - **Erkennbarkeit**: Schilder zeigen ↙ blau für Anflüge und ↗ orange für Abflüge. Landescheinwerfer leuchten nach vorn, Blitzer auf der Piste und in der Luft. In „Überblick“ und „Von oben“ sind entfernte Flugzeuge bis zu 1,7-fach vergrößert, Abstände stimmen trotzdem.
@@ -97,6 +100,9 @@ Deutsch ist voreingestellt, im Startmenü lässt sich Englisch wählen. Die Wahl
 - **Zeitreserve zum Anflug**: Am Rollhalt siehst du den maßgeblichen Anflug und die Reserve des ganzen Startfensters: Aufrollen/Startlauf, Steigflug, 2 NM und 5 Sekunden Puffer. Es zählt der kleinste Wert aller Flüge im Endanflug, die Rechnung lässt sich aufklappen. Auch bei positiver Reserve können Belegung, Wirbelschleppen, Wind, Kontrolle, Plan oder Zuständigkeit im Weg stehen; ob das zur Ablehnung führt, bestimmt der Schutz. Ohne Anflug wird das klar gesagt und kein unbegrenztes Fenster angezeigt.
 - Eine Landefreigabe reserviert die Piste. „Landefreigabe zurücknehmen“ gibt sie frei. Vor dem Erreichen des Leitstrahls ist keine Landefreigabe möglich. Ob belegte Pisten und andere Risiken warnen oder ablehnen, hängt am Schutz; Gründe stehen im Tooltip.
 - Entfernte Flugzeuge wählst du links im Radar, am Boden auf der Bodenkarte. Unten steht der nächste Schritt zur aktuellen Phase.
+- **Hauptmenü**: Karriere (kommt später), Offener Sektor, Tutorials und Optionen. `?menu=sector`, `?menu=tutorials`, `?menu=options` und `?menu=main` öffnen einen Bildschirm direkt und überspringen den Splashscreen.
+- **Eigenes Szenario** (`src/sim/scenario.ts`): Aus Flugplatz, Beginn, Verkehr, Wind, Sicht und einer laufenden Nummer entsteht immer derselbe Flugplan. Der Code steht in der Auswertung, `?level=own-scenario&seed=<Code>` öffnet ihn. Kestrel arbeitet nur mit Piste 27, deshalb ist starker Wind aus Osten nicht wählbar.
+- **Umgebung** (`src/data/surroundings.ts`, `src/ui/surroundings.ts`, `src/views/surroundings-model.ts`): Karte im Umkreis von 5 km, Häuser im Umkreis von 3 km, gespeichert in IndexedDB. Reine Optik. Häuserhöhen sind meist geschätzt, das Gelände ist flach.
 - Die 18 Schichten: Auf Kestrel einzelne Landung, Abflug am Boden, Kreuzungsverkehr, Kurzschicht, Morgenverkehr, Nebelbank, dichte Welle, schwere Jets in der Dämmerung, Seed-Modus und Betriebslage. Auf Schwarze Heide „Info geben“, „Wochenende“, „Ostwind“, „Segelflug“, „Frühe Gäste“, „Mittagsruhe“, „Nachtflug“ und „Nebel“. Sind alle Flüge abgewickelt, endet die Schicht früher.
 - **Übungen** beginnen immer mit Schutz, damit ein Fehler abgelehnt wird und nicht die Schicht beendet. Deine Einstellung für andere Schichten bleibt unberührt.
 - **Kurzschicht „Fliegender Wechsel“**: 7 Flüge in etwa 14 Minuten. Du übernimmst mitten im Betrieb, das Spiel startet dafür pausiert. Was der Vorgänger getan hat, zählt nicht in deine Wertung. Um 12:08 Uhr ist eine Pistenkontrolle geplant. Wer sie nach der Ankündigung in eine Lücke vorzieht, spart Verspätung.

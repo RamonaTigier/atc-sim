@@ -64,7 +64,7 @@ function shuffle<T>(rng: Rng, values: readonly T[]): T[] {
   return result;
 }
 
-const AIRLINES = [
+export const AIRLINES = [
   { prefix: "AUR", name: "Aurora Air" },
   { prefix: "VLT", name: "Northwind" },
   { prefix: "NRD", name: "Nordic Air" },

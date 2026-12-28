@@ -16,4 +16,8 @@ Enthält Informationen aus OpenStreetMap, © OpenStreetMap-Mitwirkende, <https:/
 
 Wer diese Datei verändert und weitergibt, muss die Quelle nennen und sie wieder unter der ODbL anbieten. Für den Programmcode gilt weiter die MIT-Lizenz.
 
+## Umgebung, die das Spiel selbst lädt
+
+Wälder, Felder, Gewässer, Straßen, Bahnlinien und Häuser rund um echte Flugplätze lädt das Spiel von einem Overpass-Server und speichert sie im Browser. Auch diese Daten stammen aus OpenStreetMap, © OpenStreetMap-Mitwirkende, und stehen unter der ODbL 1.0. Sie sind nicht Teil des Repositorys. Namen, Adressen und Telefonnummern verwirft das Spiel vor dem Speichern.
+
 Das Spiel ist nicht für die echte Luftfahrt bestimmt. Es ist kein Produkt des Flugplatzes und nicht mit ihm verbunden.

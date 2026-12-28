@@ -156,6 +156,8 @@ export interface AirportDef {
   scenery?: SceneryDef;
   /** Glider strips beside the runway, the area where gliders stay up, and the yellow warning lights */
   glider?: { takeoffStrip: { a: Vec2; b: Vec2 }; landingStrip: { a: Vec2; b: Vec2 }; area: { center: Vec2; topM: number }; lights: Vec2[] };
+  /** Real airports: position of the local origin on the globe. With it the game can load the surroundings. */
+  geo?: { lat: number; lon: number };
   rules?: AirportRulesDef;
   /** Landing spot for helicopters and the point where they wait before it */
   heliport?: { pad: Vec2; hold: Vec2 };

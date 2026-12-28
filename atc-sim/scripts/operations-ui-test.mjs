@@ -24,8 +24,8 @@ async function capture() {
 }
 mkdirSync(".tmp", { recursive: true });
 try {
-  await page.goto(`${base}/?lite=1`); await wait(".cards");
-  assert.equal(await page.$$eval(".card", (cards) => cards.length), 18);
+  await page.goto(`${base}/?menu=sector&lite=1`); await wait(".cards");
+  assert.equal(await page.$$eval(".card", (cards) => cards.length), 8);
   await clickText(".card", "Betriebslage"); assert.match(await page.$eval(".scenario-operations", (el) => el.textContent), /Pistenkontrolle.*Böen aus Südwest/);
   for (const [width, height] of [[1280, 720], [1024, 768], [390, 844]]) {
     await page.setViewport({ width, height }); await settle();
