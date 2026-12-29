@@ -18,6 +18,8 @@ export interface SimEnv {
   mode: ControlMode;
   safetyMode?: SafetyMode;
   groundLocks: Map<string, string>;
+  /** Of two aircraft that share a taxiway in opposite directions, the one that goes first. Key: both ids */
+  wayFirst: Map<string, { first: string; place: string }>;
   lastRunwayUse: RunwayUse | null;
   runwayPlan?: RunwayPlanner;
   operations?: OperationsManager;
@@ -43,7 +45,7 @@ export interface SimEnv {
   /** Uncontrolled airfield: a pilot got an answer, or gave up waiting for one, or did not know about traffic */
   countRequest(ac: Aircraft, answered: boolean, text?: string): void;
   /** The player decided by the rules, or against them */
-  countRuling(ac: Aircraft, right: boolean): void;
+  countRuling(ac: Aircraft, granted: boolean): void;
   countTouchAndGo(ac: Aircraft): void;
   countDiverted(ac: Aircraft): void;
   addViolation(ac: Aircraft, reason: string, points: number): void;

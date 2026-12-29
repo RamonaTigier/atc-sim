@@ -2,6 +2,24 @@
 
 Versionen folgen dem Muster Major.Minor.Patch. Nach 0.3.0 erhöht jede neue Version wieder nur den Patch. Die Nummer steht in `atc-sim/package.json`.
 
+## 0.3.7 (2026-12-29)
+
+- Neu: Flugstreifen mit Farblogik. Ein Balken links zeigt den Zustand: magenta Notfall, rot Gefahr, blau wartet auf Funk, gelb verspätet (mehr als 3 Minuten), weiß Anweisung läuft, türkis Boarding oder Deboarding, grün im Plan, grau übergeben oder erledigt. Jede Farbe hat ihr eigenes Zeichen. Trifft mehreres zu, wechselt der Balken ruhig die Farben, höchstens einmal je Sekunde, bis du den Streifen anklickst. Bei „weniger Bewegung“ stehen die Farben nebeneinander. Einen Notfall erklärt bisher kein Flug, die Anzeige dafür ist vorbereitet.
+- Neu: Piktogramme für 16 Arten von Fluggeräten, vom Ultraleichtflugzeug über den vierstrahligen Großraumjet bis zum Ballon. Farben und Zeichen erklärt die Hilfe.
+- Neu: Notizzettel „PPR-Liste“ oben links über dem 3D-Bild an Plätzen mit Betriebszeiten. Er nennt angemeldete Kennzeichen, Start- und Landezeiten und Verbote. Gelandete Flüge sind durchgestrichen, zu Unrecht abgelehnte rosa markiert, ohne Genehmigung erlaubte Landungen stehen unten in Rot. Ein Klick auf den Titel klappt ihn ein.
+- Neu: Lärmzeugnis als Zeichen im Flugstreifen und in der Anfrage nach Platzrunden, grüner Haken oder rotes X.
+- Neu: Zufallskennzeichen sind aufgebaut wie echte. In Deutschland richtet sich der erste Buchstabe nach Startmasse und Motoren (LuftVZO, Anlage 1), Zweimotorige über 2 t tragen deshalb D-I. In den USA gibt es alle üblichen Formen von N100 bis N99999. Auch Linienflüge haben ein Kennzeichen, es steht im Flugstreifen. In einer Schicht enden keine zwei gleich. Alle sind frei erfunden, das steht auch in den Credits.
+- Neu: Flugplatzauswahl mit Suchfeld für ICAO-Code und Name und Filtern für Land und Bundesland. Umlaute sind egal: „düss“, „duess“ und „duss“ finden dasselbe.
+- Behoben (GitHub Nr. 39): Flugstreifen in der Liste und der große Streifen unten sind jetzt immer gleich hoch und haben Platz für alles, was sie zeigen können. Bisher wuchsen sie kurz, wenn eine Meldung kam. Die Knöpfe bleiben an ihrer Stelle.
+- Behoben (GitHub Nr. 2): Rollende Flugzeuge blockierten sich, wenn sie sich auf demselben Rollweg entgegenkamen. Wer eine Freigabe zum Rollen bekommt, nimmt jetzt einen freien Weg, wenn der Umweg nicht zu lang ist. Sonst wartet einer, bevor das gemeinsame Stück beginnt. Ein Pushback in den Gegenverkehr wird mit Grund abgelehnt. Im Probelauf schaffen Düsseldorf 23L und Köln/Bonn 31R jetzt 6 von 6 Flügen.
+- Behoben (GitHub Nr. 37): Der Fallschirm am Windenseil hing neben dem Seil und stand beim Fallen starr. Seil und Schirm folgen jetzt derselben Linie, der offene Schirm neigt sich von der Winde weg.
+- Behoben (GitHub Nr. 38): Segler stiegen beim Windenstart zu schnell und zu steil, vier Sekunden nach dem Abheben mit 58°. Jetzt heben sie flach ab, gehen in rund sieben Sekunden weich in den Steigflug über und steigen mit höchstens 40°. Die Fahrt bleibt gleichmäßig bei rund 100 km/h, ausgeklinkt wird nach 30 Sekunden in gut 300 m Höhe. Grundlage sind die Empfehlungen der britischen Segelflugvereinigung.
+- Behoben (GitHub Nr. 40): Beim Verfolgen fiel die Kamera hinter kreisenden Seglern zurück und schwang dann zurück, sobald die Zeit schneller lief. Sie dreht jetzt in Spielzeit mit und bleibt bei jeder Geschwindigkeit gleich dicht dahinter.
+- Behoben (GitHub Nr. 41): Der Schlepper sprang in Kurven seitlich herum. Er lenkt jetzt wie ein Fahrzeug mit festem Wendekreis, und der Segler läuft am Seil hinter ihm her.
+- Behoben (GitHub Nr. 42): Der Ring um das gewählte Flugzeug am Boden erscheint nur noch, wenn er beim Finden hilft. Beim Verfolgen und aus der Nähe ist er ausgeblendet.
+- Neue Prüfungen `strips:test` (Teil von `accept`) und `strips:ui:test`, dazu eine für Gegenverkehr am Boden und eine für Seil und Schirm.
+- Eigene Szenarien und Seeds der echten Plätze haben neue Regeln (Version 2). Derselbe Code ergibt andere Flüge als bisher, Bestwerte beginnen dort neu, und laufende Schichten daraus lassen sich nicht fortsetzen. Die festen Schichten und Kestrel Klassik bleiben, wie sie waren, nur laufende Schichten mit Segelflug lassen sich nicht fortsetzen.
+
 ## 0.3.6 (2026-12-29)
 
 - Neu: Beim Verfolgen dreht die Kamera weich mit dem Flugzeug mit. Das Kontrollkästchen „Mitdrehen“ oben im Bild oder die Taste G schaltet es ab, die Wahl bleibt gemerkt. Abstand und Blickwinkel, die du eingestellt hast, bleiben erhalten. Wer weniger Bewegung eingestellt hat, startet ohne Mitdrehen. Die Ansicht vom Turm bleibt, wie sie war.

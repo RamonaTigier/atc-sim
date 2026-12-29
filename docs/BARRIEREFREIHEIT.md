@@ -23,6 +23,7 @@ Zu finden in den Optionen unter „Anzeige und Barrierefreiheit“ und auf jeder
 
 Regeln:
 
+- Flugstreifen: Die Farben (`strip-*`) stehen nie allein. Ein Rahmen (`strip-edge`) sorgt für den Kontrast, jedes Zeichen hat einen eigenen Umriss und einen Namen für Screenreader. Farbwechsel höchstens einmal je Sekunde, bei „weniger Bewegung“ gar nicht.
 - Ein Zustand ist nie nur an der Farbe erkennbar. Konflikte haben auf dem Radar eine Raute und ⚠, die Auswahl einen Eckrahmen, gewählte Knöpfe sind unterstrichen oder umrandet.
 - Text braucht 4,5:1 auf jeder Fläche, bedeutsame Linien 3:1, im hohen Kontrast gilt 7:1.
 - Schriftgrößen immer als `calc(12px*var(--text-scale))`. Karten und Radar wachsen nur bis 115 %, sonst überdecken sich die Beschriftungen.

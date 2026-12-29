@@ -4,6 +4,7 @@ import type { SimEnv } from "./env";
 import { divert, goAround, isAirborne, routeViaFix } from "./aircraft";
 import { makeRoute } from "./route";
 import { taxiRoute, lineupRoute, pushbackRoute } from "./ground";
+import { meetsHeadOn, planOut } from "./oncoming";
 import { fromBearing } from "./vec";
 import { landingBrake, rollProblem, permissionError, runwayWarning } from "./runway";
 import { completeHandoff } from "./radio";
@@ -192,7 +193,7 @@ export function previewCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
   const noop = () => {};
   const overrides: Partial<Record<(typeof PREVIEW_NOOP_KEYS)[number], () => void>> = {};
   for (const key of PREVIEW_NOOP_KEYS) overrides[key] = noop;
-  const preview = Object.assign(Object.create(env) as SimEnv, overrides, { groundLocks: new Map(env.groundLocks) });
+  const preview = Object.assign(Object.create(env) as SimEnv, overrides, { groundLocks: new Map(env.groundLocks), wayFirst: new Map(env.wayFirst) });
   return executeCommand(preview, { ...ac, pos: { ...ac.pos }, approach: ac.approach ? { ...ac.approach } : null, pilot: ac.pilot ? { ...ac.pilot, known: [...ac.pilot.known] } : null, scored: { ...ac.scored } }, cmd);
 }
 
@@ -322,6 +323,9 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
       const apron = idx.adjacency.get(stand.node)?.find((edge) => idx.nodes.get(edge.to)?.kind === "apron");
       const path = findTaxiPath(idx, stand.node, env.mode === "standard" ? apron?.to ?? stand.node : idx.holdingNode, "dep");
       if (!path) return reject(T.reject.standDisconnected);
+      const plan = planOut(ac, env, apron?.to), facing = plan && meetsHeadOn(ac, env, plan);
+      if (facing) return reject(T.reject.facing(facing.callsign));
+      ac.taxiPlan = plan;
       ac.phase = "pushback";
       ac.route = pushbackRoute(ac, idx.nodes.get(apron?.to ?? stand.node)!.pos, cmd.hdg);
       ac.clearedHdg = cmd.hdg;
@@ -363,7 +367,7 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
     case "permit": {
       const { pilot } = ac; if (!pilot?.question || pilot.informed || pilot.missed) return reject(T.reject.noRequest);
       const { question } = pilot, text = fieldReport(env);
-      env.countRuling(ac, pilot.allowed === cmd.granted); pilot.informed = true; pilot.waitUntil = env.time + 5;
+      env.countRuling(ac, cmd.granted); pilot.informed = true; pilot.waitUntil = env.time + 5;
       if (!cmd.granted) { if (question === "circuits") pilot.circuitsLeft = 0; else divert(ac, env); }
       return { ok: true, seat: "INFO", radio: cmd.granted ? R.radio.granted[question](text) : question === "circuits" ? R.radio.fullStop(text) : question === "weather" ? R.radio.useAlternate(R.atis.sight(env.visibilityM / 1000)) : R.radio.refused };
     }

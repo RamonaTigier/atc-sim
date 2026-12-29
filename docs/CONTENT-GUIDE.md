@@ -24,6 +24,7 @@ Flughäfen sind JSON-Dateien. JSON erlaubt keine Kommentare, die Erklärungen hi
   id: "kestrel",            // eindeutige Kennung, Schichten verweisen darauf
   icao: "KEKS",
   name: "Kestrel International",
+  country: "DE", region: "DE-NW",    // ISO 3166: Filter in der Flugplatzauswahl, das Land bestimmt auch den Aufbau der Kennzeichen. Namen neuer Bundesländer in src/data/regions.ts
   elevationM: 8,            // Platzhöhe, sie bestimmt die Aufsetzhöhe
   tower: { pos: {x, y}, heightM },   // freiwillig: Fuß des Turms und Höhe der Kanzel. Setzt das Modell und die Kamera der Ansicht „Turm“, Blick zur aktiven Piste.
                                      // Ohne Angabe kein Turmgebäude, „Turm“ zeigt dann den ganzen Flughafen
@@ -250,6 +251,7 @@ Regeln:
 - `sky?: [{ atMin, visibilityM, rain }, ...]` beschreibt das Wetter: Sicht von 300 (dichter Nebel) bis 20000 (klar), Regen von 0 bis 1. Zwischen den Zeitpunkten wird übergeblendet. Die Sicht wirkt auf die Regeln: unter 5000 und unter 1500 m gelten strengere Abstände, Jets landen ab 600, Turboprops ab 1000, Kleinflugzeuge ab 1500 m. Aus denselben Angaben entsteht die Vorhersage. In einer Nebelschicht genug Zeit nach der Besserung einplanen. Winde, Hubschrauber und Springer achten noch nicht auf die Sicht, dort klares Wetter wählen. Wer Wind ändern will, nutzt `operations`
 - `temperatureC?` ist die Temperatur der Schicht in °C. Ohne Angabe lost das Spiel sie aus dem Schlüssel der Schicht aus. Wärme verlängert die Strecken.
 - `promptBoarding: true` an einem Flug: alle sitzen pünktlich. Für Schichten, deren Aufgabe an diesem Flug hängt, zum Beispiel OPS203 und OPS204 im Betriebsfenster.
+- Jeder Flugzeugtyp braucht ein `kind` aus `AIRCRAFT_KINDS` (`src/sim/types.ts`), es wählt das Piktogramm im Flugstreifen. Kennzeichen für Linienflüge zieht das Spiel selbst, im Flugplan steht nur das Rufzeichen.
 - Beladung und Boarding werden je Flug aus der Schicht ausgelost und stehen nicht im Flugplan. Grundlage sind die Felder `load` in `src/data/aircraft-types.ts`: `emptyKg`, `maxKg`, `landingKg`, `seats`, `fuelKg`, `freightKg`, `mailKg`. `takeoffRollM` und `landingRollM` gelten für übliche Beladung bei 15 °C. Geprüft wird das mit `npm run load:test`.
 - `typicalMin?` ist die im Menü angezeigte Spieldauer, falls sie von `durationMin` abweicht
 - `operations?: OperationDef[]` fügt feste Betriebsereignisse hinzu. Jedes braucht eine eindeutige `id`, `name` (ebenfalls als Getter), `announceMin` (Ankündigung), `atMin` (geplanter Beginn) und `durationSec` (Dauer in Spielsekunden). `kind: "inspection"` lässt sich nach der Ankündigung vorziehen. Zum Termin gibt es keine neuen Freigaben, die Kontrolle beginnt nach dem letzten freigegebenen Flug, die Dauer zählt ab dem echten Beginn. `kind: "weather"` hat zusätzlich `wind: { dirDeg, speedKt, gustKt? }`, gilt zu festen Zeiten und stellt danach den Grundwind wieder her. Wetterfenster dürfen sich nicht überschneiden, jedes Ereignis muss innerhalb der Schicht enden.

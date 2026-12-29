@@ -6,7 +6,7 @@ import type { Aircraft } from "../src/sim/types";
 import { AIRCRAFT_TYPES } from "../src/data/aircraft-types";
 import { makeAircraftMesh } from "../src/views/aircraft-model";
 import { lampsFor } from "../src/views/aircraft-lights";
-import { gazeAt, runwayYaw, swing } from "../src/views/scene3d";
+import { gazeAt, needsRing, runwayYaw, swing } from "../src/views/scene3d";
 import { CLEAR_M, MIN_VISIBILITY_M, fogRange, skyAt } from "../src/views/sky";
 
 let passed = 0;
@@ -72,6 +72,9 @@ test("Mitdrehen: weich hinterher, auf kurzem Weg über Nord, abschaltbar, ruhig 
   const turn = run(90, 180, 8); assert(Math.abs(turn.course - 180) < 1); assert(turn.fastest <= 38.01); const north = run(350, 10, 6); assert(Math.abs(north.course - 370) < 1, "kurzer Weg"); assert.equal(run(90, 180, 8, false).course, 90);
   // Weaving by two degrees twice a second hardly shows.
   let course = 90, low = 90, high = 90; for (let i = 0; i < 600; i++) { course = swing(course, 90 + 2 * Math.sin(i / 60 * Math.PI * 4), 1 / 60, true); low = Math.min(low, course); high = Math.max(high, course); } assert(high - low < .6, String(high - low));
+  // A glider in a thermal turns 14 degrees a second. At any speed of the game the camera stays the same bit behind and never swings back.
+  for (const speed of [1, 2, 4]) { let heading = 0, view = 0, most = 0; for (let i = 0; i < 1800; i++) { const step = speed / 60; heading += 14 * step; const next = swing(view, heading, step, true); assert(next >= view, "Kamera schwingt zurück"); view = next; most = Math.max(most, heading - view); } assert(most < 15, `${speed}×: ${most} Grad zurück`); }
+  assert(!needsRing("follow", 900, 7) && !needsRing("overview", 60, 7) && needsRing("tower", 500, 7) && needsRing("top", 900, 37), "Ring nur, wo er beim Finden hilft");
 });
 
 test("Hubschrauber: Positionslichter sitzen an der Kabine und am Leitwerk, nicht in der Luft", () => {

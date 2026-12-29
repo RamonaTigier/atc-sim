@@ -6,6 +6,7 @@ import { availableCommands, executeCommand, previewCommand, readbackText, seatOf
 import { completeHandoff, transmissionSeconds } from "./radio";
 import { hitsGroundObstacle } from "./collision";
 import type { SimEnv } from "./env";
+import { registrar } from "./registrations";
 import { Rng } from "./rng";
 import { challengeSeedHash } from "./challenge";
 import { makeRoute } from "./route";
@@ -19,7 +20,7 @@ import { VisitorField } from "./visitors";
 import { landingMinimumM, LOW_M, VFR_M, weatherAt } from "./sky";
 import { checkFlights, checkRules, isNight, isUnattended, nightApproach } from "./rules";
 import type { JournalAction, PlanEdit, ReplayRecord } from "./journal";
-import type { AirportSize, Aircraft, Command, CommandOption, CommandResult, ControlMode, LevelDef, MovementReport, RadioLine, SafetyMode, Seat, SimEvent, SimState } from "./types";
+import type { AirportSize, Aircraft, Command, CommandOption, CommandResult, ControlMode, LevelDef, MovementReport, RadioLine, Ruling, SafetyMode, Seat, SimEvent, SimState } from "./types";
 import { stepStations, syncController } from "./pilots";
 import { dist, dot, sub } from "./vec";
 import { drawTurnaround, ON_TIME_POINTS, ON_TIME_SEC, temperatureOf } from "./load";
@@ -36,6 +37,11 @@ export class World implements SimEnv {
   readonly rng: Rng;
   readonly mode: ControlMode;
   groundLocks = new Map<string, string>();
+  /** Registrations of flights that use a flight number on the radio. Drawn apart from the traffic, so that shifts stay as they are. */
+  private registrations = new Map<string, string>();
+  /** Every answer to a request for permission, in order */
+  readonly rulings: Ruling[] = [];
+  wayFirst = new Map<string, { first: string; place: string }>();
   events: SimEvent[] = [];
   lastRunwayUse: RunwayUse | null = null;
   readonly runwayPlan = new RunwayPlanner();
@@ -89,7 +95,9 @@ export class World implements SimEnv {
     tuneRadio(this.idx.def.radio?.language);
     this.radioPreset = options.radio;
     const callsigns = new Set<string>();
+    const register = registrar(new Rng(challengeSeedHash(`registrations:${level.id}:${level.seed ?? ""}`)), this.idx.def.country === "US" ? "US" : "DE");
     for (const flight of level.flights) {
+      if (flight.airline !== flight.callsign && !getType(flight.typeId).light) this.registrations.set(flight.callsign, register(getType(flight.typeId)));
       if (!Number.isFinite(flight.atMin) || flight.atMin < 0 || callsigns.has(flight.callsign)) throw new Error(T.error.flightPlan(flight.callsign));
       callsigns.add(flight.callsign);
       this.reports.set(flight.callsign, { callsign: flight.callsign, aircraftId: null, kind: flight.kind, typeId: flight.typeId,
@@ -215,7 +223,9 @@ export class World implements SimEnv {
     if (!answered) this.notify(`${ac.callsign}: ${text}`, "warn");
   }
 
-  countRuling(ac: Aircraft, right: boolean): void {
+  countRuling(ac: Aircraft, granted: boolean): void {
+    const right = ac.pilot!.allowed === granted;
+    this.rulings.push({ callsign: ac.callsign, question: ac.pilot!.question ?? "landing", granted, allowed: ac.pilot!.allowed });
     this.score.requests += 1; if (!right) this.score.ruleErrors += 1;
     const text = right ? T.event.ruledRight : T.event.ruledWrong[ac.pilot!.question ?? "landing"][ac.pilot!.allowed ? "allowed" : "banned"];
     this.event(ac, right ? "handoff" : "violation", text, right ? 8 : -15);
@@ -511,6 +521,23 @@ export class World implements SimEnv {
   }
 
   // ---------- Player actions ----------
+
+  /** Seconds behind schedule, up to the movement itself or to now. Negative is early, undefined for traffic without a schedule. */
+  latenessSec(callsign: string): number | undefined { const report = this.reports.get(callsign); return report && (report.actualAt ?? this.time) - report.targetAt; }
+  reportOf(callsign: string): Readonly<MovementReport> | undefined { return this.reports.get(callsign); }
+
+  /**
+   * Whether a powered aircraft has a noise certificate. Undefined where the airfield has no rule about it. Whoever wants to fly
+   * circuits brings it along in the flight plan, everybody else has one more often than not, always the same for a registration.
+   */
+  noiseCertificate(callsign: string): boolean | undefined {
+    if (!this.idx.def.rules?.trainingCircuits?.quietOnly?.length) return undefined;
+    const flight = this.level.flights.find((item) => item.callsign === callsign); if (!flight || !getType(flight.typeId).light) return undefined;
+    return flight.quiet ?? (flight.circuits ? false : challengeSeedHash(`noise:${callsign}`) % 100 < 70);
+  }
+
+  /** What is painted on the aircraft. Small ones use it as their callsign too. */
+  registrationOf(callsign: string): string { return this.registrations.get(callsign) ?? callsign; }
 
   pendingFlights() {
     return this.level.flights.filter((_, index) => !this.spawnedFlights.has(index)).sort((a, b) => a.atMin - b.atMin);

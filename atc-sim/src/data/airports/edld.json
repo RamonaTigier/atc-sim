@@ -10,6 +10,8 @@
   "id": "edld",
   "icao": "EDLD",
   "name": "Schwarze Heide",
+  "country": "DE",
+  "region": "DE-NW",
   "elevationM": 65,
   "size": "airfield",
   "radio": {"service":"info","callName":"Dinslaken Radio","stations":[{"id":"RADIO","mhz":122.705,"roles":["INFO"]}]},

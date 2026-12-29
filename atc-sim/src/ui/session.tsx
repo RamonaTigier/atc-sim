@@ -11,6 +11,8 @@ import type { AirportSize, ControlMode, LevelDef, SimState } from "../sim/types"
 import { saveKey, type Saves, type StoredShift } from "./saves";
 import type { World } from "../sim/world";
 import { Metric } from "./panels";
+import { StripLegend } from "./strip-signs";
+import { AirportPicker } from "./airport-picker";
 import { AirportPreview, DataSource, WeatherSource, fmtMeasured, Debrief, ShiftGoals } from "./experience";
 import { OperationReview } from "./operations";
 import { Credits, type Screen } from "./menu";
@@ -92,7 +94,7 @@ export function StartScreen({ screen, onBack, onOptions, scenario, onScenario, l
   const minutes = (level: LevelDef) => realMinutes(level.typicalMin ?? level.durationMin);
   const changeAirport = (id: AirportId) => { if (id === selected.airportId) return; onScenario(playable({ ...scenario, airport: id, live: undefined })); if (seedAirport(levelId)) onPick(seedLevelId(id)); else if (levelId !== SCENARIO_ID) onPick(firstOn("sector", id)); };
   return <main className="overlay menu-overlay"><div className="modal start-modal"><div className="menu-head"><button className="ghost menu-back" onClick={onBack}>‹ {T.main.back}</button><h1>{screen === "sector" ? T.main.sector : T.main.classic}</h1><button className="ghost" aria-label={T.main.options} onClick={onOptions}>⚙<span className="wide"> {T.main.options}</span></button></div>
-    {screen === "sector" && <div className="airport-picker" role="group" aria-label={T.main.airport}>{REAL_AIRPORTS.map((id) => <button key={id} data-airport={id} className={id === selected.airportId ? "on" : ""} aria-pressed={id === selected.airportId} onClick={() => changeAirport(id)}><b>{getAirport(id).name} <small>{getAirport(id).icao}</small></b><span>{T.main.airportInfo[id]}</span></button>)}</div>}
+    {screen === "sector" && <AirportPicker ids={REAL_AIRPORTS} selected={selected.airportId} onPick={changeAirport} />}
     <div className="menu-layout"><div className="cards">{levelsOn(screen, selected.airportId).map((id, i) => {
       const level = id === levelId ? selected : levelOf(id), best = records[recordKey(level.id, modeChoice(level, mode), level.seed, radioOf(level))];
       return <button key={level.id} className={`card ${levelId === level.id ? "sel" : ""}`} onClick={() => onPick(level.id)}><span className="card-index">{id === SCENARIO_ID ? "+" : String(screen === "sector" ? i : i + 1).padStart(2, "0")}</span><div><div className="card-name">{level.name}</div><div className="card-meta">{id === SCENARIO_ID ? T.scenario.card : T.menu.meta(level.lesson ? T.menu.lesson : level.handover ? T.menu.short : T.menu.shift, level.flights.length, minutes(level))}{saves[saveKey(level.id, level.seed, radioOf(level))] && <span className="save-tag">{T.menu.saved}</span>}</div></div><span className="best-grade">{best?.grade ?? "—"}</span></button>;
@@ -130,5 +132,5 @@ export function Result({ world, snap, onRestart, onMenu, onNext, onReplay, onExp
 }
 
 export function Help({ onClose }: { onClose: () => void }) {
-  return <div className="overlay"><div className="modal help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title"><h2 id="help-title">{T.help.title}</h2><p>{withKeys(T.help.intro)}</p><div className="help-flow"><b>{T.help.departure}</b><p>{T.help.departureFlow}</p><b>{T.help.arrival}</b><p>{T.help.arrivalFlow}</p></div>{T.help.paragraphs.map((text, i) => <p key={i}>{withKeys(text)}</p>)}<p>{T.help.radio}</p><button className="primary" onClick={onClose}>{T.help.back}</button></div></div>;
+  return <div className="overlay"><div className="modal help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title"><h2 id="help-title">{T.help.title}</h2><p>{withKeys(T.help.intro)}</p><div className="help-flow"><b>{T.help.departure}</b><p>{T.help.departureFlow}</p><b>{T.help.arrival}</b><p>{T.help.arrivalFlow}</p></div>{T.help.paragraphs.map((text, i) => <p key={i}>{withKeys(text)}</p>)}<p>{T.help.radio}</p><StripLegend /><button className="primary" onClick={onClose}>{T.help.back}</button></div></div>;
 }

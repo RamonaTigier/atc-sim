@@ -24,6 +24,8 @@ import { DispatchSummary, FlightSteps, fmtDuration } from "./experience";
 import { OperationBoard } from "./operations";
 import { clockOf, runwayWind } from "../sim/operations";
 import { DepartureOpportunity } from "./decisions";
+import { AircraftSign, NoiseSign, StateBar } from "./strip-signs";
+import { inDanger, stripStates, wantsAttention, type StripState } from "../sim/strip-state";
 import { T, radioLanguage } from "../i18n";
 import { GAME } from "../about";
 
@@ -65,6 +67,9 @@ export function FlightList({ snap, world, onPick }: { snap: SimState; world: Wor
   const listed = snap.aircraft.filter((ac) => ac.glider?.stage !== "queued");
   const sorted = [...listed].filter((ac) => filter === "ALL" || stationOf(ac) === filter).sort((a, b) => attentionFor(b, world.idx, world.mode).priority - attentionFor(a, world.idx, world.mode).priority || distanceToThreshold(world.idx, a.pos) - distanceToThreshold(world.idx, b.pos));
   const pending = world.pendingFlights().slice(0, 3);
+  // A click ends the blinking until something changes.
+  const [seen, setSeen] = useState<Record<string, string>>({}); useEffect(() => setSeen({}), [world]);
+  const close = inDanger(world, snap.aircraft, snap.conflicts), pick = (id: string, states: readonly StripState[]) => { setSeen((old) => ({ ...old, [id]: states.join() })); onPick(id); };
   return <div className="panel flights"><div className="panel-title"><span>{T.flights.title}</span><span>{T.flights.count(listed.length)}</span></div>
     <div className="seat-tabs">{["ALL", ...world.idx.radio.own.map((station) => station.id).reverse()].map((seat) => <button key={seat} title={stationTitle(world, seat)} className={filter === seat ? "on" : ""} onClick={() => setFilter(seat)}>{seat === "ALL" ? T.flights.all : seat}<span>{listed.filter((ac) => seat === "ALL" || stationOf(ac) === seat).length}</span></button>)}</div>
     <DispatchSummary world={world} onPick={onPick} />
@@ -72,13 +77,15 @@ export function FlightList({ snap, world, onPick }: { snap: SimState; world: Wor
       const attention = attentionFor(ac, world.idx, world.mode); const eta = arrivalETA(ac, world.idx);
       const operational = ac.controller === "TWR" && (ac.phase === "hold_short" || ac.phase === "approach") ? world.operations.blockReason(world, ac) : undefined;
       const conflict = snap.conflicts.some((c) => c.split("|").includes(ac.id));
-      return <button key={ac.id} className={`row ${ac.id === snap.selectedId ? "sel" : ""} ${conflict ? "conflict" : ""}`} onClick={() => onPick(ac.id)}>
-        <span className="cs">{ac.callsign}<small>{ac.glider ? "◇" : ac.visitor ? "◈" : ac.kind === "arr" ? "↙" : "↗"}</small></span><span className="ty">{ac.typeId} · {ac.controller === "DEP" ? "DEP" : stationOf(ac) ?? ac.controller}</span>
+      const states = stripStates(ac, world, close);
+      return <button key={ac.id} className={`row ${ac.id === snap.selectedId ? "sel" : ""} ${conflict ? "conflict" : ""}`} onClick={() => pick(ac.id, states)}>
+        <StateBar states={states} blink={wantsAttention(states) && seen[ac.id] !== states.join()} /><AircraftSign typeId={ac.typeId} />
+        <span className="cs">{ac.callsign}<small>{ac.glider || ac.visitor ? "" : ac.kind === "arr" ? "↙" : "↗"}</small><NoiseSign has={world.noiseCertificate(ac.callsign)} /></span><span className="ty">{ac.typeId} · {ac.controller === "DEP" ? "DEP" : stationOf(ac) ?? ac.controller}</span>
         <span className="ph">{phaseLabel(ac)}</span><span className="rt">{eta === null ? ac.kind === "arr" ? ac.standId ?? "" : fmtAlt(ac.altM) : `ETA ${fmtDuration(eta)}`}</span>
         {attention.priority > 0 && <span title={operational} className={`row-action ${attention.priority >= 60 ? "urgent" : ""}`}>{operational ? operational.split(", ")[0] : attention.text}</span>}
       </button>;
     })}</div>
-    <div className="schedule"><div className="group-label">{T.flights.upcoming}</div>{pending.length ? pending.map((flight) => <div key={flight.callsign} className="schedule-row"><span>{fmtClock(world.level.startClockMin + flight.atMin)}</span><b>{flight.callsign}</b><span>{flight.kind === "arr" ? T.common.arrival : T.common.departure}</span></div>) : <div className="empty">{T.flights.noMore}</div>}</div>
+    <div className="schedule"><div className="group-label">{T.flights.upcoming}</div>{pending.length ? pending.map((flight) => <div key={flight.callsign} className="schedule-row"><span>{fmtClock(world.level.startClockMin + flight.atMin)}</span><b><AircraftSign typeId={flight.typeId} />{flight.callsign}</b><span>{flight.kind === "arr" ? T.common.arrival : T.common.departure}</span></div>) : <div className="empty">{T.flights.noMore}</div>}</div>
   </div>;
 }
 
@@ -180,7 +187,7 @@ function LoadLine({ ac, world }: { ac: Aircraft; world: World }) {
   </div>;
 }
 
-export function CommandStrip({ ac, world, options, onCmd, onPlanRoute }: { ac: Aircraft; world: World; options: CommandOption[]; onCmd: (cmd: Command) => void; onPlanRoute: () => void }) {
+export function CommandStrip({ ac, snap, world, options, onCmd, onPlanRoute }: { ac: Aircraft; snap: SimState; world: World; options: CommandOption[]; onCmd: (cmd: Command) => void; onPlanRoute: () => void }) {
   const [expanded, setExpanded] = useState(false);
   useEffect(() => setExpanded(false), [ac.id]);
   const recommended = recommendedCommand(world, ac);
@@ -193,9 +200,10 @@ export function CommandStrip({ ac, world, options, onCmd, onPlanRoute }: { ac: A
   // Where nobody gives clearances there is nothing to weigh up, only traffic to know about.
   const atRunway = ac.kind === "dep" && ["hold_short", "lineup"].includes(ac.phase), info = world.idx.radio.service === "info", next = info && atRunway ? departureWindowEstimates(world, ac).sort((a, b) => a.arrivalInSec - b.arrivalInSec)[0] : undefined;
   const showOpportunity = !info && ac.kind === "dep" && (ac.phase === "hold_short" || ac.phase === "lineup");
-  return <div className="strip"><div className="strip-info"><div className="strip-head"><b>{ac.callsign}</b><span>{ac.typeId} · {ac.controller === "DEP" ? "DEP" : world.idx.radio.station(ac.controller, { standId: ac.standId })?.id ?? ac.controller}</span><span className="phase">{phaseLabel(ac)}</span></div><div className="strip-metrics"><Metric label={T.strip.altitude} value={fmtAlt(ac.altM)} /><Metric label={T.strip.speed} value={`${fmtSpd(ac.gs)}kt`} />{getType(ac.typeId).light && ["takeoff", "departure", "arrival", "approach", "landing"].includes(ac.phase) && <Metric label={T.strip.airspeed} value={fmtSpd(airspeed(ac, world))} />}<Metric label={T.strip.heading} value={fmtHdg(ac.hdg)} /><Metric label={T.strip.distance} value={fmtDist(distanceToThreshold(world.idx, ac.pos))} /></div></div><LoadLine ac={ac} world={world} />
+  const states = stripStates(ac, world, inDanger(world, snap.aircraft, snap.conflicts)), registration = world.registrationOf(ac.callsign);
+  return <div className="strip"><div className="strip-info"><div className="strip-head"><StateBar states={states} /><AircraftSign typeId={ac.typeId} /><b>{ac.callsign}</b>{registration !== ac.callsign && <span className="registration" title={T.signs.registration}>{registration}</span>}<NoiseSign has={world.noiseCertificate(ac.callsign)} /><span>{ac.typeId} · {ac.controller === "DEP" ? "DEP" : world.idx.radio.station(ac.controller, { standId: ac.standId })?.id ?? ac.controller}</span><span className="phase">{phaseLabel(ac)}</span></div><div className="strip-metrics"><Metric label={T.strip.altitude} value={fmtAlt(ac.altM)} /><Metric label={T.strip.speed} value={`${fmtSpd(ac.gs)}kt`} />{getType(ac.typeId).light && ["takeoff", "departure", "arrival", "approach", "landing"].includes(ac.phase) && <Metric label={T.strip.airspeed} value={fmtSpd(airspeed(ac, world))} />}<Metric label={T.strip.heading} value={fmtHdg(ac.hdg)} /><Metric label={T.strip.distance} value={fmtDist(distanceToThreshold(world.idx, ac.pos))} /></div></div><LoadLine ac={ac} world={world} />
     {!ac.glider && !ac.visitor && <div className="command-workflow"><FlightSteps ac={ac} world={world} /><span className={`flight-delay ${delay > 60 ? "late" : ""}`}>{ac.scored.departed || ac.scored.landed ? T.strip.done : delay > 0 ? T.strip.late(fmtDuration(delay)) : T.strip.target(fmtClock(world.level.startClockMin + ac.scheduledMovementAt / 60))}</span></div>}
-    {pending ? <div className="clearance-progress" role="status"><b>{world.time < pending.startsAt ? T.strip.waitChannel : world.time < pending.readbackAt ? T.strip.controller : T.strip.readback} · {T.strip.confirmIn(Math.ceil(pending.commitAt - world.time))}</b><span>{T.strip.effective(pending.radio)}</span><progress max={pending.commitAt - pending.startsAt} value={Math.max(0, world.time - pending.startsAt)} /></div> : showOpportunity ? <DepartureOpportunity ac={ac} world={world} /> : <div className={`guidance ${blocked ? "blocked" : warning ? "warning" : ""}`}>{blocked?.disabledReason ?? (warning ? T.strip.risk(warning) : guidanceFor(ac, world))}{info && atRunway && <span className="next-landing"> {next ? T.window.nextLanding(next.callsign, fmtDuration(next.arrivalInSec)) : T.window.noLanding}</span>}</div>}
+    {pending ? <div className="clearance-progress" role="status"><b>{world.time < pending.startsAt ? T.strip.waitChannel : world.time < pending.readbackAt ? T.strip.controller : T.strip.readback} · {T.strip.confirmIn(Math.ceil(pending.commitAt - world.time))}</b><span>{T.strip.effective(pending.radio)}</span><progress max={pending.commitAt - pending.startsAt} value={Math.max(0, world.time - pending.startsAt)} /></div> : showOpportunity ? <DepartureOpportunity ac={ac} world={world} /> : <div className={`guidance ${blocked ? "blocked" : warning ? "warning" : ""}`}>{ac.pilot?.question === "circuits" && ac.pilot.requestedAt !== null && !ac.pilot.informed && <NoiseSign has={ac.pilot.quiet} />}{blocked?.disabledReason ?? (warning ? T.strip.risk(warning) : guidanceFor(ac, world))}{info && atRunway && <span className="next-landing"> {next ? T.window.nextLanding(next.callsign, fmtDuration(next.arrivalInSec)) : T.window.noLanding}</span>}</div>}
     {ac.pendingHandoff && <div className="handoff-pending" role="status">{T.strip.handoff(ac.pendingHandoff.controller)}</div>}
     <div className="strip-cmds">{recommended && <button title={recommended.warning} className={`cmd primary recommended-command ${recommended.warning ? "warning" : ""}`} onClick={() => onCmd(recommended.command)}><kbd>{keyLabel("clearance")}</kbd>{recommended.warning ? "⚠ " : ""}{recommended.label}</button>}{options.length === 0 && !ac.glider && !ac.visitor && <span className="none">{T.strip.executing}</span>}{[...groups].map(([group, list]) => <div key={group} className="cmd-group"><span className="gname">{group}</span>{list.map((option) => <button key={option.key} disabled={!!option.disabledReason} title={option.disabledReason ?? option.warning} className={`cmd ${option.tone ?? ""} ${option.warning ? "warning" : ""}`} onClick={() => onCmd(option.command)}>{option.hotkey && <kbd>{keyLabel(RULING_KEYS[option.hotkey]!)}</kbd>}{option.warning ? "⚠ " : ""}{option.label}</button>)}</div>)}{ac.phase === "taxi_ready" && <button disabled={!!pending} className="cmd" onClick={onPlanRoute}>{T.strip.planRoute}</button>}{options.some((option) => (advanced.includes(option.group) || option.command.kind === "pushback") && option.key !== recommended?.key) && <button className={`cmd vector-toggle ${expanded ? "on" : ""}`} aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>{ac.phase === "parked" ? expanded ? T.strip.lessPushback : T.strip.otherPushback : expanded ? T.strip.lessVectors : T.strip.vectors}</button>}</div>
   </div>;

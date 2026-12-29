@@ -76,7 +76,7 @@ export class ChuteModel {
 }
 
 /** Metres of rope between the glider and the lines of the parachute */
-const LEADER_M = 9, OPENS_SEC = 1.4, UP = new THREE.Vector3(0, 1, 0);
+const LEADER_M = 9, FOLDED_M = LINES_M + 2, OPENS_SEC = 1.4, ROPE_POINTS = 60, LEADER_POINTS = 8, UP = new THREE.Vector3(0, 1, 0);
 
 /** Winch, launch crew, cable and the two yellow warning lights. */
 export class GliderModel {
@@ -84,6 +84,8 @@ export class GliderModel {
   private readonly cable: THREE.Line;
   private readonly chute = new ChuteModel();
   private releasedAt: number | null = null;
+  /** How the parachute hung in the rope when the glider let go */
+  private readonly lastPull = new THREE.Quaternion();
   private readonly glow: THREE.Points;
   private readonly drum = new THREE.Group();
   private readonly crew: TowCrew | null = null;
@@ -97,7 +99,7 @@ export class GliderModel {
     const lamps = new THREE.BufferGeometry(); lamps.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
     // Fixed size on screen, so the light is noticed from the tower a kilometre away.
     this.glow = new THREE.Points(lamps, new THREE.PointsMaterial({ size: 26, sizeAttenuation: false, map: lampTexture(), transparent: true, depthWrite: false, fog: false })); this.glow.visible = false; this.glow.name = "warning-lights"; this.glow.frustumCulled = false;
-    this.cable = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x2b2f31, transparent: true, opacity: .75 })); this.cable.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(25 * 3), 3)); this.cable.frustumCulled = false; this.cable.visible = false; this.cable.name = "winch-cable";
+    this.cable = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x2b2f31, transparent: true, opacity: .75 })); this.cable.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array((ROPE_POINTS + LEADER_POINTS + 2) * 3), 3)); this.cable.frustumCulled = false; this.cable.visible = false; this.cable.name = "winch-cable";
     this.chute.root.visible = false;
     this.root.add(this.glow, this.cable, this.chute.root);
     if (!gliders) return;
@@ -109,29 +111,40 @@ export class GliderModel {
     this.crew = new TowCrew(gliders, this.cable.material as THREE.Material); this.root.add(this.crew.root);
   }
 
-  update(world: World, hookOf: (ac: Aircraft) => THREE.Vector3 | null): void {
+  /** The rope through these points. The parachute is one of its links, so both always follow the same line. */
+  private rope(points: THREE.Vector3[]): void {
+    const line = this.cable.geometry.getAttribute("position") as THREE.BufferAttribute; for (let i = 0; i < line.count; i++) { const p = points[Math.min(i, points.length - 1)]!; line.setXYZ(i, p.x, p.y, p.z); } line.needsUpdate = true;
+  }
+  /** Taut or lying in the grass: the folded parachute sits in the rope a few metres in front of the glider. */
+  private pulled(winch: THREE.Vector3, hook: THREE.Vector3, lying: boolean): void {
+    const length = winch.distanceTo(hook) || 1, at = (t: number): THREE.Vector3 => {
+      const p = winch.clone().lerp(hook, t);
+      // At rest the rope lies on the ground and only rises to the hook over the last three metres. In the air it sags a little.
+      p.y = lying ? t <= 0 ? winch.y : THREE.MathUtils.lerp(.12, hook.y, Math.max(0, 1 - (1 - t) * length / 3)) : Math.max(.12, p.y - Math.sin(t * Math.PI) * hook.y * .1); return p;
+    };
+    const top = Math.max(0, 1 - LEADER_M / length), base = Math.max(0, top - FOLDED_M / length), lower = at(base), upper = at(top); if (lying) lower.y = upper.y = .22;
+    this.rope([...Array.from({ length: ROPE_POINTS }, (_, i) => at(base * i / ROPE_POINTS)), lower, upper, ...Array.from({ length: LEADER_POINTS }, (_, i) => at(top + (1 - top) * (i + 1) / LEADER_POINTS))]);
+    this.chute.root.position.copy(lower); this.chute.root.quaternion.setFromUnitVectors(UP, upper.sub(lower).normalize()); this.lastPull.copy(this.chute.root.quaternion);
+  }
+  /** Released: the open parachute leans away from the winch that reels the rope in, and the rope leaves it exactly where its lines meet. */
+  private falling(winch: THREE.Vector3, end: THREE.Vector3, since: number, time: number): void {
+    const base = end.clone(); base.y = Math.max(.12, base.y); const away = new THREE.Vector3(base.x - winch.x, 0, base.z - winch.z), length = away.length() || 1; away.divideScalar(length);
+    const side = new THREE.Vector3(-away.z, 0, away.x), axis = UP.clone().addScaledVector(away, .55 + .1 * Math.sin(time * 1.3 + 1)).addScaledVector(side, .12 * Math.sin(time * 1.7)).normalize();
+    const { root } = this.chute; root.position.copy(base); root.quaternion.copy(this.lastPull).slerp(new THREE.Quaternion().setFromUnitVectors(UP, axis), THREE.MathUtils.smoothstep(since, 0, OPENS_SEC));
+    const down = UP.clone().applyQuaternion(root.quaternion), bend = base.clone().addScaledVector(down, -Math.min(length * .5, base.y / Math.max(.2, down.y)));
+    this.rope(Array.from({ length: ROPE_POINTS + LEADER_POINTS + 2 }, (_, i, all = ROPE_POINTS + LEADER_POINTS + 1) => { const t = i / all, u = 1 - t; const p = winch.clone().multiplyScalar(u * u).addScaledVector(bend, 2 * u * t).addScaledVector(base, t * t); p.y = Math.max(.12, p.y); return p; }));
+  }
+
+  update(world: World, hookOf: (ac: Aircraft) => THREE.Vector3 | null, share = 1): void {
     const field = world.gliders; if (!field) return;
-    this.crew!.update(world, hookOf);
+    this.crew!.update(world, hookOf, share);
     this.glow.visible = field.lightOn && Math.floor(world.time * 2) % 2 === 0;
     const cable = field.cable(world.time); this.cable.visible = this.chute.root.visible = !!cable; if (!cable) { this.releasedAt = null; return; }
     if (!cable.lying) this.drum.rotation.z = world.time * 14;
     // Hooked to the drawn aircraft, which glides between the steps of the simulation
     const hook = cable.glider && (cable.hooking === undefined ? hookOf(cable.glider) : this.crew!.cableEnd(cable.glider, cable.hooking, hookOf)), to = hook ? { x: hook.x, y: -hook.z } : cable.to, heightM = hook ? hook.y : cable.heightM;
-    const line = this.cable.geometry.getAttribute("position") as THREE.BufferAttribute, count = line.count, length = Math.hypot(to.x - cable.from.x, to.y - cable.from.y) || 1;
-    for (let i = 0; i < count; i++) {
-      // At rest the cable lies in the grass and only rises to the hook over the last three metres.
-      const t = !cable.lying ? i / (count - 1) : i === 0 ? 0 : i === count - 1 ? 1 : (1 - 3 / length) * i / (count - 2);
-      const height = cable.lying ? i === 0 ? 1.6 : i === count - 1 ? heightM : .12 : Math.max(.12, 1.6 * (1 - t) + heightM * t - Math.sin(t * Math.PI) * heightM * .1);
-      line.setXYZ(i, cable.from.x + (to.x - cable.from.x) * t, height, -(cable.from.y + (to.y - cable.from.y) * t));
-    }
-    line.needsUpdate = true;
-// Folded on the rope in front of the glider. Once released it fills, brings the cable down upright and sways a little.
     this.releasedAt = cable.glider ? null : this.releasedAt ?? world.time;
-    const since = this.releasedAt === null ? 0 : world.time - this.releasedAt, chute = this.chute.root; this.chute.open(Math.min(1, since / OPENS_SEC));
-    if (cable.glider) {
-      const back = Math.min(1, LEADER_M / Math.max(1, Math.hypot(length, cable.lying ? 0 : heightM))), end = new THREE.Vector3(to.x, cable.lying ? .22 : heightM, -to.y), along = new THREE.Vector3(cable.from.x - to.x, cable.lying ? 0 : 1.6 - heightM, to.y - cable.from.y);
-      chute.position.copy(end).addScaledVector(along, back); chute.quaternion.setFromUnitVectors(UP, along.negate().normalize());
-      if (!cable.lying) chute.position.y = Math.max(.25, chute.position.y - Math.sin((1 - back) * Math.PI) * heightM * .1);
-    } else { chute.position.set(to.x, Math.max(.12, heightM), -to.y); chute.rotation.set(.12 * Math.sin(world.time * 1.7), 0, .1 * Math.sin(world.time * 1.3 + 1)); }
+    const since = this.releasedAt === null ? 0 : world.time - this.releasedAt, winch = new THREE.Vector3(cable.from.x, 1.6, -cable.from.y), end = new THREE.Vector3(to.x, heightM, -to.y); this.chute.open(Math.min(1, since / OPENS_SEC));
+    if (cable.glider) this.pulled(winch, end, !!cable.lying); else this.falling(winch, end, since, world.time);
   }
 }

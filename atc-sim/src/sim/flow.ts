@@ -22,10 +22,13 @@ export function recommendedCommand(world: World, ac: Aircraft): CommandOption | 
   return choices.find((option) => option.key === key) ?? null;
 }
 
+/** There is a next step for this flight that the player can take now. */
+export const awaitsPlayer = (world: World, ac: Aircraft): boolean => !ac.pendingClearance && !ac.airHolding && !ac.holding && !!(recommendedCommand(world, ac) || world.commandOptions(ac).some((option) => option.hotkey));
+
 export function decisionFlights(world: World): Aircraft[] {
-  return world.everyone().filter((ac) => !ac.pendingClearance && (!ac.airHolding && !ac.holding && (recommendedCommand(world, ac) || world.commandOptions(ac).some((option) => option.hotkey)) ||
+  return world.everyone().filter((ac) => (awaitsPlayer(world, ac) || !ac.pendingClearance && (
     ac.phase === "approach" && !ac.pilot && !ac.landCleared && distanceToThreshold(world.idx, ac.pos) < 4000 ||
-    world.conflicts.some((pair) => pair.split("|").includes(ac.id))))
+    world.conflicts.some((pair) => pair.split("|").includes(ac.id)))))
     .sort((a, b) => Number(b.phase === "approach") - Number(a.phase === "approach") || a.scheduledMovementAt - b.scheduledMovementAt);
 }
 

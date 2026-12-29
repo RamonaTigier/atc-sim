@@ -244,7 +244,7 @@ export function updateAircraftModel(mesh: THREE.Group, ac: Aircraft, dt: number,
   const landingPitch = ac.phase === "landing" && ac.touchdownAt !== null ? .07 * Math.max(0, 1 - (time - ac.touchdownAt) / 4) : 0;
   // Climb rate changes in steps, the nose does not.
   const climb = mesh.userData.climb = previous && elapsed >= 0 && elapsed < 2 ? (mesh.userData.climb ?? ac.vs) + (ac.vs - (mesh.userData.climb ?? ac.vs)) * (1 - Math.exp(-elapsed / 1.2)) : ac.vs;
-  const pitch = mainRotor ? airborne ? -.1 * Math.min(1, ac.gs / 30) : 0 : flare ? .07 : airborne ? clamp(Math.atan2(climb, Math.max(1, ac.gs)) + (ac.phase === "approach" ? .045 : 0), -.09, ac.glider ? .75 : .16) : landingPitch;
+  const pitch = mainRotor ? airborne ? -.1 * Math.min(1, ac.gs / 30) : 0 : flare ? .07 : airborne ? clamp((ac.glider ? Math.asin(clamp(climb / Math.max(1, ac.gs), -1, 1)) : Math.atan2(climb, Math.max(1, ac.gs))) + (ac.phase === "approach" ? .045 : 0), -.09, ac.glider ? .75 : .16) : landingPitch;
   if (airborne || ac.phase === "landing" && landingPitch > 0) {
     const blend = 1 - Math.exp(-dt * 5);
     mesh.rotation.x += (bank - mesh.rotation.x) * blend; mesh.rotation.z += (pitch - mesh.rotation.z) * blend;

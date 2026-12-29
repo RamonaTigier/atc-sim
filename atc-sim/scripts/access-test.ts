@@ -22,11 +22,14 @@ for (const [name, colors] of Object.entries(themes)) {
   const strict = name === "Hoher Kontrast" ? 7 : 4.5;
   least(strict, ["text", "muted", "accent", ...STATUS], SURFACES); least(4.5, ["text", "muted", "accent"], ["hover", "select"]); least(4.5, ["on-accent"], ["accent"]); least(3, ["focus", "strong"], SURFACES);
   least(4.5, ["radar-tag", "radar-ac", "radar-active", "danger"], ["radar-bg"]); least(3, ["radar-fix", "radar-rwy", "radar-route", "radar-planned", "radar-twy"], ["radar-bg"]);
+  // Flight strips: the frame carries the contrast, the colours only have to differ. The note is paper with ink.
+  const bars = ["emergency", "danger", "radio", "late", "busy", "boarding", "onTime", "done"].map((state) => colors[`strip-${state}`]!); least(3, ["strip-edge"], SURFACES); least(4.5, ["note-ink", "note-red"], ["note"]); least(4.5, ["note-ink"], ["note-marker"]);
+  const apart = (a: string, b: string) => Math.hypot(...[1, 3, 5].map((at) => parseInt(a.slice(at, at + 2), 16) - parseInt(b.slice(at, at + 2), 16))); bars.forEach((a, i) => bars.slice(i + 1).forEach((b) => assert(apart(a, b) > 60, `${name}: Streifenfarben ${a} und ${b} sind zu ähnlich`)));
 }
 assert.deepEqual(new Set(Object.values(themes).map((colors) => Object.keys(colors).sort().join())).size, 1, "Alle Farbschemata müssen dieselben Rollen haben");
 console.log("✓ Kontrast: Text mindestens 4,5:1 auf jeder Fläche, Linien und Radarzeichen 3:1, hoher Kontrast 7:1");
 
-for (const file of ["../src/styles.css", "../src/ui/experience.css", "../src/ui/menu.css", "../src/ui/visual.css"]) {
+for (const file of ["../src/styles.css", "../src/ui/experience.css", "../src/ui/menu.css", "../src/ui/visual.css", "../src/ui/strips.css"]) {
   const sheet = readFileSync(new URL(file, import.meta.url), "utf8");
   assert.deepEqual([...sheet.matchAll(/(?<![\w-])font(?:-size)?:(?:\d+ )?\d+(?:\.\d+)?px/g)].map((match) => match[0]), [], `${file}: Schriftgrößen müssen mit --text-scale wachsen`);
 }

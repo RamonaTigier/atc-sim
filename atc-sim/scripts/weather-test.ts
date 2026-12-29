@@ -79,6 +79,6 @@ test("Wolken folgen der Messung, sonst dem Wetter der Schicht", () => {
   assert.equal(cloudsAt({ clouds: 0, sky: [{ atMin: 0, visibilityM: 5000, rain: 1 }] }, 0), 0); assert.equal(cloudsAt({}, 0), 2); assert.equal(cloudsAt({ sky: [{ atMin: 0, visibilityM: 5000, rain: .9 }] }, 0), 8); assert.equal(inCloud(400), 0); assert.equal(inCloud(1250), 1); assert.equal(inCloud(1650), 0);
 });
 test("Amerikanische Kennzeichen beginnen nie mit einer Null", () => {
-  for (let variant = 1; variant <= 200; variant++) for (const flight of createScenario({ ...DEFAULT_SCENARIO, airport: "k1t7", traffic: "high", variant }).flights) assert.match(flight.callsign, /^N[1-9]\d\d[A-HJ-NP-Z]{2}$/);
+  for (let variant = 1; variant <= 200; variant++) for (const flight of createScenario({ ...DEFAULT_SCENARIO, airport: "k1t7", traffic: "high", variant }).flights) assert.match(flight.callsign, /^N(?=.{3,5}$)[1-9]\d+[A-HJ-NP-Z]{0,2}$/);
 });
 console.log(`\n${passed} Prüfungen zum aktuellen Wetter bestanden`);

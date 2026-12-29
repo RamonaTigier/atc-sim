@@ -1,6 +1,7 @@
 import { taxiFactor } from "./runway";
 import { alongRunway, findTaxiPath, lateralOffset } from "./airport";
 import type { SimEnv } from "./env";
+import { markNodes, oncoming, quietPath } from "./oncoming";
 import { getType } from "../data/aircraft-types";
 import { cornered, makeRoute, makeGroundRoute, type Steering } from "./route";
 import type { Aircraft, Command, Route } from "./types";
@@ -63,6 +64,7 @@ export function advanceGround(ac: Aircraft, env: SimEnv, speedKt: number, noseHd
     else keys.push(endKey);
   }
   if (junctionBlocked && env.groundLocks.get(endKey) === ac.id) env.groundLocks.delete(endKey);
+  const meeting = oncoming(ac, env); if (meeting) { stopS = Math.min(stopS, meeting.stopS); ac.blockedBy = T.ground.oncoming(meeting.other.callsign); }
   const direction = { x: (b.x - a.x) / segLength, y: (b.y - a.y) / segLength };
   const nextPoint = route.points[index + 2];
   const continuesStraight = nextPoint && Math.abs(angleDiff(bearing(b, nextPoint), bearing(a, b))) < 30;
@@ -127,11 +129,11 @@ export function taxiRoute(env: SimEnv, ac: Aircraft, command: Extract<Command, {
   const nodes: string[] = [from];
   for (const next of [...via, target]) {
     if (env.idx.nodes.get(next)?.kind === "lineup" || env.idx.nodes.get(next)?.kind === "exit") return null;
-    const path = findTaxiPath(env.idx, nodes.at(-1)!, next, ac.kind);
+    const path = quietPath(env.idx, env, ac, nodes.at(-1)!, next);
     if (!path) return null;
     nodes.push(...path.slice(1));
   }
-  const points = nodes.map((id) => ({ ...env.idx.nodes.get(id)!.pos })), last = points.length - 1;
+  const points = nodes.map((id) => ({ ...env.idx.nodes.get(id)!.pos })), last = points.length - 1, places = [...points], marked = (route: Route) => markNodes(route, nodes, places);
   // The marking belongs in front of the nose, not under the wings. The invented airport has no markings.
   if (env.idx.def.scenery && target === env.idx.holdingNode && last > 0) {
     // Square to the runway like the marking itself, give or take what this pilot manages
@@ -140,9 +142,9 @@ export function taxiRoute(env: SimEnv, ac: Aircraft, command: Extract<Command, {
     const heading = norm360((env.idx.def.scenery.holds.length ? square : way + angleDiff(square, way) / 2) + hand.skewDeg), step = fromBearing(heading + 180, ac.lengthM / 2 + HOLD_MARGIN_M + hand.shortM);
     const before = points[last - 1]!, previous = points[last - 2] ?? ac.pos, turn = angleDiff(heading, bearing(previous, before)); points[last] = { x: line.x + step.x, y: line.y + step.y };
     const leg = dist(before, points[last]!), lengthM = leg > 14 ? 14 : leg + Math.min(14, dist(previous, before) * .5);
-    return makeGroundRoute(rollingOff(ac, points), cornerM(ac) + hand.cornerM, { ...hand, finish: { lengthM, heading, swing: Math.abs(turn) > 60 ? -Math.sign(turn) * 10 : 0 } });
+    return marked(makeGroundRoute(rollingOff(ac, points), cornerM(ac) + hand.cornerM, { ...hand, finish: { lengthM, heading, swing: Math.abs(turn) > 60 ? -Math.sign(turn) * 10 : 0 } }));
   }
-  return makeGroundRoute(rollingOff(ac, points), cornerM(ac), getType(ac.typeId).light ? handOf(ac) : undefined);
+  return marked(makeGroundRoute(rollingOff(ac, points), cornerM(ac), getType(ac.typeId).light ? handOf(ac) : undefined));
 }
 
 /** Nobody steers perfectly. Every pilot has a hand of their own, always the same for the same callsign. */

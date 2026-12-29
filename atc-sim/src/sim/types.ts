@@ -31,9 +31,14 @@ export interface RadioDef {
   stations: StationDef[];
 }
 
+/** Kinds of aircraft with a sign of their own on the flight strip. Not all of them fly yet. */
+export const AIRCRAFT_KINDS = ["ultralight", "motorGlider", "glider", "single", "twin", "turboprop", "business", "regional", "medium", "wide2", "wide3", "wide4", "military", "helicopter", "airship", "balloon"] as const;
+export type AircraftKind = typeof AIRCRAFT_KINDS[number];
+
 export interface AircraftTypeDef {
   id: string;
   name: string;
+  kind: AircraftKind;
   wake: Wake;
   /** Approach speed (kt) */
   vappKt: number;
@@ -163,6 +168,9 @@ export interface AirportDef {
   id: string;
   icao: string;
   name: string;
+  /** ISO 3166 codes, e.g. "DE" and "DE-NW". They decide on the registrations and are what the airport list can be filtered by. */
+  country?: string;
+  region?: string;
   /** Origin of the data if it has a license of its own. Shown in the menu and while playing. */
   source?: { attribution: string; url: string; license: string; licenseUrl: string; retrieved?: string };
   /** Without it the airport is drawn by its own model (Kestrel). */
@@ -357,6 +365,10 @@ export interface Aircraft {
   touchdownAt: number | null;
   airHolding: boolean;
   groundNodeId: string | null;
+  /** The crew has declared an emergency. No flight does so yet. */
+  emergency?: boolean;
+  /** The way to the runway planned at pushback, so that nobody taxis towards an aircraft that is about to come out */
+  taxiPlan?: Route;
   groundGoal: "runway" | "stand" | "clear" | null;
   blockedBy: string | null;
   scheduledMovementAt: number;
@@ -427,6 +439,8 @@ export interface GliderState {
   askedAt: number;
   /** Which thermal it uses, so that gliders keep apart */
   thermal: number;
+  /** The tractor in front of a glider that is being moved, and the way it drives. The glider follows on the rope. */
+  tug?: { pos: Vec2; hdg: number; speed: number; way: Route; /** Position one step ago, for smooth pictures */ last: { pos: Vec2; hdg: number } };
 }
 
 /** What a pilot without a controller knows and is waiting for */
@@ -458,6 +472,8 @@ export interface PilotState {
 }
 
 export interface Route {
+  /** Nodes of the taxi network on the way and how far along they lie. Only on the ground */
+  nodes?: { id: string; s: number }[];
   /** Minimum arc length already covered, keeps progress monotonic */
   minS: number;
   /** Only for routes that begin with a full circle */
@@ -589,6 +605,9 @@ export interface SimState {
   weather: WeatherDef;
   operations: OperationState[];
 }
+
+/** What the player answered when a pilot asked for permission, and what the rules said */
+export interface Ruling { callsign: string; question: "landing" | "circuits" | "weather"; granted: boolean; allowed: boolean }
 
 export interface MovementReport {
   callsign: string;

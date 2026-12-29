@@ -137,7 +137,7 @@ export function nodePos(idx: AirportIndex, id: string): Vec2 {
 }
 
 /** Dijkstra: node ids including start and end, or null if unreachable */
-export function findTaxiPath(idx: AirportIndex, from: string, to: string, traffic?: "arr" | "dep"): string[] | null {
+export function findTaxiPath(idx: AirportIndex, from: string, to: string, traffic?: "arr" | "dep", /** Steps "a>b" nobody should take */ against?: ReadonlySet<string>): string[] | null {
   if (from === to) return [from];
   const distTo = new Map<string, number>();
   const prev = new Map<string, string>();
@@ -160,7 +160,7 @@ export function findTaxiPath(idx: AirportIndex, from: string, to: string, traffi
     visited.add(cur);
     for (const nb of idx.adjacency.get(cur) ?? []) {
       if (traffic && nb.traffic && nb.traffic !== traffic) continue;
-      if (visited.has(nb.to)) continue;
+      if (visited.has(nb.to) || against?.has(`${cur}>${nb.to}`)) continue;
       const nd = best + dist(nodePos(idx, cur), nodePos(idx, nb.to));
       if (nd < (distTo.get(nb.to) ?? Infinity)) {
         distTo.set(nb.to, nd);

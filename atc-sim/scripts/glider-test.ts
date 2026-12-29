@@ -8,7 +8,8 @@ import { TowCrew } from "../src/views/tow-crew";
 import { GliderModel, HOOK, makeGliderMesh } from "../src/views/glider-model";
 import { isAirborne } from "../src/sim/aircraft";
 import { botTick } from "../src/sim/bot";
-import { LIGHT_OFF_ANSWER_SEC, WINCH_ANSWER_SEC } from "../src/sim/gliders";
+import { LIGHT_OFF_ANSWER_SEC, TOW_LINK_M, WINCH_ANSWER_SEC } from "../src/sim/gliders";
+import { angleDiff } from "../src/sim/units";
 import { recommendedCommand } from "../src/sim/flow";
 import { Rng } from "../src/sim/rng";
 import { restoreShift, saveShift } from "../src/sim/save";
@@ -119,6 +120,34 @@ test("Nach der Landung zieht der Schlepper den Segler an der Nase zurück, nur w
       for (const ac of field.gliders) if (ac.phase === "parked" && ac.gs > 1.1) { towed++; const way = Math.atan2(ac.pos.x - ac.lastPos.x, ac.pos.y - ac.lastPos.y) * 180 / Math.PI; assert(Math.abs(((way - ac.hdg) % 360 + 540) % 360 - 180) < 5, `${ac.callsign} rutscht quer`); assert(ac.gs <= 4.1); }
     }
     assert(towed > 100 && hooked > 100, `${id}: ${towed} ${hooked}`);
+  }
+});
+
+test("Schlepper lenkt wie ein Fahrzeug, der Segler läuft am Seil nach, ohne Hüpfer in den Kurven", () => {
+  for (const id of ["heide-weekend", "heide-gliders"]) {
+    const world = new World(getLevel(id), { mode: "standard", safetyMode: "guarded" }), field = world.gliders!; let before: { id: string; hdg: number; tug: number; speed: number } | null = null, trips = 0, steps = 0;
+    for (let i = 0; i < 30_000 && world.status === "running"; i++) {
+      world.step(); if (i % 20 === 0) botTick(world); const ac = field.gliders.find((item) => item.glider!.tug); if (!ac) { before = null; continue; } const tug = ac.glider!.tug!, at = `${ac.callsign} ${world.time.toFixed(1)} s`;
+      if (!before) trips++; else {
+        const turned: number = Math.abs(angleDiff(tug.hdg, before.tug)) * 10, along = Math.atan2(tug.pos.x - tug.last.pos.x, tug.pos.y - tug.last.pos.y) * 180 / Math.PI; steps++;
+        assert(turned <= tug.speed / 8.9 * 180 / Math.PI + .1, `${at}: Schlepper dreht mit ${turned} Grad/s bei ${tug.speed} m/s`); assert(Math.abs(angleDiff(ac.hdg, before.hdg)) * 10 < 32, `${at}: Segler wird herumgerissen`);
+        assert(Math.abs(tug.speed - before.speed) < .17 || tug.speed === 0, `${at}: Ruck`); if (tug.speed > .5) assert(Math.abs(angleDiff(along, tug.hdg)) < 2, `${at}: Schlepper fährt seitwärts`); assert(Math.hypot(tug.pos.x - ac.pos.x, tug.pos.y - ac.pos.y) <= TOW_LINK_M + .5, `${at}: Seil zu lang`);
+      }
+      before = { id: ac.id, hdg: ac.hdg, tug: tug.hdg, speed: tug.speed };
+    }
+    assert(trips >= 3 && steps > 500, `${id}: ${trips} Fahrten`);
+  }
+});
+test("Windenstart: flach abheben, weich und nicht unter 5 Sekunden in den Steigflug, höchstens 40 Grad", () => {
+  for (const id of ["heide-weekend", "heide-gliders"]) {
+    const world = new World(getLevel(id), { mode: "standard", safetyMode: "guarded" }), ground = world.idx.def.elevationM; let i = 0; const flying = () => world.gliders!.gliders.find((ac) => ac.glider!.stage === "launch");
+    while (!flying() && i < 20_000) { world.step(); if (i++ % 20 === 0) botTick(world); } const ac = flying()!; let last = { gs: ac.gs, angle: 0, altM: ac.altM }, lift = 0, full = 0, steepest = 0;
+    while (ac.glider!.stage === "launch") {
+      world.step(); if (i++ % 20 === 0) botTick(world); if (ac.glider!.stage !== "launch") break; const angle = Math.asin(ac.vs / Math.max(1, ac.gs)) * 180 / Math.PI;
+      assert(Math.abs(ac.gs - last.gs) <= .85, `Fahrt springt um ${ac.gs - last.gs} m/s`); assert(Math.abs(angle - last.angle) <= 1.05, `Nase dreht ${(angle - last.angle) * 10} Grad je Sekunde`); assert(ac.altM >= last.altM);
+      if (!lift && angle > 0) { lift = world.time; assert(ac.gs > 20); } if (!full && angle > 35) full = world.time; if (ac.altM - ground < 5) assert(angle < 10, "steil in Bodennähe"); steepest = Math.max(steepest, angle); last = { gs: ac.gs, angle, altM: ac.altM };
+    }
+    const height = last.altM - ground; assert(full - lift >= 5, `Steigflug schon nach ${full - lift} s`); assert(steepest > 33 && steepest <= 40, `${steepest} Grad`); assert(height > 250 && height < 450, `ausgeklinkt in ${height} m`);
   }
 });
 

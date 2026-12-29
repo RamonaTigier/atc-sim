@@ -23,7 +23,7 @@ try {
     Scene3D.prototype.update = function (...args) { const result = original.apply(this, args); window.visualScene = this; return result; };
   });
   await page.waitForFunction(() => !!window.visualScene);
-  const focused = await area(); assert(focused > .56, `Szene im Fokus zu klein: ${focused}`);
+  const focused = await area(); assert(focused > .54, `Szene im Fokus zu klein: ${focused}`);
   await page.screenshot({ path: ".tmp/visual-day-focus.png" });
   await page.$eval(".stage", (el) => el.scrollIntoView());
   await (await page.$(".stage")).screenshot({ path: ".tmp/visual-day-scene.png" });

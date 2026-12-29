@@ -18,7 +18,13 @@
 
 .menu-overlay { background:color-mix(in srgb,var(--window) 62%,transparent); }
 .menu-head h1 { flex:1; margin:0; font-size:calc(20px*var(--text-scale)); font-weight:550; color:var(--text); }.menu-head button { white-space:nowrap; }
-.airport-picker { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px; }
+.airport-choice { margin-top:16px; }
+.airport-filter { display:grid; grid-template-columns:2fr 1fr 1fr; gap:10px; }.airport-filter label { min-width:0; }.airport-filter label>span { display:block; margin-bottom:4px; font-size:calc(11px*var(--text-scale)); color:var(--muted); }
+.airport-filter :is(input,select) { width:100%; min-width:0; padding:8px 10px; color:var(--text); background:var(--raised); border:1px solid var(--border); border-radius:6px; font:inherit; font-size:calc(13px*var(--text-scale)); }.airport-filter select:disabled { color:var(--muted); }
+.airport-count { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:30px; margin:6px 0 4px; font-size:calc(11px*var(--text-scale)); color:var(--muted); }.airport-count button { padding:4px 9px; }
+.airport-picker { display:grid; grid-template-columns:1fr 1fr; gap:10px; max-height:calc(196px*var(--text-scale)); overflow:auto; }
+/* Rows out of sight cost nothing, however many airports there are. */
+.airport-picker button { content-visibility:auto; contain-intrinsic-height:calc(56px*var(--text-scale)); }.airport-none { margin:8px 0; color:var(--muted); font-size:calc(12px*var(--text-scale)); }
 .airport-picker button { padding:10px 14px; text-align:left; background:var(--raised); border-color:var(--border); border-radius:7px; }.airport-picker button.on { background:var(--select); border-color:var(--accent); }
 .airport-picker b { font-size:calc(14px*var(--text-scale)); font-weight:550; color:var(--text); }.airport-picker small { margin-left:4px; color:var(--muted); font:calc(11px*var(--text-scale)) ui-monospace,Consolas,monospace; }.airport-picker span { display:block; margin-top:4px; font-size:calc(11px*var(--text-scale)); color:var(--text); }
 .scenario-fields { display:grid; grid-template-columns:1fr 1fr; gap:9px 12px; align-items:end; margin-top:13px; }
@@ -68,3 +74,4 @@
   .menu-head { flex-wrap:nowrap; }.menu-head .wide { display:none; }.menu-head h1 { font-size:calc(16px*var(--text-scale)); order:0; }.airport-picker span { display:none; }.airport-picker button { padding:9px 11px; }.airport-picker small { display:block; margin:3px 0 0; }
   .options-modal { padding:0 18px 16px; }.options-head span { display:none; }.option { grid-template-columns:minmax(0,1fr); gap:8px; }.map-row { flex-wrap:wrap; }.map-row>div { flex-basis:100%; }
 }
+@media(max-width:760px) { .airport-filter { grid-template-columns:1fr 1fr; }.airport-search { grid-column:1 / -1; }.airport-picker { grid-template-columns:1fr; max-height:calc(170px*var(--text-scale)); } }

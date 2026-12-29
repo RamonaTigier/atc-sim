@@ -8,7 +8,7 @@ import { botTick } from "../src/sim/bot";
 import { alongRunway, lateralOffset } from "../src/sim/airport";
 import { getType } from "../src/data/aircraft-types";
 import { createScenario, createSeedShift, DEFAULT_SCENARIO, parseScenario } from "../src/sim/scenario";
-import type { LevelDef } from "../src/sim/types";
+import type { AirportDef, LevelDef } from "../src/sim/types";
 import { angleDiff } from "../src/sim/units";
 import { World } from "../src/sim/world";
 import { atisText } from "../src/ui/atis";
@@ -125,6 +125,32 @@ test("Einmotorige: hebt mit 55 KIAS ab, steigt mit 62 bis 50 ft und danach mit 7
     }
     assert(Math.abs(seen.rotate! - 55) < .3, `Abheben ${seen.rotate}`); assert(Math.abs(seen.steep! - 62) < 1, `Steilflug ${seen.steep}`); assert(Math.abs(seen.best! - 74) < 1, `Steigflug ${seen.best}`); assert(Math.abs(seen.high! - 74) < 1);
   }
+});
+
+/** One taxiway for everybody: the parking lies at its western end, the holding point in the east, and arrivals join in between. */
+const LANE: [string, number, number, string][] = [["Q0", -720, -150, "taxi"], ["Q1", -660, -150, "apron"], ["Q2", -600, -150, "apron"], ["Q3", -540, -150, "apron"], ["Q4", -480, -150, "apron"], ["Q5", -300, -150, "taxi"], ["Q6", -146, -130, "taxi"], ["Q7", 200, -110, "taxi"], ["Q8", 700, -60, "taxi"]];
+function oneLane(detour: boolean): AirportDef {
+  const plain = getAirport("edld"), runway = plain.runways.find((item) => item.id === "26")!, keep = ["LC", "HC", "XA3", "HA3"], stands = [1, 2, 3, 4].map((n) => ({ id: `S${n}`, pos: { x: -720 + n * 60, y: -185 }, node: `N${n}`, hdg: 0, size: "M" as const }));
+  const extra: typeof LANE = detour ? [["U1", -480, -230, "taxi"], ["U2", -200, -230, "taxi"]] : [], node = ([id, x, y, kind]: typeof LANE[number]) => ({ id, pos: { x, y }, kind }) as AirportDef["nodes"][number];
+  const pairs = [...LANE.slice(1).map((item, i) => [LANE[i]![0], item[0]]), ["Q8", "HC"], ["HC", "LC"], ["XA3", "HA3"], ["HA3", "Q6"], ...stands.map((stand, i) => [stand.node, `Q${i + 1}`]), ...detour ? [["Q0", "U1"], ["U1", "U2"], ["U2", "Q7"]] : []];
+  return { ...plain, id: "lane", radio: undefined, rules: undefined, scenery: undefined, glider: undefined, heliport: undefined, dropZone: undefined, runways: [{ ...runway, exits: runway.exits.filter((exit) => exit.node === "XA3") }],
+    nodes: [...plain.nodes.filter((item) => keep.includes(item.id)), ...[...LANE, ...extra].map(node), ...stands.map((stand) => ({ id: stand.node, pos: stand.pos, kind: "stand" as const }))], edges: pairs.map(([a, b]) => ({ a: a!, b: b!, maxKt: 15 })), stands };
+}
+test("Gegenverkehr auf einem Rollweg: einer wartet vorher, niemand steht Nase an Nase (GitHub Nr. 2)", () => {
+  let waited = 0, long = 0;
+  for (const detour of [false, true]) for (const gapMin of [2, 3, 4]) {
+    (AIRPORTS as Record<string, AirportDef>).lane = oneLane(detour);
+    try {
+      const flights = [0, 1, 2, 3].flatMap((i) => [{ callsign: `D-E${"ABCD"[i]}XQ`, airline: "x", typeId: ["SEP", "UL", "SEPL"][i % 3]!, kind: "dep" as const, atMin: i * gapMin, standId: `S${i + 1}` }, { callsign: `D-E${"EFGH"[i]}XQ`, airline: "x", typeId: ["SEPL", "SEP", "UL"][i % 3]!, kind: "arr" as const, atMin: i * gapMin, entryFix: "GLADBECK" }]);
+      const world = new World({ id: "lane", name: "Lane", airportId: "lane", startClockMin: 660, durationMin: 60, runwayId: "26", wind: { dirDeg: 265, speedKt: 6 }, maxAircraft: 10, targetMovements: 8, flights }, { mode: "standard", safetyMode: "guarded" });
+      play(world, () => {
+        for (const ac of world.aircraftList()) { if (ac.blockedBy?.includes("entgegenkommen")) waited++; if (ac.phase === "taxi_out" && ac.route?.nodes?.some((node) => node.id === "U1")) long++; }
+      });
+      assert.equal(world.score.landings + world.score.takeoffs, 8, `Abstand ${gapMin} min, Umweg ${detour}: ${world.aircraftList().map((ac) => `${ac.callsign} ${ac.phase} ${ac.blockedBy ?? ""}`).join(", ")}`);
+      assert(!world.aircraftList().some((ac) => ac.phase === "taxi_in" || ac.phase === "taxi_out"));
+    } finally { delete (AIRPORTS as Record<string, AirportDef>).lane; }
+  }
+  assert(waited > 0, "niemand hat gewartet"); assert(long > 0, "niemand nahm den freien Umweg");
 });
 
 console.log(`\n${passed} Prüfungen zu gemeldeten Fehlern bestanden`);

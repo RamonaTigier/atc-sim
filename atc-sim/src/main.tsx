@@ -7,6 +7,7 @@ import "./ui/themes.css";
 import "./styles.css";
 import "./ui/experience.css";
 import "./ui/visual.css";
+import "./ui/strips.css";
 import "./ui/menu.css";
 import "./ui/accessibility.css";
 

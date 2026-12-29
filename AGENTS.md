@@ -17,6 +17,11 @@
 - Eigene Grafiken, Musik, Klänge und Schichten von CAMASS gehören nach `atc-sim/src/content/` und in die Tabelle in `src/content/LICENSE.md`: alle Rechte vorbehalten, nicht MIT. Code, der nur Inhalte lädt, bleibt außerhalb. Name „Final Vector“ und Logo gehören ebenfalls CAMASS. `radio:test` prüft die Tabelle.
 - `edld.json` und `edld.profile.json` enthalten Daten aus OpenStreetMap und stehen unter der ODbL 1.0, der Code unter MIT. Quelle und Lizenz gehören in `AirportDef.source`, `LICENSE`, `src/data/airports/LICENSE.md` und auf den Bildschirm (`DataSource` in Auswahl, Optionen und 3D-Ansicht). `npm run airfield:test` prüft das.
 - Keine Namen von Firmen oder Vereinen, keine Adressen und Telefonnummern ins Repository. OSM-Exporte enthalten solche Angaben, deshalb nie den Export selbst ablegen.
+- Bei jeder neuen Datenquelle, die mit dem Spiel ausgeliefert oder ins Repository gelegt wird, vorher die Lizenz prüfen und die Hinweise im selben Schritt nachziehen: `LICENSE`, `src/data/airports/LICENSE.md`, Credits und Quellenangabe im Spiel.
+  - Kommt die Umgebung aus den Spieldateien (FEA-005), gehört sie zum Repository: Den Satz in `src/data/airports/LICENSE.md`, dass sie nicht dazugehört, anpassen.
+  - Höhendaten (FEA-014) brauchen einen eigenen Quellenhinweis.
+  - ODbL- und openAIP-Daten nie in dieselbe Datei.
+  - Ins Repository nur bereinigte Daten ohne Namen, Adressen und Telefonnummern, nie den Rohexport.
 - `npm run airport:fetch -- --icao <code>` holt Daten nach `atc-sim-json/` neben dem Repository. `scripts/airport-sources.ts` ist die reine Umwandlung und lässt nur Angaben aus `KEEP` durch, neue Felder dort bewusst eintragen. OurAirports (gemeinfrei) und OpenStreetMap (ODbL) bleiben in getrennten Dateien.
 - Pisten aus der Karte immer über `runwayPieces` aus `scripts/airport-sources.ts` lesen, nie nur nach `ref` suchen. OpenStreetMap teilt sie oft, und die Endstücke tragen keine Nummer.
 - Wer erzeugte Dateien ersetzt, nutzt `confirmOverwrite` und `backup` aus `scripts/overwrite.ts`. Ohne Tastatur bricht das Skript ab, nur `--overwrite` erlaubt es.

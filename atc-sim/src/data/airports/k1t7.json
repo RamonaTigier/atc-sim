@@ -10,6 +10,8 @@
   "id": "k1t7",
   "icao": "K1T7",
   "name": "Kestrel Airpark",
+  "country": "US",
+  "region": "US-TX",
   "elevationM": 386,
   "size": "airfield",
   "radio": {"service":"info","callName":"Kestrel Unicom","language":"en-US","stations":[{"id":"UNICOM","mhz":122.975,"roles":["INFO"]}]},

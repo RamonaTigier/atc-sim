@@ -2,7 +2,9 @@ import { AIRPORTS, CLASSIC, REAL_AIRPORTS, getAirport, type AirportId } from "..
 import { T } from "../i18n";
 import { AIRLINES, ARRIVAL_ENTRIES, CHALLENGE_ID, CHALLENGE_VERSION, challengeSeedHash, createChallenge, normalizeChallengeSeed } from "./challenge";
 import { hasLiveSight, isLiveCode, packLive, unpackLive, type LiveWeather } from "./live-weather";
+import { getType } from "../data/aircraft-types";
 import { windRestriction } from "./operations";
+import { registrar } from "./registrations";
 import { Rng } from "./rng";
 import { fieldStatus, isUnattended } from "./rules";
 import { CLEAR_M, REDUCED_M } from "./sky";
@@ -14,7 +16,7 @@ import type { FlightPlanDef, LevelDef, SkyFrame } from "./types";
  */
 export const SCENARIO_ID = "own-scenario";
 /** Change this when the generator changes: saved shifts and best results belong to one set of rules. */
-export const SCENARIO_VERSION = 1;
+export const SCENARIO_VERSION = 2;
 
 export const TRAFFIC = ["low", "normal", "high"] as const;
 export type Traffic = typeof TRAFFIC[number];
@@ -34,15 +36,13 @@ export const DEFAULT_SCENARIO: ScenarioConfig = { airport: REAL_AIRPORTS[0]!, st
 const TYPES: Record<AirportId, readonly string[]> = { kestrel: ["AT72", "A320", "B77W"], edld: ["UL", "SEP", "MEP"], k1t7: ["UL", "SEP", "MEP"] };
 /** Runways with complete arrival and taxi routes */
 const RUNWAYS: Record<AirportId, readonly string[]> = { kestrel: ["27"], edld: ["26", "08"], k1t7: ["31", "13"] };
-/** Traffic of the airfields: letters a pilot hears, stands that never block each other, and where flights come from per runway */
-interface FieldTraffic { registration: (rng: Rng, typeId: string) => string; stands: readonly string[]; runways: Record<string, { main: string; side: string; straightIn: string; final: string }> }
-const letters = (rng: Rng, count: number) => Array.from({ length: count }, () => rng.pick([..."HKNQTWXY"])).join("");
+/** Traffic of the airfields: stands that never block each other, and where flights come from per runway */
+interface FieldTraffic { stands: readonly string[]; runways: Record<string, { main: string; side: string; straightIn: string; final: string }> }
 const FIELDS: Partial<Record<AirportId, FieldTraffic>> = {
   // W2 stays empty, because its only way out leads past W1.
-  edld: { stands: ["P1", "P2", "P3", "P4", "P5", "W1"], registration: (rng, typeId) => `D-${typeId === "UL" ? "M" : typeId === "MEP" ? "G" : "E"}${letters(rng, 3)}`,
+  edld: { stands: ["P1", "P2", "P3", "P4", "P5", "W1"],
     runways: { 26: { main: "DINSLAKEN", side: "BOTTROP", straightIn: "GLADBECK", final: "F26" }, "08": { main: "GLADBECK", side: "BOTTROP", straightIn: "DINSLAKEN", final: "F08" } } },
-  // As in America: never a zero in front, at most five characters after the N.
-  k1t7: { stands: ["W1", "W2", "W3", "W4", "W5", "W6"], registration: (rng) => `N${rng.int(100, 999)}${letters(rng, 2)}`,
+  k1t7: { stands: ["W1", "W2", "W3", "W4", "W5", "W6"],
     runways: { 13: { main: "CANYON", side: "WIMBERLEY", straightIn: "SISTERDALE", final: "F13" }, 31: { main: "BLANCO", side: "WIMBERLEY", straightIn: "BRACKEN", final: "F31" } } },
 };
 
@@ -131,9 +131,9 @@ function airliners(config: ScenarioConfig, rng: Rng): FlightPlanDef[] {
 /** Small aircraft at an airfield: circuits from both sides, twins straight in. */
 function smallAircraft(config: ScenarioConfig, runwayId: string, rng: Rng): FlightPlanDef[] {
   const [arrivals, departures, gap] = { low: [4, 3, 4], normal: [6, 5, 2.9], high: [8, 6, 2.2] }[config.traffic] as [number, number, number];
-  const step = gap * (config.sight === "haze" || config.sight === "clearing" ? 1.2 : 1), { stands: all, registration: draw, runways } = FIELDS[config.airport]!, from = runways[runwayId]!, stands = shuffled(rng, all), used = new Set<string>(), flights: FlightPlanDef[] = [];
-  const registration = (typeId: string) => { for (;;) { const text = draw(rng, typeId); if (/[QXY]/.test(text) && !used.has(text)) { used.add(text); return text; } } };
-  const add = (kind: "arr" | "dep", typeId: string, atMin: number, where: Partial<FlightPlanDef>) => { const callsign = registration(typeId); flights.push({ callsign, airline: callsign, typeId, kind, atMin, ...where }); };
+  const step = gap * (config.sight === "haze" || config.sight === "clearing" ? 1.2 : 1), { stands: all, runways } = FIELDS[config.airport]!, from = runways[runwayId]!, stands = shuffled(rng, all), flights: FlightPlanDef[] = [];
+  const registration = registrar(rng, getAirport(config.airport).country === "US" ? "US" : "DE");
+  const add = (kind: "arr" | "dep", typeId: string, atMin: number, where: Partial<FlightPlanDef>) => { const callsign = registration(getType(typeId)); flights.push({ callsign, airline: callsign, typeId, kind, atMin, ...where }); };
   const twin = config.traffic === "low" ? -1 : rng.int(2, arrivals - 2);
   for (let i = 0; i < arrivals; i++) {
     const atMin = minute(rng, i * step, 8);
@@ -151,7 +151,7 @@ export function createScenario(wanted: ScenarioConfig): LevelDef & { seed: strin
 }
 
 /** Change this when the seeds of the airfields should give other shifts. */
-export const FIELD_SEED_VERSION = 1;
+export const FIELD_SEED_VERSION = 2;
 export const seedLevelId = (airport: AirportId): string => airport === CLASSIC ? CHALLENGE_ID : `seed-${airport}`;
 /** Airport of a seed shift, or nothing if the id belongs to another kind of shift */
 export const seedAirport = (id: string): AirportId | undefined => (Object.keys(AIRPORTS) as AirportId[]).find((airport) => seedLevelId(airport) === id);

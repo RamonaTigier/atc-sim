@@ -43,6 +43,9 @@ export function swing(course: number, hdg: number, seconds: number, turning: boo
   return course + Math.max(-SWING_DEG * seconds, Math.min(SWING_DEG * seconds, off * (1 - Math.exp(-seconds / SWING_SEC))));
 }
 
+/** The ring on the ground helps to find a small aircraft from afar. Nobody needs it while following one or standing close by. */
+export const needsRing = (view: ViewMode, distanceM: number, lengthM: number): boolean => view !== "follow" && distanceM > Math.max(150, lengthM * 14);
+
 /** Where the camera hears from: scene coordinates, height above the field, direction to its right. */
 export interface Listener { x: number; z: number; height: number; rightX: number; rightZ: number; followId: string | null }
 
@@ -74,6 +77,7 @@ export class Scene3D {
   private lastFollowId: string | null = null;
   /** Chase view turns with the aircraft */
   turning = true;
+  private courseAt = 0;
   private course = 0;
   private world: World;
   private disposed = false;
@@ -473,7 +477,9 @@ export class Scene3D {
         this.controls.target.copy(p);
         this.camera.position.add(delta);
         // Swing around the aircraft by as much as it has turned. The angle and distance the player has chosen stay.
-        const course = swing(this.course, pose.hdg, Math.min(.1, dtReal), this.turning), turned = (this.course - course) * Math.PI / 180; this.course = this.turning ? course : pose.hdg;
+        // Counted in game time: at four times the speed a circling glider turns four times as fast, and the camera with it.
+        const passed = Math.max(Math.min(.1, dtReal), Math.min(.4, world.time - this.courseAt)); this.courseAt = world.time;
+        const course = swing(this.course, pose.hdg, passed, this.turning), turned = (this.course - course) * Math.PI / 180; this.course = this.turning ? course : pose.hdg;
         if (turned) this.camera.position.sub(p).applyAxisAngle(new THREE.Vector3(0, 1, 0), turned).add(p);
       }
     } else if (view === "follow" && !this.followId && this.lastFollowId) {
@@ -481,7 +487,7 @@ export class Scene3D {
     }
 
     const selectedAc = selected ? world.find(selected) : null;
-    this.halo.visible = !!selectedAc && selectedAc.altM - world.idx.def.elevationM < 5;
+    this.halo.visible = !!selectedAc && selectedAc.altM - world.idx.def.elevationM < 5 && needsRing(view, this.camera.position.distanceTo(this.tmp.set(wx(this.shown(selectedAc).x), 0, wz(this.shown(selectedAc).y))), selectedAc.lengthM);
     if (selectedAc) { const pose = this.shown(selectedAc); this.halo.position.set(pose.x, .35, -pose.y); this.halo.scale.setScalar(Math.max(selectedAc.lengthM < 15 ? .45 : .85, selectedAc.lengthM / 40)); }
     if (this.sun && this.shadows) {
       const local = selectedAc && selectedAc.altM - world.idx.def.elevationM < 150;
@@ -498,7 +504,7 @@ export class Scene3D {
       if (selected !== this.gazedSelection) { this.gazedSelection = selected; this.gazeId = selected; }
       if (this.gazeId) this.gaze(1 - Math.exp(-dtReal * 5));
     }
-    this.gliderField?.update(world, (ac) => { const mesh = this.meshes.get(ac.id); return mesh ? mesh.localToWorld(HOOK.clone()) : null; });
+    this.gliderField?.update(world, (ac) => { const mesh = this.meshes.get(ac.id); return mesh ? mesh.localToWorld(HOOK.clone()) : null; }, ahead);
     this.forest?.update(this.camera.position);
     const sky = this.weather.update(world, this.camera, this.scene.fog as THREE.Fog), look = LIGHT_LOOKS[this.period];
     if (this.sun) this.sun.intensity = look.sunlight * (1 - .72 * Math.min(1, Math.max(sky.murk + sky.rain * .5, sky.overcast * .75)));
