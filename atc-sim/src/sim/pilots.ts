@@ -3,7 +3,7 @@ import { executeCommand } from "./commands";
 import type { SimEnv } from "./env";
 import { getType } from "../data/aircraft-types";
 import { apronOf, pushbackNose } from "./ground";
-import { departureWindowEstimates, fogStack, groundSpeedFor, runwayTraffic, wakeRemaining, landingBrake } from "./runway";
+import { departureWindowEstimates, fogStack, groundSpeedFor, runwayTraffic, wakeRemaining, landingBrake, rollProblem } from "./runway";
 import type { Aircraft, Controller } from "./types";
 import { angleDiff, ft, kt } from "./units";
 import { bearing, fromBearing } from "./vec";
@@ -56,7 +56,7 @@ function landingETA(env: SimEnv, ac: Aircraft): number {
 }
 /** Seconds the one in front needs on the runway: braking, rolling to the first exit it can take, turning off */
 function rolloutSec(env: SimEnv, leader: Aircraft): number {
-  const touchdown = groundSpeedFor(env, kt(getType(leader.typeId).vappKt)), brake = landingBrake(leader.typeId) ?? 2.2, exit = pickExit(env.idx, 250, touchdown, brake) ?? env.idx.exitsByDistance.at(-1)!;
+  const touchdown = groundSpeedFor(env, kt(getType(leader.typeId).vappKt)), brake = landingBrake(env, leader), exit = pickExit(env.idx, 250, touchdown, brake) ?? env.idx.exitsByDistance.at(-1)!;
   const braking = Math.max(0, touchdown ** 2 - kt(30) ** 2) / (2 * brake); return Math.max(0, touchdown - kt(30)) / brake + Math.max(0, exit.atM - 250 - braking) / kt(24) + 12;
 }
 /** A little air after that until the next touchdown */
@@ -206,6 +206,8 @@ function fly(ac: Aircraft, env: SimEnv): void {
   const wait = (seconds: number) => { pilot.waitUntil = env.time + seconds; };
   switch (ac.phase) {
     case "parked":
+      // First everybody gets in, then the pilot calls.
+      if (ac.turnaround) return;
       if (ac.kind !== "dep" || !asked(ac, env, R.radio.requestTaxi(ac.standId)) || getType(ac.typeId).light && !laneClear(ac, env)) return;
       // Whoever knows how bad it is waits on the apron. The others find out at the holding point.
       ac.blockedBy = pilot.informed && tooFoggy(ac, env) ? T.ground.sight : null; if (ac.blockedBy) return;
@@ -216,7 +218,7 @@ function fly(ac: Aircraft, env: SimEnv): void {
       return;
     case "hold_short": {
       // The yellow light means a cable may be in the air.
-      ac.blockedBy = env.gliders?.lightOn ? T.ground.warningLight : env.visitors?.airClosed ? T.ground.jumpers : tooFoggy(ac, env) ? T.ground.sight : null; if (ac.blockedBy) return;
+      ac.blockedBy = env.gliders?.lightOn ? T.ground.warningLight : env.visitors?.airClosed ? T.ground.jumpers : tooFoggy(ac, env) ? T.ground.sight : rollProblem(env, ac) ?? null; if (ac.blockedBy) return;
       // A glider about to land on the strip next to the runway cannot go around.
       const glider = env.gliders?.landing(env); if (glider) { ac.blockedBy = T.ground.waitClear(glider.callsign); return; }
       if (!runwayClear(ac, env) || wakeRemaining(env, ac) > 0) return;

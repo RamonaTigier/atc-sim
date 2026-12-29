@@ -1,7 +1,7 @@
 import { AIRPORTS, CLASSIC, REAL_AIRPORTS, getAirport, type AirportId } from "../data/airports";
 import { T } from "../i18n";
 import { AIRLINES, ARRIVAL_ENTRIES, CHALLENGE_ID, CHALLENGE_VERSION, challengeSeedHash, createChallenge, normalizeChallengeSeed } from "./challenge";
-import { hasLiveSight, packLive, unpackLive, type LiveWeather } from "./live-weather";
+import { hasLiveSight, isLiveCode, packLive, unpackLive, type LiveWeather } from "./live-weather";
 import { windRestriction } from "./operations";
 import { Rng } from "./rng";
 import { fieldStatus, isUnattended } from "./rules";
@@ -78,13 +78,13 @@ export function playable(config: ScenarioConfig): ScenarioConfig {
 }
 
 /** Short code that holds the whole mix. It stays below the 40 characters a seed may have. Example: "EDLD-0930-N-225-08-CLEAR-0001". Real weather has its own wind and an L with the rest of the measurement: "EDLD-0930-N-230-10-L2K9QZ1MCH-0001". */
-export const scenarioCode = (c: ScenarioConfig): string => [c.airport, `${String(Math.floor(c.startClockMin / 60)).padStart(2, "0")}${String(c.startClockMin % 60).padStart(2, "0")}`, c.traffic[0], String(c.live?.dirDeg ?? c.windDirDeg).padStart(3, "0"), String(c.live?.windKt ?? c.windKt).padStart(2, "0"), c.live ? `l${packLive(c.live)}` : c.sight, String(c.variant).padStart(4, "0")].join("-").toUpperCase();
+export const scenarioCode = (c: ScenarioConfig): string => [c.airport, `${String(Math.floor(c.startClockMin / 60)).padStart(2, "0")}${String(c.startClockMin % 60).padStart(2, "0")}`, c.traffic[0], String(c.live?.dirDeg ?? c.windDirDeg).padStart(3, "0"), String(c.live?.windKt ?? c.windKt).padStart(2, "0"), c.live ? packLive(c.live) : c.sight, String(c.variant).padStart(4, "0")].join("-").toUpperCase();
 export function parseScenario(code: string | null | undefined): ScenarioConfig | null {
   const parts = (code ?? "").trim().toLowerCase().split("-"); if (parts.length !== 7) return null;
   const [airport, clock, traffic, dir, speed, sight, variant] = parts as [string, string, string, string, string, string, string];
   const config = { airport: airport as AirportId, startClockMin: Number(clock.slice(0, 2)) * 60 + Number(clock.slice(2)), traffic: TRAFFIC.find((item) => item[0] === traffic)!, windDirDeg: Number(dir), windKt: Number(speed), sight: sight as Sight, variant: Number(variant) };
-  if (sight.startsWith("l")) {
-    const live = Object.hasOwn(AIRPORTS, airport) && config.traffic && /^\d{4}$/.test(variant) && startTimes(config.airport).includes(config.startClockMin) ? unpackLive(sight.slice(1), config.windDirDeg, config.windKt) : null;
+  if (isLiveCode(sight)) {
+    const live = Object.hasOwn(AIRPORTS, airport) && config.traffic && /^\d{4}$/.test(variant) && startTimes(config.airport).includes(config.startClockMin) ? unpackLive(sight, config.windDirDeg, config.windKt) : null;
     return live && !liveProblem(config.airport, live) ? playable({ ...config, live }) : null;
   }
   return Object.hasOwn(AIRPORTS, airport) && config.traffic && SIGHTS.includes(config.sight) && WIND_DIRECTIONS.includes(config.windDirDeg as 0) && WIND_SPEEDS.includes(config.windKt as 3)
@@ -178,7 +178,7 @@ function compose(config: ScenarioConfig, rng: Rng): Omit<LevelDef, "id" | "name"
   const uninvited = outside.filter((_, i) => i % 4 === 2), ppr = outside.filter((flight) => !uninvited.includes(flight)).map((flight) => flight.callsign), sky = live ? live.visibilityM < CLEAR_M || live.rain ? [{ atMin: 0, visibilityM: live.visibilityM, rain: live.rain }] : [] : skyOf(config.sight, rng);
   return {
     airportId: config.airport, startClockMin: config.startClockMin, durationMin: DURATION_MIN, typicalMin: Math.round(flights.at(-1)!.atMin + 13), runwayId,
-    wind: live ? { dirDeg: live.dirDeg, speedKt: live.windKt, ...(live.gustKt && { gustKt: live.gustKt }) } : { dirDeg: config.windDirDeg, speedKt: config.windKt }, ...(live && { clouds: live.clouds, measuredAt: live.measuredAt }), maxAircraft: 12, targetMovements: Math.max(1, Math.floor((flights.length - uninvited.length) * .9)),
+    wind: live ? { dirDeg: live.dirDeg, speedKt: live.windKt, ...(live.gustKt && { gustKt: live.gustKt }) } : { dirDeg: config.windDirDeg, speedKt: config.windKt }, ...(live && { clouds: live.clouds, measuredAt: live.measuredAt, ...(live.temperatureC !== undefined && { temperatureC: live.temperatureC }) }), maxAircraft: 12, targetMovements: Math.max(1, Math.floor((flights.length - uninvited.length) * .9)),
     ...(sky.length && { sky }), ...(ppr.length && { ppr }), flights,
   };
 }

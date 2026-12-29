@@ -38,6 +38,7 @@ The original MIT License and copyright notices are retained.
 - **Operational events**: runway inspections and gusts are announced. Inspections can be moved into a traffic gap. Crosswind limits depend on runway direction and aircraft type.
 - **Two real airfields**: Kestrel Airpark in Texas (K1T7), a residential airpark with hangars along the taxiway, and Schwarze Heide (EDLD) with its buildings, operations on 08 and 26, a traffic circuit, light aircraft, winch-launched gliders, helicopters and parachutists. Opening hours, prior permission and noise abatement matter.
 - **Your own scenario**: in the open sector you set airport, time, traffic, wind and visibility yourself. The same code gives the same schedule.
+- **Loads and runway length**: passengers, freight, mail and fuel are drawn for every flight. Weight, temperature, wind and surface decide how much runway an aircraft needs. Boarding may be quick or slow.
 - **Credits**: the main menu lists all people, services and licenses.
 - **Current weather**: Your own scenario can use the latest measurement near the airfield. The game asks the weather service for it, which sees your IP address like any website.
 - **Kestrel Classic**: the fictional airport of the original game has its own menu entry with its lessons and shifts.

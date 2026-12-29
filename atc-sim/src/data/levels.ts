@@ -10,6 +10,7 @@ interface FlightSpec {
   kind: "arr" | "dep";
   atMin: number;
   standId?: string;
+  promptBoarding?: boolean;
 }
 
 const f = (spec: FlightSpec): FlightPlanDef => ({
@@ -19,6 +20,7 @@ const f = (spec: FlightSpec): FlightPlanDef => ({
   kind: spec.kind,
   atMin: spec.atMin,
   standId: spec.standId,
+  ...(spec.promptBoarding && { promptBoarding: true }),
 });
 
 /** Lesson with a single aircraft: descend, clear the approach, land */
@@ -130,8 +132,8 @@ const OPERATIONS: LevelDef = {
   flights: [
     f({ callsign: "OPS201", airline: "Aurora Air", typeId: "A320", kind: "dep", atMin: 0, standId: "S4" }),
     f({ callsign: "OPS302", airline: "Skyline Air", typeId: "E190", kind: "arr", atMin: 1 }),
-    f({ callsign: "OPS203", airline: "Nordic Air", typeId: "B738", kind: "dep", atMin: 4, standId: "S2" }),
-    f({ callsign: "OPS204", airline: "Breeze Air", typeId: "AT72", kind: "dep", atMin: 6.5, standId: "S5" }),
+    f({ callsign: "OPS203", airline: "Nordic Air", typeId: "B738", kind: "dep", atMin: 4, standId: "S2", promptBoarding: true }),
+    f({ callsign: "OPS204", airline: "Breeze Air", typeId: "AT72", kind: "dep", atMin: 6.5, standId: "S5", promptBoarding: true }),
     f({ callsign: "OPS305", airline: "Northwind", typeId: "A320", kind: "arr", atMin: 9 }),
     f({ callsign: "OPS206", airline: "Aurora Air", typeId: "B77W", kind: "dep", atMin: 12, standId: "S1" }),
     f({ callsign: "OPS307", airline: "Breeze Air", typeId: "AT72", kind: "arr", atMin: 16 }),

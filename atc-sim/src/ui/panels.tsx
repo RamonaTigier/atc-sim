@@ -4,7 +4,9 @@ import { fmtAlt, fmtClock, fmtDist, fmtHdg, fmtSpd, phaseLabel } from "../format
 import { distanceToThreshold } from "../sim/airport";
 import { arrivalETA, attentionFor, predictConflicts } from "../sim/awareness";
 import { improvesAt, landingMinimumM, LOW_M, PATIENCE_SEC, sightStage, VFR_M, weatherAt } from "../sim/sky";
-import { sightRules, wakeRemaining } from "../sim/runway";
+import { conditionsFor, departureWindowEstimates, sightRules, wakeRemaining } from "../sim/runway";
+import { payloadKg } from "../sim/load";
+import { isWet, landingRollM, takeoffRollM } from "../sim/performance";
 import type { Aircraft, Command, CommandOption, SimState } from "../sim/types";
 import { unseenTraffic } from "../sim/commands";
 import { landingRule, trainingRule } from "../sim/rules";
@@ -123,6 +125,7 @@ export function guidanceFor(ac: Aircraft, world: World): string {
     if (wants === "drop") return T.guide.drop(dropSec(count), world.visitors!.inTheWay(world)?.callsign, others(["hold_short"]), others(["taxi_out", "taxi_ready"]));
     return ac.blockedBy ? T.guide.blocked(ac.blockedBy) : kind === "heli" ? wants ? wants === "depart" ? T.guide.heliDepart : T.guide.heliRequest : T.guide.heli : stage === "cleared" ? T.guide.dropCleared : T.guide.jump;
   }
+  if (ac.kind === "dep" && ac.turnaround) return T.guide.boarding;
   if (ac.pilot?.diverting) return T.guide.diverting;
   if (ac.blockedBy === T.ground.sight) return T.guide.waitingSight(better(world, landingMinimumM(ac.typeId)));
   if (ac.pilot?.question && ac.pilot.requestedAt !== null && !ac.pilot.informed && !ac.pilot.missed) {
@@ -157,6 +160,25 @@ export function guidanceFor(ac: Aircraft, world: World): string {
   }
 }
 
+/** "1,8 t", or kilograms for small aircraft */
+const fmtMass = (kg: number, light: boolean) => light ? `${kg} kg` : `${T.common.decimal(kg / 1000)} t`;
+/** What is on board and what it does to the ground roll */
+function LoadLine({ ac, world }: { ac: Aircraft; world: World }) {
+  const { load } = ac; if (!load) return null;
+  const type = getType(ac.typeId), small = !type.load?.landingKg, conditions = conditionsFor(world, ac), wet = isWet(conditions.rain), arriving = ac.kind === "arr", rolls = !!type.takeoffRollM && !ac.visitor;
+  const over = arriving ? ac.scored.landed : ac.scored.departed, rollM = rolls && !over ? Math.round((arriving ? landingRollM(ac.typeId, conditions) : takeoffRollM(ac.typeId, conditions)) / 10) * 10 : 0;
+  const item = (label: string, title: string, value: string) => <span title={title}><i>{label}</i> <b>{value}</b></span>;
+  return <div className="strip-load">
+    {item(T.strip.pax, T.strip.paxTitle, `${load.pax}/${load.seats}`)}
+    {!!type.load?.freightKg && item(T.strip.freight, T.strip.freightTitle, fmtMass(load.freightKg, small))}
+    {!!type.load?.mailKg && item(T.strip.mail, T.strip.mailTitle, fmtMass(load.mailKg, small))}
+    {item(T.strip.payload, T.strip.payloadTitle, fmtMass(payloadKg(load), small))}
+    {item(!rolls ? T.strip.mass : arriving ? T.strip.massLanding : T.strip.massTakeoff, `${Math.round(load.massKg / type.load!.maxKg * 100)} %`, fmtMass(load.massKg, small))}
+    {rollM > 0 && item(arriving ? T.strip.rollLanding : T.strip.rollTakeoff, T.strip.rollTitle(conditions.temperatureC, wet), `${rollM} m`)}
+    {ac.turnaround && <em>{T.strip[ac.turnaround.stage](fmtDuration(Math.max(0, ac.turnaround.endsAt - world.time)))}</em>}
+  </div>;
+}
+
 export function CommandStrip({ ac, world, options, onCmd, onPlanRoute }: { ac: Aircraft; world: World; options: CommandOption[]; onCmd: (cmd: Command) => void; onPlanRoute: () => void }) {
   const [expanded, setExpanded] = useState(false);
   useEffect(() => setExpanded(false), [ac.id]);
@@ -167,10 +189,12 @@ export function CommandStrip({ ac, world, options, onCmd, onPlanRoute }: { ac: A
   const warning = options.find((option) => option.warning)?.warning;
   const pending = ac.pendingClearance;
   const delay = Math.max(0, world.time - ac.scheduledMovementAt);
-  const showOpportunity = ac.kind === "dep" && (ac.phase === "hold_short" || ac.phase === "lineup");
-  return <div className="strip"><div className="strip-info"><div className="strip-head"><b>{ac.callsign}</b><span>{ac.typeId} · {ac.controller === "DEP" ? "DEP" : world.idx.radio.station(ac.controller, { standId: ac.standId })?.id ?? ac.controller}</span><span className="phase">{phaseLabel(ac)}</span></div><div className="strip-metrics"><Metric label={T.strip.altitude} value={fmtAlt(ac.altM)} /><Metric label={T.strip.speed} value={`${fmtSpd(ac.gs)}kt`} /><Metric label={T.strip.heading} value={fmtHdg(ac.hdg)} /><Metric label={T.strip.distance} value={fmtDist(distanceToThreshold(world.idx, ac.pos))} /></div></div>
+  // Where nobody gives clearances there is nothing to weigh up, only traffic to know about.
+  const atRunway = ac.kind === "dep" && ["hold_short", "lineup"].includes(ac.phase), info = world.idx.radio.service === "info", next = info && atRunway ? departureWindowEstimates(world, ac).sort((a, b) => a.arrivalInSec - b.arrivalInSec)[0] : undefined;
+  const showOpportunity = !info && ac.kind === "dep" && (ac.phase === "hold_short" || ac.phase === "lineup");
+  return <div className="strip"><div className="strip-info"><div className="strip-head"><b>{ac.callsign}</b><span>{ac.typeId} · {ac.controller === "DEP" ? "DEP" : world.idx.radio.station(ac.controller, { standId: ac.standId })?.id ?? ac.controller}</span><span className="phase">{phaseLabel(ac)}</span></div><div className="strip-metrics"><Metric label={T.strip.altitude} value={fmtAlt(ac.altM)} /><Metric label={T.strip.speed} value={`${fmtSpd(ac.gs)}kt`} /><Metric label={T.strip.heading} value={fmtHdg(ac.hdg)} /><Metric label={T.strip.distance} value={fmtDist(distanceToThreshold(world.idx, ac.pos))} /></div></div><LoadLine ac={ac} world={world} />
     {!ac.glider && !ac.visitor && <div className="command-workflow"><FlightSteps ac={ac} world={world} /><span className={`flight-delay ${delay > 60 ? "late" : ""}`}>{ac.scored.departed || ac.scored.landed ? T.strip.done : delay > 0 ? T.strip.late(fmtDuration(delay)) : T.strip.target(fmtClock(world.level.startClockMin + ac.scheduledMovementAt / 60))}</span></div>}
-    {pending ? <div className="clearance-progress" role="status"><b>{world.time < pending.startsAt ? T.strip.waitChannel : world.time < pending.readbackAt ? T.strip.controller : T.strip.readback} · {T.strip.confirmIn(Math.ceil(pending.commitAt - world.time))}</b><span>{T.strip.effective(pending.radio)}</span><progress max={pending.commitAt - pending.startsAt} value={Math.max(0, world.time - pending.startsAt)} /></div> : showOpportunity ? <DepartureOpportunity ac={ac} world={world} /> : <div className={`guidance ${blocked ? "blocked" : warning ? "warning" : ""}`}>{blocked?.disabledReason ?? (warning ? T.strip.risk(warning) : guidanceFor(ac, world))}</div>}
+    {pending ? <div className="clearance-progress" role="status"><b>{world.time < pending.startsAt ? T.strip.waitChannel : world.time < pending.readbackAt ? T.strip.controller : T.strip.readback} · {T.strip.confirmIn(Math.ceil(pending.commitAt - world.time))}</b><span>{T.strip.effective(pending.radio)}</span><progress max={pending.commitAt - pending.startsAt} value={Math.max(0, world.time - pending.startsAt)} /></div> : showOpportunity ? <DepartureOpportunity ac={ac} world={world} /> : <div className={`guidance ${blocked ? "blocked" : warning ? "warning" : ""}`}>{blocked?.disabledReason ?? (warning ? T.strip.risk(warning) : guidanceFor(ac, world))}{info && atRunway && <span className="next-landing"> {next ? T.window.nextLanding(next.callsign, fmtDuration(next.arrivalInSec)) : T.window.noLanding}</span>}</div>}
     {ac.pendingHandoff && <div className="handoff-pending" role="status">{T.strip.handoff(ac.pendingHandoff.controller)}</div>}
     <div className="strip-cmds">{recommended && <button title={recommended.warning} className={`cmd primary recommended-command ${recommended.warning ? "warning" : ""}`} onClick={() => onCmd(recommended.command)}><kbd>{keyLabel("clearance")}</kbd>{recommended.warning ? "⚠ " : ""}{recommended.label}</button>}{options.length === 0 && !ac.glider && !ac.visitor && <span className="none">{T.strip.executing}</span>}{[...groups].map(([group, list]) => <div key={group} className="cmd-group"><span className="gname">{group}</span>{list.map((option) => <button key={option.key} disabled={!!option.disabledReason} title={option.disabledReason ?? option.warning} className={`cmd ${option.tone ?? ""} ${option.warning ? "warning" : ""}`} onClick={() => onCmd(option.command)}>{option.hotkey && <kbd>{keyLabel(RULING_KEYS[option.hotkey]!)}</kbd>}{option.warning ? "⚠ " : ""}{option.label}</button>)}</div>)}{ac.phase === "taxi_ready" && <button disabled={!!pending} className="cmd" onClick={onPlanRoute}>{T.strip.planRoute}</button>}{options.some((option) => (advanced.includes(option.group) || option.command.kind === "pushback") && option.key !== recommended?.key) && <button className={`cmd vector-toggle ${expanded ? "on" : ""}`} aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>{ac.phase === "parked" ? expanded ? T.strip.lessPushback : T.strip.otherPushback : expanded ? T.strip.lessVectors : T.strip.vectors}</button>}</div>
   </div>;
@@ -188,7 +212,7 @@ export function Operations({ world, snap, onPick, onPlan, onInspect, readOnly = 
     {world.visitors?.airClosed && <div className="warning-light" role="status"><i /> {T.status.jumpers}</div>}
     {world.unattended && <div className="warning-light" role="status"><i /> {T.status.unattended}</div>}
     <SightStatus world={world} />
-    <div className="weather"><span className="wind-arrow" style={{ transform: `rotate(${snap.weather.dirDeg + 180}deg)` }}>↑</span> {T.status.wind} {world.windDirDeg}° / {world.windKt}{snap.weather.gustKt! > world.windKt ? `G${snap.weather.gustKt}` : ""}kt · {T.status.crosswind(T.common.decimal(wind.crosswindKt))} · {T.status.remaining(Math.max(0, Math.ceil(world.level.durationMin - snap.time / 60)))}</div>
+    <div className="weather"><span className="wind-arrow" style={{ transform: `rotate(${snap.weather.dirDeg + 180}deg)` }}>↑</span> {T.status.wind} {world.windDirDeg}° / {world.windKt}{snap.weather.gustKt! > world.windKt ? `G${snap.weather.gustKt}` : ""}kt · {T.status.crosswind(T.common.decimal(wind.crosswindKt))} · {world.temperatureC} °C{isWet(weatherAt(world.level, world.time).rain) ? ` · ${T.status.wet}` : ""} · {T.status.remaining(Math.max(0, Math.ceil(world.level.durationMin - snap.time / 60)))}</div>
     <div className="plan-compact">{/* Pilots decide their own order where nobody controls. */ world.idx.radio.service === "control" && <button className="plan-open" onClick={onPlan}>{T.status.plan} <b>{snap.runwayPlan.length || "＋"}</b></button>}{snap.runwayPlan.slice(0, 2).map((entry) => <button key={entry.aircraftId} onClick={() => onPick(entry.aircraftId)}>{entry.position}. {entry.callsign} <span>{entry.kind === "arr" ? "↙" : "↗"}{entry.committed ? ` ${T.status.cleared}` : ""}</span></button>)}{world.level.seed && <span className="seed-label" title={T.status.seedTitle(world.level.seed)}>{T.status.seed} {world.level.seed}</span>}</div>
     {inbound.length > 0 && <div className="arrival-sequence"><span>{T.status.inbound}</span>{inbound.map(({ ac, eta }, i) => <button key={ac.id} onClick={() => onPick(ac.id)}><b>{i + 1}</b> {ac.callsign} <em>{Math.floor(eta! / 60)}:{String(Math.floor(eta! % 60)).padStart(2, "0")}</em></button>)}</div>}
     <OperationBoard world={world} snap={snap} onInspect={onInspect} readOnly={readOnly} focusToken={focusToken} />

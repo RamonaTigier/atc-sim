@@ -104,7 +104,7 @@ function arrivalClearanceSec(ac: Aircraft, env: SimEnv): number {
   const type = getType(ac.typeId);
   const along = ac.phase === "landing" ? Math.max(0, alongRunway(env.idx, ac.pos)) : 0;
   const speed = ac.phase === "landing" ? ac.gs : Math.min(kt(type.vappKt), kt(140));
-  const exit = env.idx.exitsByDistance.find((item) => item.node === ac.exitNodeId) ?? pickExit(env.idx, along, speed, landingBrake(ac.typeId)) ?? env.idx.exitsByDistance.at(-1)!;
+  const exit = env.idx.exitsByDistance.find((item) => item.node === ac.exitNodeId) ?? pickExit(env.idx, along, speed, landingBrake(env, ac)) ?? env.idx.exitsByDistance.at(-1)!;
   const distance = Math.max(0, exit.atM - along), minimum = kt(10), decel = 2.2;
   const brakingTime = Math.max(0, speed - minimum) / decel;
   const brakingDistance = Math.max(0, speed * speed - minimum * minimum) / (2 * decel);

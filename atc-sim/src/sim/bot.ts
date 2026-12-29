@@ -50,6 +50,12 @@ export function botTick(world: World): void {
 
     if (ac.phase === "arrival") {
       const hold = fogStack(world, ac); if (hold) { if (hold !== "wait") world.issue(ac.id, hold); continue; }
+      // After a go-around: wait in a hold until there is room on final, instead of being sent around again and again.
+      if (ac.missedApproachNotified && d < 26000) {
+        const close = list.some((other) => other.id !== ac.id && !other.airHolding && ["approach", "arrival"].includes(other.phase) && Math.abs(distanceToThreshold(world.idx, other.pos) - d) < (ac.airHolding ? 9000 : 6000) && Math.hypot(other.pos.x - ac.pos.x, other.pos.y - ac.pos.y) < 9000);
+        if (close) { if (!ac.airHolding) world.issue(ac.id, { kind: "holdAir" }); continue; }
+        if (ac.airHolding) { world.issue(ac.id, { kind: "direct", fix: world.idx.def.arrival.iafFix }); continue; }
+      }
       if (ac.targetGs > kt(225)) world.issue(ac.id, { kind: "speed", kt: 220 });
       else if (d < 26000 && alongRunway(world.idx, ac.pos) < -2500 && Math.abs(angleDiff(ac.hdg, world.idx.runway.hdg)) < 65) world.issue(ac.id, { kind: "approach", runwayId: world.idx.runway.id });
       continue;

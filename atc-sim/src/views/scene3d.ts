@@ -10,10 +10,11 @@ import { TICK } from "../sim/constants";
 import { angleDiff, toFt, toKt } from "../sim/units";
 import { AircraftLights } from "./aircraft-lights";
 import { WeatherModel } from "./weather-model";
-import { GliderModel } from "./glider-model";
+import { GliderModel, HOOK } from "./glider-model";
 import type { Surroundings } from "../data/surroundings";
 import { disposeModel } from "./model-tools";
 import { buildCountryside } from "./countryside";
+import { Forest, WoodMap } from "./forest";
 import { buildSurroundings, FADE_M } from "./surroundings-model";
 import { EnvironmentModel } from "./environment-model";
 import { LIGHT_LOOKS, lightPeriod, skyTexture, type LightPeriod } from "./lighting";
@@ -204,22 +205,26 @@ export class Scene3D {
   private tribute: THREE.Object3D | null = null;
   private surroundings: THREE.Group | null = null;
   private countryside: THREE.Group | null = null;
+  private forest: Forest | null = null;
 
   /** The map arrives later than the first picture, so the airport is built again without the drawn woods. */
   setSurroundings(data: Surroundings | null): void {
     const detailed = this.shadows && this.quality !== "low";
     for (const old of [this.surroundings, this.airportModel]) if (old) { this.scene.remove(old); disposeModel(old); }
-    this.surroundings = data ? buildSurroundings(data, this.period, detailed) : null; if (this.surroundings) this.scene.add(this.surroundings);
-    this.buildAirport(); if (this.towerModel) this.towerModel.visible = !this.seated;
+    const woods = new WoodMap(); this.surroundings = data ? buildSurroundings(data, this.period, detailed, woods) : null; if (this.surroundings) this.scene.add(this.surroundings);
+    this.buildAirport(woods); if (this.towerModel) this.towerModel.visible = !this.seated;
   }
 
-  private buildAirport(): void {
+  private buildAirport(woods = new WoodMap()): void {
     const detailed = this.shadows && this.quality !== "low";
     const airport = this.airportModel = this.small ? buildAirfieldModel(this.world.idx, this.period, detailed, !!this.surroundings) : buildAirportModel(this.world.idx, this.period, detailed);
     this.towerModel = airport.getObjectByName("tower") ?? null;
     // Behind the map, or behind the drawn groves without one, the land goes on.
     if (this.countryside) { this.scene.remove(this.countryside); disposeModel(this.countryside); this.countryside = null; }
-    if (this.small) this.scene.add(this.countryside = buildCountryside(this.period, detailed, ...(this.surroundings ? [FADE_M[0], FADE_M[1]] : [2_600, 4_200]) as [number, number]));
+    if (this.forest) { this.scene.remove(this.forest.root); this.forest.dispose(); this.forest = null; }
+    if (this.small) {
+      const [from, to] = this.surroundings ? FADE_M : [2_600, 4_200]; this.countryside = buildCountryside(from, to, woods); this.forest = new Forest(woods, detailed); this.scene.add(this.countryside, this.forest.root);
+    }
     this.halos = (airport.getObjectByName("lamp-halos") as THREE.Points | undefined)?.material as THREE.PointsMaterial ?? null;
     this.tribute = airport.getObjectByName(TRIBUTE) ?? null;
     this.scene.add(airport);
@@ -476,7 +481,8 @@ export class Scene3D {
       if (selected !== this.gazedSelection) { this.gazedSelection = selected; this.gazeId = selected; }
       if (this.gazeId) this.gaze(1 - Math.exp(-dtReal * 5));
     }
-    this.gliderField?.update(world, (ac) => this.shown(ac));
+    this.gliderField?.update(world, (ac) => { const mesh = this.meshes.get(ac.id); return mesh ? mesh.localToWorld(HOOK.clone()) : null; });
+    this.forest?.update(this.camera.position);
     const sky = this.weather.update(world, this.camera, this.scene.fog as THREE.Fog), look = LIGHT_LOOKS[this.period];
     if (this.sun) this.sun.intensity = look.sunlight * (1 - .72 * Math.min(1, Math.max(sky.murk + sky.rain * .5, sky.overcast * .75)));
     if (this.hemisphere) this.hemisphere.intensity = look.skyLight * (1 + .25 * sky.murk - .15 * sky.rain);
@@ -570,7 +576,7 @@ export class Scene3D {
     });
     geometries.forEach((g) => g.dispose());
     textures.forEach((t) => t.dispose());
-    this.skyMap?.dispose(); this.reflection?.dispose(); this.weather.dispose();
+    this.skyMap?.dispose(); this.forest?.dispose(); this.reflection?.dispose(); this.weather.dispose();
     materials.forEach((m) => m.dispose());
     this.labelEls.forEach((el) => el.remove());
     this.labelEls.clear();

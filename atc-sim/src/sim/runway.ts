@@ -6,27 +6,37 @@ import type { Aircraft, Command } from "./types";
 import { ft, kt, nm } from "./units";
 import { dist } from "./vec";
 import { lineupRoute } from "./ground";
-import { improvesAt, landingMinimumM, SIGHT_RULES, sightStage } from "./sky";
+import { improvesAt, landingMinimumM, SIGHT_RULES, sightStage, weatherAt } from "./sky";
+import { surfaceOf } from "./load";
+import { JET_BRAKE, landingFactor, ROLLOUT_KT, STANDARD_C, takeoffAvailableM, takeoffFactor, takeoffRollM, windOnRoll, type Conditions } from "./performance";
 import { T } from "../i18n";
 
 /** After rotation the climb builds up over this time. */
 export const LIFT_OFF_SEC = 4;
-/** Rule of thumb from handbooks of small aircraft: 10 % less roll for each 9 kt of headwind, 10 % more for each 2 kt of tailwind. */
-export const windOnRoll = (headwindKt: number): number => headwindKt >= 0 ? Math.max(.5, 1 - headwindKt / 90) : 1 - headwindKt / 20;
-/** Constant acceleration that reaches rotation speed after the type's ground roll in this wind. Airliners need less ground speed in a headwind, which shortens their long roll by itself. */
-export function takeoffAccel(env: SimEnv, typeId: string): number {
-  const type = getType(typeId); if (!type.light) return kt(type.rotationKt) ** 2 / (2 * (type.takeoffRollM ?? 300));
-  const rotation = Math.max(kt(10), groundSpeedFor(env, kt(type.rotationKt))), headwindKt = (kt(type.rotationKt) - groundSpeedFor(env, kt(type.rotationKt))) / kt(1);
-  return rotation ** 2 / (2 * (type.takeoffRollM ?? 300) * windOnRoll(headwindKt));
+/** Weight, temperature, wet runway and wind for this aircraft right now */
+export function conditionsFor(env: SimEnv, ac: Pick<Aircraft, "load">): Conditions {
+  return { massKg: ac.load?.massKg, temperatureC: env.temperatureC ?? STANDARD_C, rain: weatherAt(env.level, env.time).rain, surface: surfaceOf(env.idx.runway), headwindKt: -groundSpeedFor(env, 100) / kt(1) + 100 / kt(1) };
 }
-const ROLLOUT_KT = 10;
-/** Braking on a normal day. Undefined for airliners, which use the common value. */
-const easyBrake = (typeId: string): number | undefined => { const type = getType(typeId); return type.landingRollM ? (kt(type.vappKt) ** 2 - kt(ROLLOUT_KT) ** 2) / (2 * type.landingRollM) : undefined; };
-/** The most a crew does to reach an exit. Undefined for airliners, which use the common value. */
-export function landingBrake(typeId: string): number | undefined { const easy = easyBrake(typeId); return easy && easy * 1.4; }
+/** Hard limit in every safety mode: a crew never starts a roll that does not fit on the runway. */
+export function rollProblem(env: SimEnv, ac: Aircraft): string | undefined {
+  const needed = takeoffRollM(ac.typeId, conditionsFor(env, ac)), available = takeoffAvailableM(env.idx.runway); return needed > available ? T.runway.tooShort(Math.round(needed / 10) * 10, Math.round(available / 10) * 10) : undefined;
+}
+/** Constant acceleration that reaches rotation speed after the type's ground roll in this wind. Airliners need less ground speed in a headwind, which shortens their long roll by itself. */
+export function takeoffAccel(env: SimEnv, ac: Pick<Aircraft, "typeId" | "load">): number {
+  const type = getType(ac.typeId), rollM = (type.takeoffRollM ?? 300) * takeoffFactor(type, conditionsFor(env, ac)); if (!type.light) return kt(type.rotationKt) ** 2 / (2 * rollM);
+  const rotation = Math.max(kt(10), groundSpeedFor(env, kt(type.rotationKt))), headwindKt = (kt(type.rotationKt) - groundSpeedFor(env, kt(type.rotationKt))) / kt(1);
+  return rotation ** 2 / (2 * rollM * windOnRoll(headwindKt));
+}
+/** Braking on a normal day, less with a heavy aircraft or on a wet runway */
+function easyBrake(env: SimEnv, ac: Pick<Aircraft, "typeId" | "load">): number {
+  const type = getType(ac.typeId), usual = type.landingRollM ? (kt(type.vappKt) ** 2 - kt(ROLLOUT_KT) ** 2) / (2 * type.landingRollM) : JET_BRAKE;
+  return usual / landingFactor(type, conditionsFor(env, ac));
+}
+/** The most a crew does to reach an exit. Airliners always brake the same. */
+export const landingBrake = (env: SimEnv, ac: Pick<Aircraft, "typeId" | "load">): number => easyBrake(env, ac) * (getType(ac.typeId).landingRollM ? 1.4 : 1);
 /** Firm brakes if that is what the next exit takes, otherwise gentle ones. */
-export function brakeFor(typeId: string, speed: number, toExitM: number): number {
-  const easy = easyBrake(typeId) ?? 2.2, needed = toExitM > 1 ? Math.max(0, speed ** 2 - kt(ROLLOUT_KT) ** 2) / (2 * toExitM) : Infinity;
+export function brakeFor(env: SimEnv, ac: Pick<Aircraft, "typeId" | "load">, speed: number, toExitM: number): number {
+  const easy = easyBrake(env, ac), needed = toExitM > 1 ? Math.max(0, speed ** 2 - kt(ROLLOUT_KT) ** 2) / (2 * toExitM) : Infinity;
   return needed > easy && needed <= easy * 1.4 ? needed : easy;
 }
 
@@ -119,7 +129,7 @@ export function departurePreparationSec(env: SimEnv, ac: Aircraft): number {
     : ac.phase === "takeoff" ? 0
       : lineupRoute(env, ac).total;
   const lineup = lineDistance / kt(8) + (lineDistance > 0 ? Math.max(0, kt(8) - ac.gs) / .8 / 2 + 2 : 0);
-  const rotation = Math.max(0, groundSpeedFor(env, kt(getType(ac.typeId).rotationKt)) - (ac.phase === "takeoff" ? ac.gs : 0)) / takeoffAccel(env, ac.typeId);
+  const rotation = Math.max(0, groundSpeedFor(env, kt(getType(ac.typeId).rotationKt)) - (ac.phase === "takeoff" ? ac.gs : 0)) / takeoffAccel(env, ac);
   return lineup + rotation + (ac.pendingClearance ? Math.max(0, ac.pendingClearance.commitAt - env.time) : 7);
 }
 

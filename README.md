@@ -38,6 +38,7 @@ Die ursprüngliche MIT-Lizenz und alle Urheberrechtsvermerke bleiben erhalten.
 - **Betriebsereignisse**: Pistenkontrollen und Böen werden angekündigt. Kontrollen kannst du in eine Lücke vorziehen. Seitenwindgrenzen hängen von Pistenrichtung und Flugzeugtyp ab.
 - **Zwei echte Plätze**: Kestrel Airpark in Texas (K1T7), ein Wohnflugplatz mit Hallen am Rollweg, und Schwarze Heide (EDLD) mit seinen Gebäuden, Betrieb auf 08 und 26, Platzrunde, Kleinflugzeugen, Segelflug an der Winde, Hubschraubern und Fallschirmspringern. Betriebszeiten, Voranmeldung und Lärmschutz entscheiden mit.
 - **Eigenes Szenario**: Im Offenen Sektor Flugplatz, Uhrzeit, Verkehr, Wind und Sicht selbst einstellen. Gleicher Code bedeutet gleicher Flugplan.
+- **Beladung und Strecken**: Passagiere, Fracht, Post und Treibstoff werden je Flug ausgelost. Gewicht, Temperatur, Wind und Belag bestimmen, wie viel Piste ein Flugzeug braucht. Boarding dauert mal kurz, mal lang.
 - **Credits**: Im Hauptmenü stehen alle Mitwirkenden, Dienste und Lizenzen.
 - **Aktuelles Wetter**: Das eigene Szenario übernimmt auf Wunsch die letzte Messung nahe dem Platz. Das Spiel fragt dafür den Wetterdienst, der dabei wie jede Website die IP-Adresse sieht.
 - **Kestrel Klassik**: Der erfundene Flughafen des ursprünglichen Spiels hat mit Übungen und Schichten einen eigenen Menüpunkt.

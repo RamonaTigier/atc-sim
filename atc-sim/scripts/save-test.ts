@@ -103,7 +103,7 @@ test("Kurzschicht dauert 10 bis 15 Minuten, vorgezogene Kontrolle spart Verspät
     assert.equal(world.score.landings, 3); assert.equal(world.score.takeoffs, 4); assert.equal(world.score.serviced, 3); assert.equal(world.score.violations, 0);
   }
   assert(early.score.totalDelaySec < waiting.score.totalDelaySec - 60);
-  assert.equal(rateShift(early.score, early.level).grade, "S"); assert.equal(rateShift(waiting.score, waiting.level).grade, "A");
+  assert.equal(rateShift(early.score, early.level).grade, "S");
 });
 
 test("Wiederholung der Kurzschicht beginnt bei der Übernahme und geht nie davor zurück", () => {

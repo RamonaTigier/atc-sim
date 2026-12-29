@@ -32,7 +32,7 @@ export function readBrightSky(reply: unknown): Report | null {
   const per = (minutes: number) => { const mm = number(weather[`precipitation_${minutes}`]); return mm === null ? null : mm * 60 / minutes; };
   const cover = number(weather.cloud_cover), icon = String(weather.icon ?? "");
   const live = liveFrom({ time: weather.timestamp, dirDeg: first(weather.wind_direction_10, weather.wind_direction_30, weather.wind_direction_60), windKmh: first(weather.wind_speed_10, weather.wind_speed_30, weather.wind_speed_60),
-    gustKmh: first(weather.wind_gust_speed_10, weather.wind_gust_speed_30, weather.wind_gust_speed_60), visibilityM: number(weather.visibility), rain: rainOf(first(per(10), per(30), per(60)) ?? 0), cloudShare: cover !== null ? cover / 100 : icon.startsWith("clear") ? 0 : icon.startsWith("partly") ? .5 : 1 });
+    gustKmh: first(weather.wind_gust_speed_10, weather.wind_gust_speed_30, weather.wind_gust_speed_60), visibilityM: number(weather.visibility), temperatureC: number(weather.temperature), rain: rainOf(first(per(10), per(30), per(60)) ?? 0), cloudShare: cover !== null ? cover / 100 : icon.startsWith("clear") ? 0 : icon.startsWith("partly") ? .5 : 1 });
   const source = sources?.find((item) => item.id === weather.source_id) ?? sources?.[0];
   return live && { live, station: String(source?.station_name ?? "").slice(0, 60), distanceKm: Math.round((number(source?.distance) ?? 0) / 1000) };
 }
@@ -45,6 +45,6 @@ export function readNws(reply: unknown, distanceKm: number): Report | null {
   const falling = (Array.isArray(data.presentWeather) ? data.presentWeather as Fields[] : []).filter((item) => !item.inVicinity && FALLS.test(String(item.weather)));
   const rain = Math.max(0, ...falling.map((item) => item.intensity === "light" ? .3 : item.intensity === "heavy" ? .9 : .6));
   const cloudShare = Math.max(0, ...(Array.isArray(data.cloudLayers) ? data.cloudLayers as Fields[] : []).map((layer) => LAYERS[String(layer.amount)] ?? 0));
-  const live = liveFrom({ time: data.timestamp, dirDeg: value("windDirection"), windKmh: value("windSpeed"), gustKmh: value("windGust"), visibilityM: value("visibility"), rain, cloudShare });
+  const live = liveFrom({ time: data.timestamp, dirDeg: value("windDirection"), windKmh: value("windSpeed"), gustKmh: value("windGust"), visibilityM: value("visibility"), rain, cloudShare, temperatureC: value("temperature") });
   return live && { live, station: String(data.stationName ?? "").slice(0, 60), distanceKm };
 }

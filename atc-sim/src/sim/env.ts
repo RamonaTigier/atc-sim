@@ -25,6 +25,8 @@ export interface SimEnv {
   visitors?: VisitorField | null;
   /** Visibility at the airport right now */
   visibilityM: number;
+  /** Air temperature, the same all shift long */
+  temperatureC?: number;
   /** Local time in minutes */
   clockMin: number;
   level: LevelDef;

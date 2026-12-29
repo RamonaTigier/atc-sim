@@ -37,11 +37,12 @@ export const phaseLabel = (ac: Aircraft): string => {
   if (ac.pilot?.diverting) return T.phase.diverting;
   if (ac.pilot?.touchAndGo) return T.phase.touchAndGo;
   if (ac.blockedBy === T.ground.sight || ac.pilot?.weatherSince != null) return T.phase.sight;
-  if (ac.phase === "hold_short" && ac.blockedBy) return ac.blockedBy === T.ground.jumpers ? T.phase.jumpers : T.phase.warningLight;
+  if (ac.phase === "hold_short" && ac.blockedBy) return ac.blockedBy === T.ground.jumpers ? T.phase.jumpers : ac.blockedBy === T.ground.warningLight ? T.phase.warningLight : ac.blockedBy.startsWith(T.runway.tooShort(0, 0).split("0")[0]!) ? T.phase.tooShort : T.phase.runwayBusy;
   if (ac.airHolding) return T.phase.airHolding;
   if (ac.blockedBy && ac.phase !== "taxi_ready") return T.phase.yielding;
   if (ac.holding && (ac.phase === "taxi_out" || ac.phase === "taxi_in")) return T.phase.holding;
   if (ac.phase === "arrival" && ac.pilot && getType(ac.typeId).light) return T.phase[circuitLeg(ac) ?? "straightIn"];
+  if (ac.phase === "parked" && ac.turnaround) return T.phase[ac.turnaround.stage];
   return T.phase[ac.phase];
 };
 

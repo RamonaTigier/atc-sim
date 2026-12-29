@@ -5,6 +5,7 @@ import { BASE_M, goAroundPoints, joiningPoints, joinsCircuit } from "./circuit";
 import { makeRoute } from "./route";
 import { apronOf, advanceGround, clearOfRunway, turnInM, releaseGround, taxiRoute } from "./ground";
 import { LIFT_OFF_SEC, brakeFor, landingBrake, runwayCollisionAhead, runwayErrorReason, sightRules, takeoffAccel } from "./runway";
+import { drawLoad, drawTurnaround, PLANNED_OFF_SEC } from "./load";
 import { ceilingM } from "./rules";
 import { landingMinimumM, VFR_M } from "./sky";
 import type { Aircraft, AircraftTypeDef, Phase } from "./types";
@@ -117,9 +118,9 @@ export function divert(ac: Aircraft, env: SimEnv): void {
 
 /** Touch-and-go: brakes briefly, accelerates and lifts off again. Falls back to a full stop if the runway gets short. */
 function rollThrough(ac: Aircraft, env: SimEnv, dt: number): boolean {
-  const pilot = ac.pilot!, { idx } = env, along = alongRunway(idx, ac.pos), rotate = kt(getType(ac.typeId).rotationKt), accelerateM = Math.max(0, rotate ** 2 - ac.gs ** 2) / (2 * takeoffAccel(env, ac.typeId)) + 100;
+  const pilot = ac.pilot!, { idx } = env, along = alongRunway(idx, ac.pos), rotate = kt(getType(ac.typeId).rotationKt), accelerateM = Math.max(0, rotate ** 2 - ac.gs ** 2) / (2 * takeoffAccel(env, ac)) + 100;
   if (along > idx.runway.lengthM - (idx.runway.displacedM ?? 0) - accelerateM || runwayCollisionAhead(env, ac)) { pilot.touchAndGo = false; pilot.circuitsLeft = 0; env.countLanding(ac); return false; }
-  ac.gs = Math.max(kt(25), ac.gs + (env.time - (ac.touchdownAt ?? env.time) < 3 ? -1.6 : takeoffAccel(env, ac.typeId)) * dt); turnTo(ac, idx.runway.hdg, dt); ac.altM = idx.def.elevationM;
+  ac.gs = Math.max(kt(25), ac.gs + (env.time - (ac.touchdownAt ?? env.time) < 3 ? -1.6 : takeoffAccel(env, ac)) * dt); turnTo(ac, idx.runway.hdg, dt); ac.altM = idx.def.elevationM;
   const lateral = lateralOffset(idx, ac.pos) * Math.exp(-dt / 2), next = along + ac.gs * dt;
   ac.pos = { x: idx.runway.threshold.x + idx.dir.x * next + idx.normal.x * lateral, y: idx.runway.threshold.y + idx.dir.y * next + idx.normal.y * lateral };
   if (ac.gs < rotate || env.time - (ac.touchdownAt ?? env.time) < 3) return true;
@@ -140,7 +141,9 @@ export function goAround(ac: Aircraft, env: SimEnv): void {
   if (joinCircuit(ac, env)) { env.notify(T.event.goingAround(ac.callsign), "warn"); return; }
   ac.route = makeRoute([ac.pos, point(6000, 0), point(6000, 9000), point(-18000, 9000), point(-18000, 2000), point(-14000, 0)]);
   ac.clearedHdg = null;
-  ac.clearedAltM = ft(3000);
+  // Two in a row fly the same way round, so each gets a height of its own.
+  const taken = env.aircraftList().filter((other) => other.id !== ac.id && other.phase === "arrival" && dist(other.pos, ac.pos) < 15_000).map((other) => other.clearedAltM ?? other.altM);
+  ac.clearedAltM = ft([3000, 4000, 5000, 6000].find((altFt) => taken.every((altM) => Math.abs(altM - ft(altFt)) >= ft(900))) ?? 3000);
   ac.expedite = false;
   ac.targetGs = kt(getType(ac.typeId).light?.cruiseKt ?? 220);
   ac.missedApproachNotified = true;
@@ -157,6 +160,7 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
   switch (ac.phase) {
     case "parked": {
       ac.gs = 0;
+      if (ac.turnaround && env.time >= ac.turnaround.endsAt) ac.turnaround = null;
       if (ac.removeAt !== null && env.time >= ac.removeAt) env.finish(ac);
       return;
     }
@@ -222,7 +226,7 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
       }
       ac.blockedBy = null;
       const rotationGroundSpeed = kt(t.rotationKt) + windComponent(ac, env);
-      ac.gs = Math.min(rotationGroundSpeed, ac.gs + takeoffAccel(env, ac.typeId) * dt);
+      ac.gs = Math.min(rotationGroundSpeed, ac.gs + takeoffAccel(env, ac) * dt);
       ac.hdg = idx.runway.hdg;
       ac.altM = elev;
       integrate(ac, env, dt);
@@ -326,7 +330,7 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
       // Small aircraft are slow long before their exit and roll there at a brisk pace.
       const ahead = getType(ac.typeId).light ? idx.exitsByDistance.find((e) => e.atM > alongRunway(idx, ac.pos) + (ac.gs <= kt(12) ? 0 : 12)) : undefined;
       const rolling = ahead ? Math.min(kt(30), Math.sqrt(kt(10) ** 2 + 2 * .9 * Math.max(0, ahead.atM - 20 - alongRunway(idx, ac.pos)))) : kt(10);
-      const brake = ahead ? brakeFor(ac.typeId, ac.gs, ahead.atM - 20 - alongRunway(idx, ac.pos)) : landingBrake(ac.typeId) ?? 2.2;
+      const brake = ahead ? brakeFor(env, ac, ac.gs, ahead.atM - 20 - alongRunway(idx, ac.pos)) : landingBrake(env, ac);
       const deceleration = emergency ? 4.5 : .4 + (brake - .4) * clamp((sinceTouchdown - .8) / (ahead ? 1.5 : 3), 0, 1);
       ac.gs = Math.max(emergency ? 0 : rolling > ac.gs ? Math.min(ac.gs, kt(30)) : rolling, ac.gs - deceleration * dt);
       turnTo(ac, idx.runway.hdg, dt);
@@ -342,8 +346,8 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
       };
       let exit = ac.exitNodeId
         ? idx.exitsByDistance.find((e) => e.node === ac.exitNodeId) ?? null
-        : pickExit(idx, along, ac.gs, landingBrake(ac.typeId));
-      if (exit && along > exit.atM + 5) { ac.exitNodeId = null; exit = pickExit(idx, along, ac.gs, landingBrake(ac.typeId)); env.say("TWR", ac.callsign, R.radio.missedExit); }
+        : pickExit(idx, along, ac.gs, landingBrake(env, ac));
+      if (exit && along > exit.atM + 5) { ac.exitNodeId = null; exit = pickExit(idx, along, ac.gs, landingBrake(env, ac)); env.say("TWR", ac.callsign, R.radio.missedExit); }
       if (exit && along >= exit.atM - turnInM(ac) && along <= exit.atM + 5 && ac.gs <= kt(12) && !emergency) {
         const clear = idx.def.edges.find((edge) => edge.a === exit.node && (!edge.runways || edge.runways.includes(idx.runway.id)));
         if (!clear) return;
@@ -388,7 +392,8 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
         ac.phase = "parked";
         ac.gs = 0;
         ac.route = null;
-        ac.removeAt = env.time + 120;
+        const { offSec } = drawTurnaround(env.level, ac);
+        ac.turnaround = { stage: "unloading", startedAt: env.time, endsAt: env.time + offSec }; ac.removeAt = env.time + Math.max(PLANNED_OFF_SEC, offSec);
         releaseGround(ac, env);
         env.countService(ac);
       }
@@ -464,6 +469,7 @@ function baseAircraft(env: SimEnv, spec: SpawnSpec, type: AircraftTypeDef): Airc
     holding: false,
     takeoffPending: false,
     missedApproachNotified: false,
+    load: drawLoad(env.level, spec),
     lengthM: type.lengthM,
     stuckTimer: 0,
     lastPos: { x: 0, y: 0 },

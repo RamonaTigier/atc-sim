@@ -45,7 +45,7 @@ try {
   const row = async (index) => { await page.evaluate((i) => document.querySelectorAll(".flight-rows .row")[i].click(), index); };
   await row(0); await onTarget(); const first = await camera(); assert(first.seated);
   await row(2); await onTarget(); const second = await camera(); assert.deepEqual(second.position, first.position); assert(Math.hypot(...second.direction.map((value, i) => value - first.direction[i])) > .02, "Zweite Auswahl dreht weiter");
-  await page.mouse.move(box.x, box.y); await page.mouse.down(); await page.mouse.move(box.x + 160, box.y, { steps: 5 }); await page.mouse.up(); await settle(); const free = await aim(); assert(free > .1, "Ziehen löst den Blick"); await settle(); assert(Math.abs(await aim() - free) < .02);
+  await page.mouse.move(box.x, box.y + 130); await page.mouse.down(); await page.mouse.move(box.x + 160, box.y + 130, { steps: 5 }); await page.mouse.up(); await settle(); const free = await aim(); assert(free > .1, "Ziehen löst den Blick"); await settle(); assert(Math.abs(await aim() - free) < .02);
   for (const button of await page.$$(".camera-controls button")) if (await button.evaluate((el) => el.textContent) === "Turm") await button.click(); await onTarget();
   await page.keyboard.press("f"); await settle(); await page.keyboard.press("a"); await settle(); assert(await aim() < .06, "Turm zeigt sofort den gewählten Flug");
   console.log("✓ Turm folgt der Auswahl in der Flugliste, Ziehen löst den Blick, „Turm“ holt ihn zurück");

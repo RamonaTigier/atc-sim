@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { treesAround, WoodMap } from "../src/views/forest";
 import { getAirport } from "../src/data/airports";
 import { areaOf, clipArea, contains, convertSurroundings, DETAIL_M, HOUSES_M, houseHeight, isSurroundings, RADIUS_M, simplify, surroundingsQuery, toLocal, type MapReply } from "../src/data/surroundings";
 // @ts-expect-error Plain JavaScript, shared with the browser test
@@ -54,4 +55,14 @@ test("Weit draußen fallen kleine Flächen weg, in Platznähe bleiben sie", () =
   const patch = (x: number, size: number): MapReply => { const at = (dx: number, dy: number) => ({ lat: airport.geo!.lat + (3000 + dy) / 111_260, lon: airport.geo!.lon + (x + dx) / 69_220 }); return { elements: [{ type: "way", id: 1, tags: { landuse: "meadow" }, geometry: [at(0, 0), at(size, 0), at(size, size), at(0, size), at(0, 0)] }] }; };
   const count = (x: number, size: number) => convertSurroundings(patch(x, size), airport, "").areas.length; assert.deepEqual([count(3000, 40), count(8000, 40), count(8000, 200), count(12_000, 200)], [1, 0, 1, 0]);
 });
+test("Wälder bestehen aus Bäumen: nur im Umriss, nie auf Wegen, immer an derselben Stelle", () => {
+  const woods = new WoodMap(), square = (r: number) => [{ x: -r, y: -r }, { x: r, y: -r }, { x: r, y: r }, { x: -r, y: r }]; woods.area([square(600), square(100)], true); woods.aisle({ kind: "road", points: [{ x: -600, y: 300 }, { x: 600, y: 300 }] });
+  assert(woods.has(300, 0) && !woods.has(0, 0) && !woods.has(700, 0) && !woods.has(200, 300));
+  const near = treesAround(woods, { x: 0, y: 0 }, true); assert(near.length > 4_000, String(near.length)); assert(near.every(({ x, y }) => Math.max(Math.abs(x), Math.abs(y)) < 606 && Math.max(Math.abs(x), Math.abs(y)) > 94));
+  const moved = new Map(treesAround(woods, { x: 90, y: 0 }, true).map((tree) => [`${tree.x},${tree.y}`, tree])); assert(near.filter((tree) => moved.has(`${tree.x},${tree.y}`)).length > near.length * .95);
+  assert(treesAround(woods, { x: 0, y: 3_000 }, true).length < near.length / 4, "in der Ferne weniger"); assert(treesAround(woods, { x: 0, y: 0 }, false).length < near.length / 2, "einfache Grafik"); assert.equal(treesAround(woods, { x: 0, y: 9_000 }, true).length, 0);
+  // A country full of woods still stays drawable.
+  const all = new WoodMap(); all.area([square(12_000)], true); const most = treesAround(all, { x: 0, y: 0 }, true).length; assert(most < 60_000, String(most));
+});
+
 console.log(`\n${passed} Prüfungen der Umgebungsdaten bestanden`);

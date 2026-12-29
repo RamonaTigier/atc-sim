@@ -18,6 +18,7 @@ export function attentionFor(ac: Aircraft, idx: AirportIndex, mode: ControlMode 
   if (ac.glider) return ac.glider.wants ? { priority: 80, text: ac.glider.wants === "light" ? T.attention.warningLight : T.attention.lightOff } : { priority: 0, text: "" };
   if (ac.visitor) return ac.visitor.wants ? { priority: 80, text: ac.visitor.wants === "drop" ? T.attention.drop : T.attention.request } : { priority: 0, text: "" };
   if (ac.pilot?.question && ac.pilot.requestedAt !== null && !ac.pilot.informed && !ac.pilot.missed) return { priority: 85, text: T.attention.ruling[ac.pilot.question] };
+  if (ac.turnaround) return { priority: 0, text: T.phase[ac.turnaround.stage] };
   if (ac.pilot) return ac.pilot.requestedAt !== null && !ac.pilot.informed && !ac.pilot.missed ? { priority: 80, text: T.attention.request } : { priority: 0, text: T.attention.pilot };
   if (idx.radio.externalApproach && ac.kind === "arr" && ac.controller === "APP") return { priority: 0, text: T.attention.external };
   if (ac.pendingHandoff) return { priority: 5, text: T.attention.handoffPending(ac.pendingHandoff.controller) };

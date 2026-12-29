@@ -76,7 +76,7 @@ try {
   await page.evaluate(async () => {
     const { spawnArrival } = await import("/src/sim/aircraft.ts"), { kt } = await import("/src/sim/units.ts"), w = window.testWorld;
     w.finish(w.aircraft.get("heavy")); const ac = spawnArrival(w, { id: "arr", callsign: "ARRIVAL", airline: "Aurora Air", typeId: "A320", kind: "arr", standId: null });
-    ac.phase = "approach"; ac.approach = { runwayId: "27", established: true }; ac.controller = "TWR"; ac.pos = { x: 15000, y: 0 }; ac.hdg = 270; ac.gs = kt(180); ac.altM = 700; w.aircraft.set(ac.id, ac);
+    ac.phase = "approach"; ac.approach = { runwayId: "27", established: true }; ac.controller = "TWR"; ac.pos = { x: 16500, y: 0 }; ac.hdg = 270; ac.gs = kt(180); ac.altM = 700; w.aircraft.set(ac.id, ac);
   });
   await clickText(".flights .row", "LIGHT"); await wait(".departure-opportunity");
   assert(await page.$eval(".departure-opportunity", (el) => Number(el.dataset.margin) > 0 && el.dataset.blocked === "false"));

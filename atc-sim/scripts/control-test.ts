@@ -200,8 +200,8 @@ test("Geschwindigkeit über Grund passt zum Weg, Wind zählt nicht doppelt", () 
 });
 test("Startstrecke: jeder Typ rollt ohne Wind so weit wie angegeben, Gegenwind verkürzt, Rückenwind verlängert", () => {
   const roll = (airport: "kestrel" | "edld", typeId: string, windKt: number) => {
-    const level = getLevel(airport === "kestrel" ? "ground-school" : "heide-first"), w = new World({ ...level, wind: { dirDeg: airport === "kestrel" ? 270 : 265, speedKt: windKt }, durationMin: 40, flights: [{ callsign: "ROLL1", airline: "Test", typeId, kind: "dep", atMin: 0, standId: airport === "kestrel" ? "S1" : "P1" }] }, { mode: "standard", safetyMode: "guarded" });
-    let from: number | null = null; for (let i = 0; i < 20_000; i++) { w.step(); if (i % 20 === 0) botTick(w); const a = w.aircraftList()[0]; if (a?.phase === "takeoff") from ??= alongRunway(w.idx, a.pos); if (a?.phase === "departure") return alongRunway(w.idx, a.pos) - from!; } throw new Error(`${typeId} startet nicht`);
+    const level = getLevel(airport === "kestrel" ? "ground-school" : "heide-first"), w = new World({ ...level, wind: { dirDeg: airport === "kestrel" ? 270 : 265, speedKt: windKt }, durationMin: 40, temperatureC: 15, flights: [{ callsign: "ROLL1", airline: "Test", typeId, kind: "dep", atMin: 0, standId: airport === "kestrel" ? "S1" : "P1" }] }, { mode: "standard", safetyMode: "guarded" });
+    let from: number | null = null; for (let i = 0; i < 20_000; i++) { w.step(); if (i % 20 === 0) botTick(w); const a = w.aircraftList()[0]; if (a) a.load = null; if (a?.phase === "takeoff") from ??= alongRunway(w.idx, a.pos); if (a?.phase === "departure") return alongRunway(w.idx, a.pos) - from!; } throw new Error(`${typeId} startet nicht`);
   };
   for (const [airport, types] of [["kestrel", ["A320", "B738", "A21N", "E190", "B77W", "AT72"]], ["edld", ["UL", "SEP", "SEPL", "MEP"]]] as const) for (const typeId of types) {
     const wanted = getType(typeId).takeoffRollM!, still = roll(airport, typeId, 0); assert(Math.abs(still - wanted) < wanted * .04, `${typeId}: ${still.toFixed(0)} statt ${wanted} m`); assert(roll(airport, typeId, 10) < still * .9, typeId);

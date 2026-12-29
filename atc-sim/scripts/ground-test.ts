@@ -66,7 +66,7 @@ test("In den USA wird Englisch gefunkt, auch wenn das Spiel deutsch ist", () => 
   const texan = texts("k1t7"); assert(texan.length > 5); for (const text of texan) assert.doesNotMatch(text, /[äöüß]|Piste|Rollen|Wind \d+ Grad|kilomet/, text);
   assert(texan.some((text) => /runway \d\d/.test(text))); assert(texan.some((text) => /miles? out|departing runway|clear of runway|taxiing to/.test(text)));
   assert.equal(spokenText("contact 122.975"), "contact one two two point niner seven five"); assert.match(T.top.movements, /Flüge/);
-  assert.match(R.atis.sight(16.1), /10 miles/); assert.equal(R.atis.sight(1.7), "1 mile"); assert.match(atisText({ letter: "A", issuedAt: 0, dirDeg: 180, windKt: 5, gustKt: 5, visibilityKm: 16.1, rain: "none" }, "Kestrel", "13", 600), /^Kestrel information A/);
+  assert.match(R.atis.sight(16.1), /10 miles/); assert.equal(R.atis.sight(1.7), "1 mile"); assert.match(atisText({ letter: "A", issuedAt: 0, dirDeg: 180, windKt: 5, gustKt: 5, visibilityKm: 16.1, rain: "none", temperatureC: 24 }, "Kestrel", "13", 600), /^Kestrel information A/);
   assert(texts("edld").some((text) => /Piste/.test(text))); assert.equal(spokenText("Piste 08"), "Piste null acht");
   tuneRadio("en-US"); setLanguage("en"); assert.match(R.radio.requestLanding(10), /5 miles/); tuneRadio(); assert.match(R.radio.requestLanding(10), /10 kilometres/);
   const voice = (name: string, lang: string) => ({ voiceURI: name, name, lang, localService: true }); assert.deepEqual(languageVoices([voice("Hazel", "en-GB"), voice("Zira", "en-US")], "en", true, "US").map(shortName), ["Zira", "Hazel"]);
@@ -105,9 +105,9 @@ test("Rollende Kleinflugzeuge bleiben auf dem Rollweg und kürzen nicht ab", () 
 });
 test("Start- und Landestrecken passen zu den Mustern, Gegenwind verkürzt sie", () => {
   const measure = (typeId: string, windKt: number) => {
-    const level: LevelDef = { id: "probe", name: "Probe", airportId: "edld", startClockMin: 660, durationMin: 40, runwayId: "26", wind: { dirDeg: 265, speedKt: windKt }, maxAircraft: 8, targetMovements: 2, flights: [{ callsign: "D-EAXQ", airline: "x", typeId, kind: "dep", atMin: 0, standId: getAirport("edld").stands[0]!.id }, { callsign: "D-EBXQ", airline: "x", typeId, kind: "arr", atMin: 6, entryFix: "GLADBECK" }] };
+    const level: LevelDef = { id: "probe", name: "Probe", airportId: "edld", startClockMin: 660, durationMin: 40, temperatureC: 15, runwayId: "26", wind: { dirDeg: 265, speedKt: windKt }, maxAircraft: 8, targetMovements: 2, flights: [{ callsign: "D-EAXQ", airline: "x", typeId, kind: "dep", atMin: 0, standId: getAirport("edld").stands[0]!.id }, { callsign: "D-EBXQ", airline: "x", typeId, kind: "arr", atMin: 6, entryFix: "GLADBECK" }] };
     const world = new World(level, { mode: "standard", safetyMode: "guarded" }), was = new Map<string, string>(); let start = 0, roll = 0, touch = 0, stop = 0;
-    play(world, () => { for (const ac of world.aircraftList()) { const at = alongRunway(world.idx, ac.pos), before = was.get(ac.id); if (ac.phase === "takeoff" && before !== "takeoff") start = at; if (ac.phase === "departure" && before === "takeoff") roll = at - start; if (ac.phase === "landing" && before !== "landing") touch = at; if (ac.phase === "landing" && !stop && ac.gs < 15.5) stop = at - touch; was.set(ac.id, ac.phase); } });
+    play(world, () => { for (const ac of world.aircraftList()) { ac.load = null; const at = alongRunway(world.idx, ac.pos), before = was.get(ac.id); if (ac.phase === "takeoff" && before !== "takeoff") start = at; if (ac.phase === "departure" && before === "takeoff") roll = at - start; if (ac.phase === "landing" && before !== "landing") touch = at; if (ac.phase === "landing" && !stop && ac.gs < 15.5) stop = at - touch; was.set(ac.id, ac.phase); } });
     return { roll, stop };
   };
   for (const [typeId, low, high] of [["UL", 150, 230], ["SEP", 330, 420], ["SEPL", 340, 440], ["MEP", 480, 600]] as const) {

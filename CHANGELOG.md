@@ -2,6 +2,23 @@
 
 Versionen folgen dem Muster Major.Minor.Patch. Nach 0.3.0 erhöht jede neue Version wieder nur den Patch. Die Nummer steht in `atc-sim/package.json`.
 
+## 0.3.5 (2026-12-29)
+
+- Neu: Beladung und Sitzplätze. Jeder Flug bekommt Passagiere, Treibstoff und je nach Typ Fracht und Post. Der Flugstreifen zeigt PAX, FRT, MAIL, PLD, Start- oder Landegewicht und die nötige Strecke. Überladen fliegt niemand: Passagiere passen auf die Sitze, das Gewicht mit Treibstoff bleibt unter dem Höchstgewicht. Post fliegt nur mit Verkehrsflugzeugen. Alles kommt aus dem Seed, derselbe Code ergibt dieselbe Beladung.
+- Neu: Start- und Landestrecken hängen von Gewicht, Temperatur, Wind und Belag ab. 10 % mehr Gewicht verlängern den Start um 20 % und die Landung um 10 %, 10 °C mehr um 10 % und 5 %, trockenes Gras um 20 % und 15 %, nasses Gras um 30 % und 35 %, nasser Asphalt nur die Landung um 15 %. Die Werte folgen den Empfehlungen der britischen Luftfahrtbehörde CAA. Reicht die Piste nicht, wartet die Crew und nennt den Grund.
+- Neu: Boarding und Aussteigen, kurz, normal oder lang. Vorher gibt es weder Pushback noch Funkruf. Verspätung durch langes Boarding kostet keine Punkte. Wer den ursprünglichen Flugplan trotzdem auf 3 Minuten hält, bekommt 10 Extrapunkte. In den Übungen steigen alle sofort ein.
+- Neu: Jede Schicht hat eine Temperatur. Sie steht in der Wetterzeile und in der ATIS. „Aktuelles Wetter“ übernimmt die gemessene, sie steckt im Szenario-Code. Ältere Codes gelten weiter.
+- Behoben: An Plätzen ohne Lotsen verschwindet der Kasten „Startfreigabe“, dort wird keine erteilt. Stattdessen steht dort die nächste Landung.
+- Behoben: „Wartet auf Warnlicht“ stand auch dann am Rollhalt, wenn das Flugzeug auf etwas anderes wartete, etwa auf einen landenden Segler. Jetzt steht der wirkliche Grund da.
+- Behoben: Das Windenseil hing hinter und unter dem Rad der Segelflugzeuge. Es sitzt jetzt am Haken vor dem Rad, liegt sonst im Gras und bleibt auch im steilen Start am Haken.
+- Neuer Seilfallschirm mit zwölf Stoffbahnen, Öffnung im Scheitel und Fangleinen. Im Schlepp hängt er gefaltet am Seil, nach dem Ausklinken öffnet er sich und bringt das Seil herunter.
+- Behoben: Gelandete Segler rutschten quer über den Rasen zum Start zurück. Jetzt holt sie ein Schlepper ab und zieht sie an der Nase zwischen den Bahnen zurück, nie über das Seil.
+- Behoben: Ein Segler stand mit Seil am Start, obwohl kein Start anstand. Segler warten jetzt neben der Bahn und kommen erst drei Minuten vor ihrem Start ans Seil.
+- Behoben: Wälder waren grüne Klötze mit Wänden, aus denen Bäume ragten. Jetzt stehen dort echte Bäume rund um die Kamera, dicht in der Nähe und lichter in der Ferne, auf einem Waldboden mit Baumkronen. Wege und Häuser bleiben frei.
+- Behoben: Kein Flugzeug mehr auf Kollisionskurs, wenn zwei hintereinander durchstarten. Jedes bekommt eine eigene Höhe.
+- Neue Prüfung `load:test` (Teil von `accept`), dazu Prüfungen für Seil, Schirm, Schlepper, Wälder und Wartegründe.
+- Laufende Schichten aus 0.3.4 lassen sich nicht fortsetzen, weil sich Beladung und Strecken ändern. Bestwerte bleiben.
+
 ## 0.3.4 (2026-12-29)
 
 - Behoben: Start- und Landestrecken der Kleinflugzeuge waren zu kurz. Sie sind jetzt rund ein Drittel länger als im Handbuch, wie es für die Praxis empfohlen wird. Eine Einmotorige rollt bei wenig Wind rund 370 m bis zum Abheben statt 250 m. Je 9 Knoten Gegenwind verkürzen die Strecke um ein Zehntel, Rückenwind verlängert sie. Die Verkehrsflugzeuge waren geprüft und bleiben, wie sie waren.

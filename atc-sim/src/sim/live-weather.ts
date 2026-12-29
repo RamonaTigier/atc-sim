@@ -11,26 +11,33 @@ export interface LiveWeather {
   rain: number;
   /** Eighths of the sky, 0 to 8 */
   clouds: number;
+  /** Whole degrees. Missing in codes from before 0.3.5 and where the station did not report it. */
+  temperatureC?: number;
 }
 const EPOCH_MIN = Date.UTC(2026, 0, 1) / 60_000;
 /** Sizes of the packed fields: gusts in knots (0 = none), visibility in 100 m, rain in tenths, cloud in eighths */
 const GUST = 100, SIGHT = CLEAR_M / 100 + 1, RAIN = 11, CLOUD = 9;
+/** Degrees below zero that still fit, and the first letter of a code with and without a temperature */
+const COLDEST = 60, WITH_TEMPERATURE = "m", WITHOUT = "l";
+export const isLiveCode = (text: string): boolean => text.startsWith(WITH_TEMPERATURE) || text.startsWith(WITHOUT);
 
 /** Everything except mean wind, short enough for the code of a scenario */
 export function packLive(live: LiveWeather): string {
-  return ((((live.measuredAt - EPOCH_MIN) * CLOUD + live.clouds) * RAIN + Math.round(live.rain * 10)) * SIGHT + live.visibilityM / 100).toString(36) + (live.gustKt ?? 0).toString(36).padStart(2, "0");
+  const { temperatureC } = live;
+  return (temperatureC === undefined ? WITHOUT : WITH_TEMPERATURE + (temperatureC + COLDEST).toString(36).padStart(2, "0")) + ((((live.measuredAt - EPOCH_MIN) * CLOUD + live.clouds) * RAIN + Math.round(live.rain * 10)) * SIGHT + live.visibilityM / 100).toString(36) + (live.gustKt ?? 0).toString(36).padStart(2, "0");
 }
 export function unpackLive(text: string, dirDeg: number, windKt: number): LiveWeather | null {
-  if (!/^[0-9a-z]{3,10}$/.test(text)) return null;
+  const warm = text.startsWith(WITH_TEMPERATURE), temperatureC = warm ? parseInt(text.slice(1, 3), 36) - COLDEST : undefined; text = text.slice(warm ? 3 : 1);
+  if (!/^[0-9a-z]{3,10}$/.test(text) || Number.isNaN(temperatureC) || Math.abs(temperatureC ?? 0) > COLDEST) return null;
   let rest = parseInt(text.slice(0, -2), 36); const gustKt = parseInt(text.slice(-2), 36);
   const take = (size: number) => { const value = rest % size; rest = Math.floor(rest / size); return value; };
   const visibilityM = take(SIGHT) * 100, rain = take(RAIN) / 10, clouds = take(CLOUD), measuredAt = rest + EPOCH_MIN;
   if (!Number.isInteger(dirDeg) || dirDeg < 0 || dirDeg >= 360 || !Number.isInteger(windKt) || windKt < 0 || gustKt >= GUST || gustKt && gustKt <= windKt || visibilityM < MIN_VISIBILITY_M) return null;
-  return { measuredAt, dirDeg, windKt, ...(gustKt && { gustKt }), visibilityM, rain, clouds };
+  return { measuredAt, dirDeg, windKt, ...(gustKt && { gustKt }), visibilityM, rain, clouds, ...(temperatureC !== undefined && { temperatureC }) };
 }
 
 /** Raw values as the weather services give them; anything may be missing. */
-export interface Measurement { time: string; dirDeg: number | null; windKmh: number | null; gustKmh: number | null; visibilityM: number | null; rain: number; cloudShare: number }
+export interface Measurement { time: string; dirDeg: number | null; windKmh: number | null; gustKmh: number | null; visibilityM: number | null; rain: number; cloudShare: number; temperatureC?: number | null }
 const KMH_PER_KT = 1.852;
 /** Null if the station did not report enough for a shift */
 export function liveFrom(raw: Measurement): LiveWeather | null {
@@ -40,7 +47,7 @@ export function liveFrom(raw: Measurement): LiveWeather | null {
   if (raw.dirDeg === null && windKt > 6) return null;
   const gustKt = Math.min(99, Math.round((raw.gustKmh ?? 0) / KMH_PER_KT));
   return { measuredAt: Math.floor(at / 60_000), dirDeg: (Math.round(raw.dirDeg ?? 0) % 360 + 360) % 360, windKt, ...(gustKt >= windKt + 5 && { gustKt }),
-    visibilityM: Math.round(Math.min(CLEAR_M, Math.max(MIN_VISIBILITY_M, raw.visibilityM)) / 100) * 100, rain: Math.round(Math.min(1, Math.max(0, raw.rain)) * 10) / 10, clouds: Math.round(Math.min(1, Math.max(0, raw.cloudShare)) * 8) };
+    visibilityM: Math.round(Math.min(CLEAR_M, Math.max(MIN_VISIBILITY_M, raw.visibilityM)) / 100) * 100, rain: Math.round(Math.min(1, Math.max(0, raw.rain)) * 10) / 10, clouds: Math.round(Math.min(1, Math.max(0, raw.cloudShare)) * 8), ...(raw.temperatureC != null && Math.abs(raw.temperatureC) < COLDEST && { temperatureC: Math.round(raw.temperatureC) }) };
 }
 /** Pilots at these airfields fly by sight. Below their limit nobody would come all shift long. */
 export const LIVE_SIGHT_M = VFR_M;

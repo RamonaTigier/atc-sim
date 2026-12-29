@@ -108,7 +108,7 @@ test("Passende Positionen, Warten bei voller Belegung, saubere Freigabe", () => 
 
 test("Leichte warten hinter Schweren auf den Wirbelschleppen-Abstand", () => {
   const world = new World(getLevel("ground-school"), { mode: "standard", safetyMode: "guarded" }); world.step(); const ac = world.aircraftList()[0]!;
-  ac.typeId = "AT72"; ac.phase = "hold_short"; ac.controller = "TWR";
+  ac.typeId = "AT72"; ac.load = null; ac.phase = "hold_short"; ac.controller = "TWR";
   world.lastRunwayUse = { callsign: "HEAVY1", typeId: "B77W", at: world.time };
   assert.equal(wakeRemaining(world, ac), 120); assert(!confirmed(world, ac.id, { kind: "takeoff" }).ok);
   world.time += 121; assert(confirmed(world, ac.id, { kind: "takeoff" }).ok);

@@ -28,6 +28,7 @@ Als Ausgangspunkt dauert eine Schicht etwa 6–10 reale Minuten, mit Pause, Zeit
 | Spielstand als Datei | Herunterladen und Laden mit Prüfung und Rückfrage, eigener Schlüssel, ZIP für itch.io (seit 0.2.12) | Karriere |
 | Menü und Umgebung | Splashscreen, Hauptmenü, eigenes Szenario, Optionen, Umgebung aus OpenStreetMap (seit 0.2.10), 10 km weit mit weichem Rand (seit 0.3.4) | Karriere, Gelände |
 | Sicht | Turmblick, Flugzeuglichter, Dunst, Nebel und Regen (seit 0.2.3), Sicht wirkt auf Abstände, Landungen und Entscheidungen (seit 0.2.9), aktuelles Wetter und Wolken (seit 0.3.3) | Schlechteres Wetter gibt mehr Punkte (Karriere) |
+| Beladung | Passagiere, Fracht, Post, Treibstoff, Boarding, Strecken nach Gewicht, Temperatur, Wind und Belag (seit 0.3.5) | Bodenfahrzeuge |
 | Barrierefreiheit | Farbschemata, Schriftgröße, weniger Bewegung, Tastatur, Funk für Screenreader (seit 0.3.0) | Test mit Screenreader und Betroffenen |
 | Seed-Modus | Auf allen Plätzen im Offenen Sektor (seit 0.3.0) | In der Karriere, Highscoreliste zum Vergleich der Lotsen, Punktevergabe noch zu besprechen |
 | Prüfung | 108 Logiktests aus der letzten Runde, Browserabläufe und Build bestanden | Zu wenig Belege zu Erstverständnis, Tempo und Lust auf mehr |

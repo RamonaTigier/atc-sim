@@ -21,7 +21,7 @@ const withLive = (airport: "edld" | "k1t7", live: LiveWeather) => playable({ ...
 const play = (world: World, ticks = 60_000) => { for (let i = 0; world.status === "running" && i < ticks; i++) { world.step(); if (i % 20 === 0) botTick(world); } return world; };
 
 test("Bright Sky: km/h werden Knoten, Regen zählt nur, wenn etwas fällt", () => {
-  assert.deepEqual(heide.live, { measuredAt: Date.parse("2026-12-29T10:30:00Z") / 60_000, dirDeg: 230, windKt: 10, gustKt: 17, visibilityM: 20_000, rain: 0, clouds: 8 }); assert.equal(heide.station, "Dinslaken"); assert.equal(heide.distanceKm, 7);
+  assert.deepEqual(heide.live, { measuredAt: Date.parse("2026-12-29T10:30:00Z") / 60_000, dirDeg: 230, windKt: 10, gustKt: 17, visibilityM: 20_000, rain: 0, clouds: 8, temperatureC: 8 }); assert.equal(heide.station, "Dinslaken"); assert.equal(heide.distanceKm, 7);
   const rain = (mm: number | null) => readBrightSky(brightSkyReply({ precipitation_10: mm, precipitation_30: mm, precipitation_60: mm }))!.live.rain; assert.equal(rain(null), 0); assert(rain(.1) > 0 && rain(.1) < .5); assert(rain(.4) >= .5); assert.equal(rain(9), 1);
   // Gaps of the ten-minute values are filled from the longer ones.
   assert.equal(readBrightSky(brightSkyReply({ wind_speed_10: null, wind_direction_10: null, wind_direction_30: 240 }))!.live.dirDeg, 240);
@@ -39,12 +39,12 @@ test("Unbrauchbare Antworten ergeben kein Wetter", () => {
 test("Der Code enthält die ganze Messung und bleibt unter 40 Zeichen", () => {
   const rng = new Rng(7); let valid = 0;
   for (let i = 0; i < 3000; i++) {
-    const windKt = rng.int(0, 30), live: LiveWeather = { measuredAt: Date.UTC(2026, 11, 29) / 60_000 + rng.int(0, 10_000_000), dirDeg: rng.int(0, 359), windKt, ...(i % 2 && { gustKt: windKt + rng.int(5, 20) }), visibilityM: rng.int(3, 200) * 100, rain: rng.int(0, 10) / 10, clouds: rng.int(0, 8) };
+    const windKt = rng.int(0, 30), live: LiveWeather = { measuredAt: Date.UTC(2026, 11, 29) / 60_000 + rng.int(0, 10_000_000), dirDeg: rng.int(0, 359), windKt, ...(i % 2 && { gustKt: windKt + rng.int(5, 20) }), visibilityM: rng.int(3, 200) * 100, rain: rng.int(0, 10) / 10, clouds: rng.int(0, 8), ...(i % 5 && { temperatureC: rng.int(-40, 45) }) };
     assert.deepEqual(unpackLive(packLive(live), live.dirDeg, live.windKt), live); const airport = i % 3 ? "edld" as const : "k1t7" as const; if (liveProblem(airport, live)) continue;
     valid++; const config = withLive(airport, live), code = scenarioCode(config); assert(code.length < 40, code); assert.deepEqual(parseScenario(code), config); assert.deepEqual(playable(config), config);
   }
   assert(valid > 500); const code = scenarioCode(withLive("edld", heide.live));
-  for (const bad of [code.replace("-L", "-LZZZZZZZZZ"), code.replace("-10-", "-60-"), code.replace("-230-", "-400-"), code.replace("EDLD", "KESTREL").replace("230", "090"), code.replace("EDLD", "MOND"), code.replace(/-L\w+/, "-L")]) assert.equal(parseScenario(bad), null, bad);
+  for (const bad of [code.replace(/-M\w+(?=-)/, "-M1WZZZZZZZZZZZZ"), code.replace("-10-", "-60-"), code.replace("-230-", "-400-"), code.replace("EDLD", "KESTREL").replace("230", "090"), code.replace("EDLD", "MOND"), code.replace(/-M\w+(?=-)/, "-M"), code.replace("-M1W", "-MZZ")]) assert.equal(parseScenario(bad), null, bad);
 });
 test("Die Schicht übernimmt Wind, Böen, Sicht, Regen, Wolken und Messzeit, und die Piste passt", () => {
   const live = { ...heide.live, visibilityM: 4200, rain: .4 }, level = createScenario(withLive("edld", live)); assert.deepEqual(level.wind, { dirDeg: 230, speedKt: 10, gustKt: 17 }); assert.deepEqual(level.sky, [{ atMin: 0, visibilityM: 4200, rain: .4 }]); assert.equal(level.clouds, 8); assert.equal(level.measuredAt, live.measuredAt); assert.equal(level.runwayId, "26");

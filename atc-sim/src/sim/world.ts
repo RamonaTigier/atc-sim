@@ -22,6 +22,7 @@ import type { JournalAction, PlanEdit, ReplayRecord } from "./journal";
 import type { AirportSize, Aircraft, Command, CommandOption, CommandResult, ControlMode, LevelDef, MovementReport, RadioLine, SafetyMode, Seat, SimEvent, SimState } from "./types";
 import { stepStations, syncController } from "./pilots";
 import { dist, dot, sub } from "./vec";
+import { drawTurnaround, ON_TIME_POINTS, ON_TIME_SEC, temperatureOf } from "./load";
 import { OperationsManager, inspectionVehiclePose } from "./operations";
 import { findAirConflicts, findCollision, findParkedToRemove, findSectorViolations } from "./safety";
 
@@ -48,6 +49,7 @@ export class World implements SimEnv {
   /** Moment the player takes control. Later than 0 only for shifts with a handover. */
   readonly startedAt: number;
   dt = TICK;
+  readonly temperatureC: number;
   windDirDeg: number;
   windKt: number;
   windGustKt: number;
@@ -70,6 +72,8 @@ export class World implements SimEnv {
 
   private channelAvailable = new Map<string, number>();
   private spawnedFlights = new Set<number>();
+  /** Seconds a departure waited for a stand where the last flight was still being unloaded */
+  private standWaitSec = new Map<number, number>();
   private nextAircraftId = 1;
   private nextRadioId = 1;
   private violationCooldown = new Map<string, number>();
@@ -100,6 +104,7 @@ export class World implements SimEnv {
         if (names.some((name) => !this.idx.fixes.has(name)) || flight.arrivalRoute?.length === 0) throw new Error(T.error.route(flight.callsign));
       }
     }
+    this.temperatureC = temperatureOf(level);
     this.windDirDeg = level.wind.dirDeg;
     this.windKt = level.wind.speedKt;
     this.windGustKt = level.wind.gustKt ?? level.wind.speedKt;
@@ -184,6 +189,7 @@ export class World implements SimEnv {
     this.lastRunwayUse = { callsign: ac.callsign, typeId: ac.typeId, at: this.time };
     this.score.totalDelaySec += Math.max(0, this.time - ac.scheduledMovementAt);
     this.event(ac, "takeoff", T.event.takeoff, 6);
+    if (ac.excused && this.time - ac.excused.plannedAt <= ON_TIME_SEC) this.event(ac, "service", T.event.madeUp, ON_TIME_POINTS);
     this.notify(T.event.tookOff(ac.callsign), "warn");
   }
 
@@ -253,7 +259,7 @@ export class World implements SimEnv {
       if (before >= limit !== visibilityM >= limit) this.notify(text(limit, visibilityM >= limit), "warn");
     }
     for (const ac of this.aircraft.values()) if (visibilityM < (ac.pilot ? landingMinimumM(ac.typeId) : LOW_M) && !ac.scored.landed && !ac.scored.departed) {
-      ac.scheduledMovementAt += TICK; const report = this.reports.get(ac.callsign); if (report) report.targetAt += TICK;
+      ac.scheduledMovementAt += TICK; if (ac.excused) ac.excused.plannedAt += TICK; const report = this.reports.get(ac.callsign); if (report) report.targetAt += TICK;
     }
   }
 
@@ -370,7 +376,10 @@ export class World implements SimEnv {
       if (this.aircraft.size >= this.level.maxAircraft) break;
 
       const standId = f.standId ?? this.idx.def.stands.find((s) => !this.isStandTaken(s.id) && (getType(f.typeId).wake !== "H" || s.size === "L"))?.id;
-      if (f.kind === "dep" && (!standId || this.isStandTaken(standId))) continue;
+      if (f.kind === "dep" && (!standId || this.isStandTaken(standId))) {
+        if ([...this.aircraft.values()].some((ac) => ac.standId === standId && ac.kind === "arr" && ac.phase === "parked")) this.standWaitSec.set(flightIndex, (this.standWaitSec.get(flightIndex) ?? 0) + TICK);
+        continue;
+      }
       const id = `ac${this.nextAircraftId++}`;
       if (f.kind === "dep") {
         const ac = spawnDeparture(this, {
@@ -407,7 +416,13 @@ export class World implements SimEnv {
       }
       // The target time follows the planned request, so delays caused by occupied stands or the traffic cap still count.
       const spawned = this.aircraft.get(id);
-      if (spawned) { spawned.scheduledMovementAt = f.atMin * 60 + (f.kind === "arr" ? 7 : 8) * 60; this.reports.get(f.callsign)!.aircraftId = id; }
+      if (spawned) { spawned.scheduledMovementAt = f.atMin * 60 + (f.kind === "arr" ? 7 : 8) * 60; const report = this.reports.get(f.callsign)!; report.aircraftId = id;
+        if (f.kind === "dep") {
+          const { boardSec } = drawTurnaround(this.level, f), late = boardSec + (this.standWaitSec.get(flightIndex) ?? 0);
+          if (boardSec) spawned.turnaround = { stage: "boarding", startedAt: this.time, endsAt: this.time + boardSec };
+          if (late) { spawned.excused = { plannedAt: spawned.scheduledMovementAt }; spawned.scheduledMovementAt += late; report.targetAt += late; }
+        }
+      }
       this.spawnedFlights.add(flightIndex);
     }
   }

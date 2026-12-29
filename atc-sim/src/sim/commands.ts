@@ -5,7 +5,7 @@ import { divert, goAround, isAirborne, routeViaFix } from "./aircraft";
 import { makeRoute } from "./route";
 import { taxiRoute, lineupRoute, pushbackRoute } from "./ground";
 import { fromBearing } from "./vec";
-import { landingBrake, permissionError, runwayWarning } from "./runway";
+import { landingBrake, rollProblem, permissionError, runwayWarning } from "./runway";
 import { completeHandoff } from "./radio";
 import { REDUCED_M } from "./sky";
 import { awareOf } from "./pilots";
@@ -63,7 +63,7 @@ function phaseCommands(ac: Aircraft, env: SimEnv): CommandOption[] {
   if (ac.phase === "parked" && ac.kind === "dep") {
     if (ac.controller === "DEL") return [{ key: "clearance", label: T.cmd.clearance, group: T.group.delivery, command: { kind: "clearance" }, tone: "primary" }];
     for (const hdg of [0, 90, 180, 270]) {
-      out.push({ key: `push-${hdg}`, label: T.cmd.pushback(compassSector(hdg)), group: T.group.ground, command: { kind: "pushback", hdg }, tone: hdg === 180 ? "primary" : undefined });
+      out.push({ key: `push-${hdg}`, label: T.cmd.pushback(compassSector(hdg)), group: T.group.ground, command: { kind: "pushback", hdg }, tone: hdg === 180 ? "primary" : undefined, disabledReason: ac.turnaround ? T.reject.boarding(Math.ceil(ac.turnaround.endsAt - env.time)) : undefined });
     }
     return out;
   }
@@ -81,17 +81,17 @@ function phaseCommands(ac: Aircraft, env: SimEnv): CommandOption[] {
   if (ac.phase === "hold_short") {
     if (env.mode === "standard" && ac.controller !== "TWR") return [{ key: "contact-twr", label: T.cmd.contact("TWR", freq(env, ac, "TWR")), group: T.group.handoff, command: { kind: "handoff", controller: "TWR" }, tone: "primary" }];
     out.push({ key: "lineup", label: T.cmd.lineup, group: T.group.runway, command: { kind: "lineup" }, disabledReason: permissionError(env, ac), warning: runwayWarning(env, ac) });
-    out.push({ key: "takeoff", label: T.cmd.takeoff, group: T.group.runway, command: { kind: "takeoff" }, tone: "primary", disabledReason: permissionError(env, ac), warning: runwayWarning(env, ac) });
+    out.push({ key: "takeoff", label: T.cmd.takeoff, group: T.group.runway, command: { kind: "takeoff" }, tone: "primary", disabledReason: rollProblem(env, ac) ?? permissionError(env, ac), warning: runwayWarning(env, ac) });
     return out;
   }
 
   if (ac.phase === "lineup") {
-    out.push({ key: "takeoff", label: T.cmd.takeoff, group: T.group.runway, command: { kind: "takeoff" }, tone: "primary", disabledReason: permissionError(env, ac), warning: runwayWarning(env, ac) });
+    out.push({ key: "takeoff", label: T.cmd.takeoff, group: T.group.runway, command: { kind: "takeoff" }, tone: "primary", disabledReason: rollProblem(env, ac) ?? permissionError(env, ac), warning: runwayWarning(env, ac) });
     return out;
   }
 
   if (ac.phase === "landing") {
-    for (const ex of idx.exitsByDistance.filter((ex) => usableExit(ex, alongRunway(idx, ac.pos), ac.gs, landingBrake(ac.typeId)))) {
+    for (const ex of idx.exitsByDistance.filter((ex) => usableExit(ex, alongRunway(idx, ac.pos), ac.gs, landingBrake(env, ac)))) {
       out.push({ key: `exit-${ex.node}`, label: T.cmd.exit(ex.name), group: T.group.runway, command: { kind: "exit", nodeId: ex.node } });
     }
     return out;
@@ -297,7 +297,7 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
     case "takeoff": {
       if (env.mode === "standard" && ac.controller !== "TWR") return reject(T.reject.towerFirst);
       if (ac.phase !== "hold_short" && ac.phase !== "lineup") return reject(T.reject.notAtRunway);
-      const reason = permissionError(env, ac);
+      const reason = rollProblem(env, ac) ?? permissionError(env, ac);
       if (reason) return reject(reason);
       env.occupyRunway(ac);
       ac.takeoffPending = true;
@@ -316,6 +316,7 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
       if (ac.phase !== "parked") return reject(T.reject.alreadyPushed);
       if (ac.kind !== "dep") return reject(T.reject.arrivalPushback);
       if (ac.controller === "DEL") return reject(T.reject.clearanceFirst);
+      if (ac.turnaround) return reject(T.reject.boarding(Math.ceil(ac.turnaround.endsAt - env.time)));
       const stand = idx.stands.get(ac.standId ?? "");
       if (!stand) return reject(T.reject.noStandAssigned);
       const apron = idx.adjacency.get(stand.node)?.find((edge) => idx.nodes.get(edge.to)?.kind === "apron");
@@ -417,7 +418,7 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
       if (ac.phase !== "landing") return reject(T.reject.notLanded);
       const ex = idx.exitsByDistance.find((e) => e.node === cmd.nodeId);
       if (!ex) return reject(T.reject.noExit);
-      if (!usableExit(ex, alongRunway(idx, ac.pos), ac.gs, landingBrake(ac.typeId))) return reject(T.reject.exitMissed);
+      if (!usableExit(ex, alongRunway(idx, ac.pos), ac.gs, landingBrake(env, ac))) return reject(T.reject.exitMissed);
       ac.exitNodeId = ex.node;
       return { ok: true, seat: "TWR", radio: R.radio.exit(ex.name) };
     }

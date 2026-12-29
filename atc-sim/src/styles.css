@@ -106,6 +106,8 @@ button.on,button.ghost.on { border-color:var(--accent); background:color-mix(in 
 .strip-head span { font-size:calc(10px*var(--text-scale)); color:var(--muted); }
 .strip-head .phase { color:var(--accent); }
 .strip-metrics { display:flex; gap:18px; }
+.strip-load { display:flex; flex-wrap:wrap; gap:2px 14px; padding-top:6px; font-size:calc(11px*var(--text-scale)); color:var(--muted); }
+.strip-load i { font-style:normal; }.strip-load b { color:var(--text); font:calc(11px*var(--text-scale)) ui-monospace,Consolas,monospace; }.strip-load em { font-style:normal; color:var(--caution); }
 .metric { display:flex; flex-direction:column; gap:3px; }
 .metric span { color:var(--dim); font-size:calc(10px*var(--text-scale)); }
 .metric b { font:calc(13px*var(--text-scale)) ui-monospace,Consolas,monospace; font-weight:500; white-space:nowrap; }

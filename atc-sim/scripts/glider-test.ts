@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { AIRPORTS } from "../src/data/airports";
 import { getLevel, LEVELS } from "../src/data/levels";
-import { setLanguage } from "../src/i18n";
+import { setLanguage, T } from "../src/i18n";
+import * as THREE from "three";
+import { phaseLabel } from "../src/format";
+import { GliderModel, HOOK, makeGliderMesh } from "../src/views/glider-model";
 import { isAirborne } from "../src/sim/aircraft";
 import { botTick } from "../src/sim/bot";
 import { LIGHT_OFF_ANSWER_SEC, WINCH_ANSWER_SEC } from "../src/sim/gliders";
@@ -9,7 +12,7 @@ import { recommendedCommand } from "../src/sim/flow";
 import { Rng } from "../src/sim/rng";
 import { restoreShift, saveShift } from "../src/sim/save";
 import { rateShift } from "../src/sim/scoring";
-import type { LevelDef } from "../src/sim/types";
+import type { Aircraft, LevelDef } from "../src/sim/types";
 import { World } from "../src/sim/world";
 import { spokenText } from "../src/ui/speech";
 
@@ -89,4 +92,33 @@ test("Andere Schichten bleiben ohne Segelflug, Kennzeichen werden gesprochen", (
   assert.equal(new World(getLevel("morning-rush")).gliders, null); assert.throws(() => new World({ ...getLevel("morning-rush"), gliders: level.gliders }), /keine Bahnen für Segelflug/);
   assert.match(spokenText("D-4718 startbereit"), /^Delta vier sieben eins acht startbereit/);
 });
+test("Am Rollhalt steht der Grund, auf den wirklich gewartet wird", () => {
+  const ac = { phase: "hold_short", typeId: "SEP", blockedBy: null as string | null } as Aircraft, label = (reason: string | null) => phaseLabel({ ...ac, blockedBy: reason });
+  assert.equal(label(T.ground.warningLight), T.phase.warningLight); assert.equal(label(T.ground.waitClear("D-1234")), T.phase.runwayBusy); assert.equal(label(T.ground.jumpers), T.phase.jumpers); assert.equal(label(T.runway.tooShort(900, 800)), T.phase.tooShort); assert.equal(label(null), T.phase.hold_short);
+  // Over a whole shift the strip only speaks of the light while it is on.
+  const world = new World(getLevel("heide-gliders")!); let lit = 0; for (let i = 0; i < 24_000 && world.status === "running"; i++) { const before = world.gliders!.lightOn; world.step(); if (i % 20 === 0) botTick(world); for (const plane of world.aircraftList()) if (plane.phase === "hold_short" && phaseLabel(plane) === T.phase.warningLight) { assert(before || world.gliders!.lightOn); lit++; } } assert(lit > 0);
+});
+test("Seil und Schirm: Haken vor dem Rad unter dem Rumpf, Schirm im Schlepp gefaltet, danach offen", () => {
+  const mesh = makeGliderMesh(), wheel = new THREE.Box3().setFromObject(mesh.userData.gear); assert(HOOK.x > wheel.max.x, "vor dem Rad"); assert(HOOK.y > .2 && HOOK.y < .6 && HOOK.z === 0, "unter dem Rumpf");
+  const world = new World(getLevel("heide-gliders")!), model = (Object.assign(globalThis, { document: { createElement: () => ({ getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }) }) } }), new GliderModel(world)), chute = model.root.getObjectByName("winch-chute")!, line = (model.root.getObjectByName("winch-cable") as THREE.Line).geometry.getAttribute("position"), wide = () => { const box = new THREE.Box3().setFromObject(chute.children[0]!, true); return Math.min(box.max.x - box.min.x, box.max.z - box.min.z); };
+  let towed = 0, opened = 0; for (let i = 0; i < 24_000 && !opened; i++) {
+    world.step(); if (i % 20 === 0) botTick(world); const cable = world.gliders!.cable(world.time); model.update(world, (ac) => new THREE.Vector3(ac.pos.x + 1, Math.max(.36, ac.altM - world.idx.def.elevationM), -ac.pos.y)); if (!cable) continue;
+    if (cable.glider) { const n = line.count - 1; assert(Math.abs(line.getX(n) - cable.glider.pos.x - 1) < .01, "Seil endet am Haken"); if (!cable.lying) { towed++; assert(chute.position.distanceTo(new THREE.Vector3(line.getX(n), line.getY(n), line.getZ(n))) < 60); } } else if (towed && cable.heightM < 100) opened = wide();
+  }
+  assert(towed > 0); assert(opened > 2, `Schirm ${opened} m breit`);
+});
+
+test("Nach der Landung zieht der Schlepper den Segler an der Nase zurück, nur wer bald startet steht am Seil", () => {
+  for (const id of ["heide-gliders", "heide-weekend"]) {
+    const world = new World(getLevel(id)!), field = world.gliders!; let towed = 0, hooked = 0;
+    for (let i = 0; i < 30_000 && world.status === "running"; i++) {
+      world.step(); if (i % 20 === 0) botTick(world);
+      const cable = field.cable(world.time); if (cable?.lying) { hooked++; const [at] = cable.glider!.glider!.launchesMin; assert(at !== undefined && at * 60 - world.time < 181, `${cable.glider!.callsign} hängt ohne Start am Seil`); }
+      assert(field.gliders.filter((ac) => ac.route && ["towed", "queued"].includes(ac.glider!.stage)).length <= 1, "nur ein Schlepper");
+      for (const ac of field.gliders) if (ac.phase === "parked" && ac.gs > 1.1) { towed++; const way = Math.atan2(ac.pos.x - ac.lastPos.x, ac.pos.y - ac.lastPos.y) * 180 / Math.PI; assert(Math.abs(((way - ac.hdg) % 360 + 540) % 360 - 180) < 5, `${ac.callsign} rutscht quer`); assert(ac.gs <= 4.1); }
+    }
+    assert(towed > 100 && hooked > 100, `${id}: ${towed} ${hooked}`);
+  }
+});
+
 console.log(`\nTests zum Segelflug bestanden: ${passed}`);

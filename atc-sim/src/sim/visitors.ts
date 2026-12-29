@@ -4,6 +4,7 @@ import type { AirportIndex } from "./airport";
 import type { SimEnv } from "./env";
 import { circuitLeg } from "./circuit";
 import { isUnattended } from "./rules";
+import { drawLoad } from "./load";
 import type { Aircraft, Command, CommandOption, CommandResult, LevelDef, VisitorState } from "./types";
 import { alongRunway } from "./airport";
 import { angleDiff, clamp, norm360 } from "./units";
@@ -29,7 +30,7 @@ export class VisitorField {
   private drop: { at: number; count: number } | null = null;
   private readonly plans: { atSec: number; create: () => Aircraft }[];
 
-  constructor(private readonly idx: AirportIndex, level: LevelDef) {
+  constructor(private readonly idx: AirportIndex, private readonly level: LevelDef) {
     const { heliport, dropZone } = idx.def;
     if (level.helicopters?.length && !heliport) throw new Error(T.error.noHeliport(idx.def.icao));
     if (level.jumps?.length && !dropZone) throw new Error(T.error.noDropZone(idx.def.icao));
@@ -52,7 +53,7 @@ export class VisitorField {
     const hdg = heli ? bearing(goal, this.idx.def.heliport!.pad) : 260, from = fromBearing(hdg + 180, heli ? HELI_APPEARS_M : 5200), pos = { x: goal.x + from.x, y: goal.y + from.y };
     return { id, callsign, airline: callsign, typeId, kind: "dep", pos, altM: ground + (heli ? HELI_HEIGHT : DROP_HEIGHT), hdg, gs: heli ? HELI_SPEED : DROP_SPEED, vs: 0, phase: "arrival", controller: "GND", routeCleared: false, pilot: null, visitor,
       pendingClearance: null, pendingHandoff: null, touchdownAt: null, airHolding: false, groundNodeId: null, groundGoal: null, blockedBy: null, scheduledMovementAt: 0, clearedAltM: null, clearedHdg: null, targetGs: 0,
-      expedite: false, route: null, approach: null, landCleared: false, lineupCleared: false, exitNodeId: null, standId: null, holding: false, takeoffPending: false, missedApproachNotified: false, lengthM: type.lengthM, stuckTimer: 0,
+      expedite: false, route: null, approach: null, landCleared: false, lineupCleared: false, exitNodeId: null, standId: null, holding: false, takeoffPending: false, missedApproachNotified: false, load: heli ? drawLoad(this.level, { callsign, typeId, kind: "arr" }) : null, lengthM: type.lengthM, stuckTimer: 0,
       lastPos: { ...pos }, spawnedAt: 0, removeAt: null, scored: { landed: false, departed: false } };
   }
   private enter(ac: Aircraft, stage: VisitorState["stage"], time: number): void { ac.visitor!.stage = stage; ac.visitor!.since = time; }

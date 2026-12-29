@@ -51,6 +51,8 @@ export interface AircraftTypeDef {
   lengthM: number;
   shape: "narrow" | "wide" | "turboprop" | "light" | "glider" | "helicopter";
   /** Small aircraft: fly lower and slower and stay close to the field */
+  /** Weights and what fits in. The empty weight includes the crew, seats are for passengers. Without a landing weight the maximum applies. */
+  load?: { emptyKg: number; maxKg: number; landingKg?: number; seats: number; fuelKg: [least: number, most: number]; freightKg?: number; mailKg?: number };
   light?: { cruiseKt: number; massKg: number; wing: "high" | "low"; engines: 1 | 2; spanM: number };
 }
 
@@ -110,6 +112,8 @@ export interface RunwayDef {
   exits: RunwayExitDef[];
   /** Pavement before the threshold, usable for takeoff but not for landing */
   displacedM?: number;
+  /** Default: asphalt */
+  surface?: "asphalt" | "grass";
   /** Published length available for the takeoff run, if it is shorter than the runway */
   toraM?: number;
   /** Holding point and line-up position of this direction. Default: the only nodes of that kind. */
@@ -233,6 +237,8 @@ export interface FlightPlanDef {
   arrivalRoute?: string[];
   initialAltFt?: number;
   initialSpeedKt?: number;
+  /** Everybody is on board in time, for shifts that depend on this flight being punctual */
+  promptBoarding?: boolean;
   /** Training: this many touch-and-goes before the full stop landing */
   circuits?: number;
   /** Has a noise certificate for quiet hours */
@@ -265,6 +271,8 @@ export interface LevelDef {
   sky?: SkyFrame[];
   /** Eighths of the sky, only for the picture. Without a value they follow from the sky. */
   clouds?: number;
+  /** Air temperature. Without a value a usual one is drawn from the shift. */
+  temperatureC?: number;
   /** Real weather: time of the measurement in minutes since 1970, UTC */
   measuredAt?: number;
   lesson?: boolean;
@@ -351,6 +359,12 @@ export interface Aircraft {
   groundGoal: "runway" | "stand" | "clear" | null;
   blockedBy: string | null;
   scheduledMovementAt: number;
+  /** What is on board. Missing where nothing is known. */
+  load?: Load | null;
+  /** Boarding before pushback, or getting off after parking, while it lasts */
+  turnaround?: { stage: "boarding" | "unloading"; startedAt: number; endsAt: number } | null;
+  /** Boarding or a blocked stand made this flight late. The delay costs nothing; being on time anyway earns extra points. */
+  excused?: { plannedAt: number };
   /** Cleared altitude (m), null = maintain */
   clearedAltM: number | null;
   /** Cleared heading, null = none */
@@ -383,6 +397,10 @@ export interface Aircraft {
   scored: { landed: boolean; departed: boolean };
 }
 
+/** Weights in kg. The mass at takeoff or landing includes fuel. */
+export interface Load { pax: number; seats: number; paxKg: number; freightKg: number; mailKg: number; fuelKg: number; massKg: number }
+export interface Turnaround { pace: "quick" | "normal" | "slow"; /** Longer than planned */ boardSec: number; offSec: number }
+
 /** Only helicopters and jump aircraft have this. */
 export interface VisitorState {
   kind: "heli" | "jump";
@@ -399,7 +417,7 @@ export interface VisitorState {
 
 /** Only gliders have this. `phase` still tells the picture what they look like. */
 export interface GliderState {
-  stage: "queued" | "ready" | "cleared" | "launch" | "soaring" | "circuit" | "landing";
+  stage: "queued" | "ready" | "cleared" | "launch" | "soaring" | "circuit" | "landing" | "towed";
   since: number;
   launchesMin: number[];
   flightMin: number;

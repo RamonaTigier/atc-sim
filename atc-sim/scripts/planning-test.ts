@@ -193,7 +193,7 @@ test("Belegung und Wirbelschleppen gehen als Grund vor Fenster und Plan", () => 
   world.changeRunwayPlan(arrival.id, "add"); world.changeRunwayPlan(departure.id, "add");
   const reserved = confirmed(world, departure.id, { kind: "takeoff" });
   assert(!reserved.ok); if (!reserved.ok) assert.match(reserved.reason, /belegt oder zur Landung reserviert/);
-  arrival.landCleared = false; departure.typeId = "AT72";
+  arrival.landCleared = false; departure.typeId = "AT72"; departure.load = null;
   world.lastRunwayUse = { callsign: "HEAVY1", typeId: "B77W", at: world.time };
   const wake = confirmed(world, departure.id, { kind: "takeoff" });
   assert(!wake.ok); if (!wake.ok) assert.match(wake.reason, /Wirbelschleppen.*HEAVY1/);
