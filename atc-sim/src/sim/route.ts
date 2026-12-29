@@ -1,5 +1,5 @@
 import type { Route } from "./types";
-import { add, dist, len, scale, sub, type Vec2 } from "./vec";
+import { add, dist, fromBearing, len, scale, sub, type Vec2 } from "./vec";
 
 /**
  * Polyline route, parameterised by arc length.
@@ -105,15 +105,30 @@ export function makeLoopRoute(circle: Vec2[], rest: Vec2[], windowM: number): Ro
   return route;
 }
 
+/** The same way with every corner drawn as a short arc */
+export function cornered(points: Vec2[], cornerM: number): Vec2[] {
+  const out: Vec2[] = [points[0]!];
+  for (let i = 1; i < points.length - 1; i++) {
+    const a = points[i - 1]!, b = points[i]!, c = points[i + 1]!, before = dist(a, b), after = dist(b, c), r = Math.min(cornerM, before * (i === 1 ? .95 : .48), after * (i === points.length - 2 ? .95 : .48));
+    if (r < 1) { out.push(b); continue; }
+    const p = add(b, scale(sub(a, b), r / before)), q = add(b, scale(sub(c, b), r / after));
+    for (let n = 0; n <= 10; n++) { const t = n / 10, u = 1 - t; out.push({ x: u * u * p.x + 2 * u * t * b.x + t * t * q.x, y: u * u * p.y + 2 * u * t * b.y + t * t * q.y }); }
+  }
+  return [...out, points.at(-1)!];
+}
+
+/** How a pilot steers: a little to the left and right of the line, and how the last metres are flown */
+export interface Steering { swayM: number; waveM: number; phase: number; finish?: { lengthM: number; heading: number; swing: number } }
+
 /** Retain graph waypoints for leases, while rounding the physical track inside the pavement. */
-export function makeGroundRoute(points: Vec2[]): Route {
+export function makeGroundRoute(points: Vec2[], cornerM = 18, steering?: Steering): Route {
   const route = makeRoute(points), pointAt = route.pointAt.bind(route);
-  route.pointAt = (s: number) => {
+  const rounded = (s: number): Vec2 => {
     let along = 0;
     for (let i = 1; i < route.points.length - 1; i++) {
       const a = route.points[i - 1]!, b = route.points[i]!, c = route.points[i + 1]!;
       const before = dist(a, b), after = dist(b, c); along += before;
-      const r = Math.min(18, before * .48, after * .48);
+      const r = Math.min(cornerM, before * .48, after * .48);
       if (s < along - r || s > along + r || r < 2) continue;
       const p = { x: b.x + (a.x - b.x) * r / before, y: b.y + (a.y - b.y) * r / before };
       const q = { x: b.x + (c.x - b.x) * r / after, y: b.y + (c.y - b.y) * r / after };
@@ -122,6 +137,20 @@ export function makeGroundRoute(points: Vec2[]): Route {
     }
     return pointAt(s);
   };
+  if (!steering) { route.pointAt = rounded; return route; }
+  const { total } = route, { swayM, waveM, phase, finish } = steering, last = finish ? Math.min(finish.lengthM, total * .9) : 0;
+  const steered = (s: number): Vec2 => {
+    const p = rounded(s), a = rounded(Math.max(0, s - 1)), b = rounded(Math.min(total, s + 1)), size = dist(a, b); if (size < .1) return p;
+    // Everybody starts and stops where the line is.
+    const fade = Math.min(1, Math.max(0, s) / 15, Math.max(0, total - s) / 15), off = swayM * fade * Math.sin(phase + s / waveM * 2 * Math.PI);
+    return { x: p.x + (b.y - a.y) / size * off, y: p.y - (b.x - a.x) / size * off };
+  };
+  if (!finish || last < 6) { route.pointAt = steered; return route; }
+  // The last corner is one curve that ends pointing the right way. Tight ones begin with a small swing to the outside.
+  const from = steered(total - last), before = steered(total - last - 1), end = points.at(-1)!, start = Math.atan2(from.x - before.x, from.y - before.y) * 180 / Math.PI + finish.swing;
+  const w = fromBearing(start, dist(from, end) * .55), v = fromBearing(finish.heading, dist(from, end) * .4), c = { x: from.x + w.x, y: from.y + w.y }, d = { x: end.x - v.x, y: end.y - v.y };
+  const curve = makeRoute(Array.from({ length: 33 }, (_, i) => { const t = i / 32, u = 1 - t, mix = (k: "x" | "y") => u ** 3 * from[k] + 3 * u * u * t * c[k] + 3 * u * t * t * d[k] + t ** 3 * end[k]; return { x: mix("x"), y: mix("y") }; }));
+  route.pointAt = (s: number) => s <= total - last ? steered(s) : curve.pointAt((s - total + last) / last * curve.total);
   return route;
 }
 

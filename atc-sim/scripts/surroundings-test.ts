@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { getAirport } from "../src/data/airports";
-import { areaOf, clipArea, contains, convertSurroundings, HOUSES_M, houseHeight, isSurroundings, RADIUS_M, simplify, surroundingsQuery, toLocal, type MapReply } from "../src/data/surroundings";
+import { areaOf, clipArea, contains, convertSurroundings, DETAIL_M, HOUSES_M, houseHeight, isSurroundings, RADIUS_M, simplify, surroundingsQuery, toLocal, type MapReply } from "../src/data/surroundings";
 // @ts-expect-error Plain JavaScript, shared with the browser test
 import { mapReply } from "./test-map.mjs";
 
@@ -13,6 +13,8 @@ test("Abfrage: nur Formen, begrenzter Umkreis, Häuser enger als der Rest", () =
   const box = (part: string) => query.split(";").find((item) => item.includes(part))!.match(/\(([-\d.,]+)\)$/)![1]!.split(",").map(Number) as [number, number, number, number];
   const km = ([south, west, north, east]: [number, number, number, number]) => [(north - south) * 111.2, (east - west) * 69.2].map(Math.round);
   assert.deepEqual(km(box('"building"')), [HOUSES_M * 2 / 1000, HOUSES_M * 2 / 1000]); assert.deepEqual(km(box('"railway"')), [RADIUS_M * 2 / 1000, RADIUS_M * 2 / 1000]);
+  for (const part of ['"landuse"="grass"', '"waterway"="stream"', 'unclassified|residential']) assert.deepEqual(km(box(part)), [DETAIL_M * 2 / 1000, DETAIL_M * 2 / 1000], part);
+  assert(RADIUS_M >= 10_000 && HOUSES_M < DETAIL_M && DETAIL_M < RADIUS_M);
   for (const type of ["way", "relation"]) assert(query.includes(`${type}["landuse"`)); assert(!/name|addr|phone|shop|amenity/.test(query));
 });
 test("Der Ursprung passt zur Flughafendatei", () => {
@@ -47,5 +49,9 @@ test("Unvollständige Antworten und alte Speicherinhalte schaden nicht", () => {
   const empty = convertSurroundings(broken, airport, ""); assert.deepEqual([empty.areas, empty.lines, empty.houses], [[], [], []]);
   const stored: Record<string, unknown> = JSON.parse(JSON.stringify(data)); assert(isSurroundings({ ...stored }, "edld")); assert(!isSurroundings({ ...stored }, "kestrel")); assert(!isSurroundings({ ...stored, version: 0 }, "edld")); assert(!isSurroundings(null, "edld")); assert(!isSurroundings({ ...stored, houses: undefined }, "edld"));
   assert.throws(() => convertSurroundings(reply(), getAirport("kestrel"), ""));
+});
+test("Weit draußen fallen kleine Flächen weg, in Platznähe bleiben sie", () => {
+  const patch = (x: number, size: number): MapReply => { const at = (dx: number, dy: number) => ({ lat: airport.geo!.lat + (3000 + dy) / 111_260, lon: airport.geo!.lon + (x + dx) / 69_220 }); return { elements: [{ type: "way", id: 1, tags: { landuse: "meadow" }, geometry: [at(0, 0), at(size, 0), at(size, size), at(0, size), at(0, 0)] }] }; };
+  const count = (x: number, size: number) => convertSurroundings(patch(x, size), airport, "").areas.length; assert.deepEqual([count(3000, 40), count(8000, 40), count(8000, 200), count(12_000, 200)], [1, 0, 1, 0]);
 });
 console.log(`\n${passed} Prüfungen der Umgebungsdaten bestanden`);

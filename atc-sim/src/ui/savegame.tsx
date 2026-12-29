@@ -8,6 +8,11 @@ const LOADED = "final-vector.loaded-file";
 export function justLoaded(): boolean { try { const loaded = sessionStorage.getItem(LOADED) !== null; sessionStorage.removeItem(LOADED); return loaded; } catch { return false; } }
 
 /** Downloads the progress. `onBefore` lets a running shift store itself first. */
+/** Yellow warning sign with what can happen to a game that only the browser keeps */
+export function SaveRisk() {
+  return <><svg className="save-warning" viewBox="0 0 24 22" aria-hidden="true"><path d="M12 1.6 23 20.4H1Z" /><path d="M12 8v6M12 16.6v.9" /></svg><span><b>{T.savegame.hint}</b> {T.savegame.hintRisk}</span></>;
+}
+
 export function DownloadSave({ onBefore, className = "" }: { onBefore?: () => void; className?: string }) {
   const [state, setState] = useState<"idle" | "done" | "failed">("idle");
   return <button className={`download-save ${className}`} onClick={() => { onBefore?.(); setState(downloadSave() ? "done" : "failed"); }}>{state === "done" ? T.savegame.downloaded : state === "failed" ? T.savegame.downloadFailed : T.savegame.download}</button>;

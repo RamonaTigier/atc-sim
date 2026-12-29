@@ -41,6 +41,8 @@ export interface AircraftTypeDef {
   rotationKt: number;
   /** Ground roll from standstill to rotation without wind (m). Missing for types that never roll for takeoff. */
   takeoffRollM?: number;
+  /** Small aircraft: roll from touchdown to taxi speed without wind (m), braking as on any normal day */
+  landingRollM?: number;
   climbFpm: number;
   descentFpm: number;
   accelKt: number;

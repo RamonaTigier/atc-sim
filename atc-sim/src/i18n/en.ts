@@ -1021,6 +1021,7 @@ export const en: Messages = {
     cancel: "Cancel",
     loaded: "Saved game loaded",
     hint: "Your saved game exists only in this browser.",
+    hintRisk: "Clear the cache and browser data and it is gone. After a game update, running shifts often cannot be continued. Keep a copy as a file.",
     hintButton: "Back up or load",
     problem: {
       foreign: "This is not a saved game of Final Vector. Nothing was changed.",

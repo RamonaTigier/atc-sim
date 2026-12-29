@@ -97,13 +97,13 @@ export function buildAirport(def: AirportDef, runwayId: string, radioPreset?: Ai
 }
 
 /** Nearest usable exit, based on the roll distance needed at the current ground speed */
-export function pickExit(idx: AirportIndex, sAlongM: number, gs: number): { name: string; node: string; atM: number } | null {
-  return idx.exitsByDistance.find((ex) => usableExit(ex, sAlongM, gs)) ?? null;
+export function pickExit(idx: AirportIndex, sAlongM: number, gs: number, brake?: number): { name: string; node: string; atM: number } | null {
+  return idx.exitsByDistance.find((ex) => usableExit(ex, sAlongM, gs, brake)) ?? null;
 }
 
-export function usableExit(ex: { atM: number; highSpeed: boolean }, along: number, gs: number): boolean {
+export function usableExit(ex: { atM: number; highSpeed: boolean }, along: number, gs: number, brake = 2.2): boolean {
   const exitSpeed = kt(12);
-  const brakingDistance = Math.max(0, (gs * gs - exitSpeed * exitSpeed) / (2 * 2.2)) + (gs > kt(20) ? gs * 1.5 : 0);
+  const brakingDistance = Math.max(0, (gs * gs - exitSpeed * exitSpeed) / (2 * brake)) + (gs > kt(20) ? gs * 1.5 : 0);
   return ex.atM >= along - 2 && ex.atM - along + 2 >= brakingDistance;
 }
 

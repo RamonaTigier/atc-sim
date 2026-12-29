@@ -2,6 +2,25 @@
 
 Versionen folgen dem Muster Major.Minor.Patch. Nach 0.3.0 erhöht jede neue Version wieder nur den Patch. Die Nummer steht in `atc-sim/package.json`.
 
+## 0.3.4 (2026-12-29)
+
+- Behoben: Start- und Landestrecken der Kleinflugzeuge waren zu kurz. Sie sind jetzt rund ein Drittel länger als im Handbuch, wie es für die Praxis empfohlen wird. Eine Einmotorige rollt bei wenig Wind rund 370 m bis zum Abheben statt 250 m. Je 9 Knoten Gegenwind verkürzen die Strecke um ein Zehntel, Rückenwind verlängert sie. Die Verkehrsflugzeuge waren geprüft und bleiben, wie sie waren.
+- Nach dem Abheben baut sich die Steigrate über einige Sekunden auf. Kleinflugzeuge bremsen kräftiger, wenn sie so den nächsten Abrollweg erreichen, und lassen es sonst ausrollen.
+- Behoben: Kleinflugzeuge kürzen beim Rollen nicht mehr ab. Sie folgen dem Rollweg in engen Kurven, rollen über den Rollhalt bis zur Pistenmitte und drehen erst dort ein. Beim Abrollen bleiben sie ebenfalls auf dem Asphalt.
+- Behoben: Am Rollhalt stand das Flugzeug mit der Nase über der Markierung und schräg zur Piste. Jetzt hält die Nase vor der ersten gelben Linie und das Flugzeug steht fast gerade davor.
+- Kein Pilot lenkt perfekt: Jedes Kennzeichen hat seine eigene Handschrift, rollt ein wenig neben der Mittellinie, nimmt Kurven etwas enger oder weiter und steht am Rollhalt ein paar Grad schief. Derselbe Flug rollt immer gleich.
+- Behoben: Die Umgebung endete an einer harten Kante. Die Karte reicht jetzt 10 km statt 5 km weit, läuft weich aus, und dahinter gehen erfundene Felder und Wälder bis in den Dunst weiter, auch ohne geladene Karte. Echte Häuser werden weiter nur im Umkreis von 3 km geladen, Orte dahinter bekommen einfache, erfundene Häuser.
+- Die Umgebung wird je Platz einmal neu geladen.
+- Die Linie vom Flugzeug zum nächsten Wegpunkt ist im Radar wieder da. In der 3D-Ansicht gibt es keine Linien mehr, auch nicht am Boden. Die geplante Rollroute steht weiter in der kleinen Bodenkarte.
+- Piloten halten beim Landen so viel Abstand, wie das Flugzeug davor zum Abrollen braucht, und starten im Mischbetrieb dadurch seltener durch. Die Winde wartet vier statt drei Minuten auf eine Antwort.
+- Behoben: Das Profilwerkzeug nennt weitere befestigte Pisten auch dann, wenn sie L, R oder C heißen, zum Beispiel 05L/23R.
+- Behoben: Der Probelauf des Profilwerkzeugs schickte Kleinflugzeuge in einen zu engen Direktanflug, daher die zwei Durchstarts auf Schwarze Heide. Sie fliegen jetzt wie im Spiel über die Platzrunde.
+- Behoben: Die Vorschau im Menü schnitt den Flugplatz ab, besonders im Seed-Modus. Sie zeigt ihn jetzt immer ganz und ist größer.
+- Der Hinweis zum Spielstand im Hauptmenü und in der Auswertung trägt ein gelbes Warnschild und sagt, wann Daten verloren gehen: beim Leeren von Cache und Browserdaten und für laufende Schichten nach einem Update.
+- Die READMEs zeigen ein aktuelles Bild von Schwarze Heide statt Kestrel International.
+- Neue Prüfungen für Rollhalt, Rollwege, Strecken, Umgebung und Profilwerkzeug.
+- Laufende Schichten aus 0.3.3 lassen sich nicht fortsetzen, weil Flugzeuge anders rollen, starten und landen. Bestwerte bleiben.
+
 ## 0.3.3 (2026-12-29)
 
 - Neu im eigenen Szenario: „Aktuelles Wetter“ übernimmt die letzte Messung nahe dem Platz mit Wind, Böen, Sicht, Regen und Bewölkung und wählt die passende Piste. Messzeit und Station stehen daneben. Schwarze Heide nutzt den Deutschen Wetterdienst über Bright Sky, Kestrel Airpark den US National Weather Service. Kestrel Klassik bleibt ohne echtes Wetter.

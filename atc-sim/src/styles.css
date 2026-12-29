@@ -54,6 +54,7 @@ button.on,button.ghost.on { border-color:var(--accent); background:color-mix(in 
 .radar-aircraft .radar-alt { fill:var(--radar-tag); font-size:calc(8px*min(var(--text-scale),1.15)); }
 .radar-aircraft.selected { fill:var(--radar-active); }
 .radar-aircraft.conflict { fill:var(--danger); }
+.radar-route { fill:none; stroke:var(--radar-route); stroke-width:.8; stroke-dasharray:4 4; }
 .radar-leader { stroke:var(--radar-planned); fill:none; stroke-width:.5; }
 .radar-prediction { fill:none; stroke:var(--amber); stroke-width:1; stroke-dasharray:3 4; }
 .radio { display:flex; flex-direction:column; flex:1; min-height:52px; }

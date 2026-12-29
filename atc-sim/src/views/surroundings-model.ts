@@ -1,27 +1,18 @@
 import * as THREE from "three";
-import { areaOf, contains, type AreaKind, type LineKind, type Surroundings } from "../data/surroundings";
+import { areaOf, contains, HOUSES_M, RADIUS_M, type AreaKind, type LineKind, type Surroundings } from "../data/surroundings";
 import type { Vec2 } from "../sim/vec";
 import { boundingBox } from "./airfield-model";
+import { fadeWithDistance, LAND_ORDER } from "./countryside";
 import type { LightPeriod } from "./lighting";
+import { AREA_COLOR, Triangles } from "./map-shapes";
 
 /** Between the terrain at -.75 and everything that belongs to the airport. All map layers share it and are painted in order, so they never flicker. */
 const GROUND_M = -.6;
 const ORDER: AreaKind[] = ["settled", "crop", "meadow", "scrub", "wood", "water"];
-const AREA_COLOR: Record<AreaKind, number> = { settled: 0x5c6748, crop: 0x827745, meadow: 0x55693a, scrub: 0x43582c, wood: 0x26341d, water: 0x1f3a48 };
 const LINE: Record<LineKind, { width: number; color: number }> = { motorway: { width: 24, color: 0x3f4446 }, main: { width: 9, color: 0x484c4d }, road: { width: 5.5, color: 0x565956 }, path: { width: 3, color: 0x7a7058 }, rail: { width: 4, color: 0x4d4339 }, river: { width: 14, color: 0x1f3a48 }, stream: { width: 2.5, color: 0x2b4b58 } };
-const CANOPY_M = 11, NEAR_TREES_M = 2_200;
-
-/** Collects coloured triangles, so thousands of shapes become a handful of draw calls. */
-class Triangles {
-  private position: number[] = [];
-  private color: number[] = [];
-  private tint = new THREE.Color();
-  add(points: [number, number, number][], color: number, shade = 1): void { this.tint.setHex(color).multiplyScalar(shade); for (const p of points) { this.position.push(...p); this.color.push(this.tint.r, this.tint.g, this.tint.b); } }
-  mesh(material: THREE.Material): THREE.Mesh {
-    const geometry = new THREE.BufferGeometry(); geometry.setAttribute("position", new THREE.Float32BufferAttribute(this.position, 3)); geometry.setAttribute("color", new THREE.Float32BufferAttribute(this.color, 3)); geometry.computeVertexNormals();
-    const mesh = new THREE.Mesh(geometry, material); mesh.receiveShadow = true; return mesh;
-  }
-}
+const CANOPY_M = 11, NEAR_TREES_M = 2_200, NEAR_M = 5_000;
+/** The map ends in a soft edge, where the invented land takes over. */
+export const FADE_M: [from: number, to: number] = [RADIUS_M * .8, RADIUS_M * .95];
 
 /** Woods, water, roads and houses around a real airport. Pure decoration, the simulation knows nothing of it. */
 export function buildSurroundings(data: Surroundings, period: LightPeriod, detailed: boolean): THREE.Group {
@@ -65,7 +56,7 @@ export function buildSurroundings(data: Surroundings, period: LightPeriod, detai
     const top = close.includes(area) ? CANOPY_M * .75 : CANOPY_M; if (areaOf(area.outline) < 400) continue;
     flat(canopy, area.outline, area.holes, top, 0x25381a, .85 + random() * .2); walls(canopy, area.outline, -.8, top, 0x18240f); area.holes.forEach((hole) => walls(canopy, [...hole], -.8, top, 0x18240f));
     // Crowns along the edge break the straight silhouette.
-    area.outline.forEach((a, i) => { const b = area.outline[(i + 1) % area.outline.length]!, size = Math.hypot(b.x - a.x, b.y - a.y); for (let d = random() * 20; d < size && trees.length < budget; d += detailed ? 24 : 60) trees.push({ p: { x: a.x + (b.x - a.x) * d / size, y: a.y + (b.y - a.y) * d / size }, size: 6 + random() * 4, tall: 8 + random() * 4, shade: random() }); });
+    area.outline.forEach((a, i) => { const b = area.outline[(i + 1) % area.outline.length]!, size = Math.hypot(b.x - a.x, b.y - a.y); if (Math.hypot(a.x, a.y) < NEAR_M) for (let d = random() * 20; d < size && trees.length < budget; d += detailed ? 24 : 60) trees.push({ p: { x: a.x + (b.x - a.x) * d / size, y: a.y + (b.y - a.y) * d / size }, size: 6 + random() * 4, tall: 8 + random() * 4, shade: random() }); });
   }
 
   // ---- houses ----
@@ -79,12 +70,27 @@ export function buildSurroundings(data: Surroundings, period: LightPeriod, detai
     houses.add([a, b, s, a, s, r, c, d, r, c, r, s], roof); houses.add([d, a, r, b, c, s], wall);
   }
 
+  // ---- towns further away: the map is only asked for houses near the airport, so simple ones are made up ----
+  const blocks: { p: Vec2; size: number; tall: number; shade: number }[] = [], towns = areas.filter((area) => area.kind === "settled"), builtArea = towns.reduce((sum, area) => sum + areaOf(area.outline), 0), most = detailed ? 9_000 : 2_500, gap = Math.max(42, Math.sqrt(builtArea / most));
+  for (const area of towns) {
+    const xs = area.outline.map((p) => p.x), ys = area.outline.map((p) => p.y);
+    for (let x = Math.min(...xs); x < Math.max(...xs); x += gap) for (let y = Math.min(...ys); y < Math.max(...ys); y += gap) {
+      const p = { x: x + (random() - .5) * gap * .7, y: y + (random() - .5) * gap * .7 }; if (Math.max(Math.abs(p.x), Math.abs(p.y)) > HOUSES_M && Math.hypot(p.x, p.y) < FADE_M[1] && blocks.length < most && contains(p, area.outline)) blocks.push({ p, size: 9 + random() * 6, tall: 6 + random() * 4, shade: random() });
+    }
+  }
+
   const build = matt.clone(); build.side = THREE.DoubleSide;
   if (period !== "day") { build.emissive = new THREE.Color(0xffc98a); build.emissiveIntensity = period === "night" ? .035 : .015; }
-  const town = houses.mesh(build); town.castShadow = detailed; const leaves = canopy.mesh(matt);
-  const paint = matt.clone(); paint.depthWrite = wet.depthWrite = false;
-  [ground.mesh(paint), water.mesh(wet), ways.mesh(paint)].forEach((mesh, i) => { mesh.renderOrder = i + 1; root.add(mesh); });
-  root.add(leaves, town);
+  const town = houses.mesh(build); town.castShadow = detailed;
+  const foliage = matt.clone(); foliage.transparent = true; const leaves = canopy.mesh(fadeWithDistance(foliage, FADE_M));
+  const paint = matt.clone(); paint.depthWrite = wet.depthWrite = false; paint.transparent = wet.transparent = true; fadeWithDistance(paint, FADE_M); fadeWithDistance(wet, FADE_M);
+  [ground.mesh(paint), water.mesh(wet), ways.mesh(paint)].forEach((mesh, i) => { mesh.renderOrder = LAND_ORDER + 2 + i; root.add(mesh); });
+  leaves.renderOrder = LAND_ORDER + 5; root.add(leaves, town);
+  if (blocks.length) {
+    const simple = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), blocks.length), dummy = new THREE.Object3D(), color = new THREE.Color();
+    blocks.forEach(({ p, size, tall, shade }, i) => { dummy.position.set(p.x, tall / 2 - .6, -p.y); dummy.rotation.set(0, Math.floor(shade * 4) * .4, 0); dummy.scale.set(size, tall, size * (.7 + shade * .5)); dummy.updateMatrix(); simple.setMatrixAt(i, dummy.matrix); simple.setColorAt(i, color.setHex(roofs[Math.floor(shade * roofs.length)]!)); });
+    simple.name = "simple-houses"; root.add(simple);
+  }
   if (trees.length) {
     const crowns = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 7, 5), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, envMapIntensity: .25 }), trees.length), dummy = new THREE.Object3D(), color = new THREE.Color();
     trees.forEach(({ p, size, tall, shade }, i) => { dummy.position.set(p.x, tall * .72, -p.y); dummy.rotation.set(0, shade * 6, 0); dummy.scale.set(size * .8, tall * .72, size * .8 * (.8 + shade * .3)); dummy.updateMatrix(); crowns.setMatrixAt(i, dummy.matrix); crowns.setColorAt(i, color.setHSL(.25 + shade * .04, .38 + shade * .08, .085 + shade * .035)); });

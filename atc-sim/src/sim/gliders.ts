@@ -15,7 +15,7 @@ import { bearing, dist, fromBearing, type Vec2 } from "./vec";
  */
 
 /** The launch crew switches the light itself if nobody answers. */
-export const WINCH_ANSWER_SEC = 180;
+export const WINCH_ANSWER_SEC = 240;
 export const LIGHT_OFF_ANSWER_SEC = 75;
 /** The light has to be seen before the cable moves. */
 const LIGHT_LEAD_SEC = 5;

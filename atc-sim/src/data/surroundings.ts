@@ -6,8 +6,9 @@ import type { Vec2 } from "../sim/vec";
  * Pure conversion without network or storage. Only shapes leave this module: names, addresses and
  * phone numbers of the map are dropped here and never stored.
  */
-export const SURROUNDINGS_VERSION = 1;
-export const RADIUS_M = 5_000, HOUSES_M = 3_000;
+export const SURROUNDINGS_VERSION = 2;
+/** How far the map reaches, how far out it is asked for every detail, and for houses */
+export const RADIUS_M = 10_000, DETAIL_M = 5_000, HOUSES_M = 3_000;
 
 export type AreaKind = "wood" | "scrub" | "crop" | "meadow" | "water" | "settled";
 export type LineKind = "motorway" | "main" | "road" | "path" | "rail" | "river" | "stream";
@@ -23,14 +24,16 @@ export interface MapReply { osm3s?: { timestamp_osm_base?: string }; elements: M
 const METRES_PER_DEGREE = 111_195;
 export function surroundingsQuery({ lat, lon }: { lat: number; lon: number }): string {
   const box = (radius: number) => { const dLat = radius / METRES_PER_DEGREE, dLon = dLat / Math.cos(lat * Math.PI / 180); return [lat - dLat, lon - dLon, lat + dLat, lon + dLon].map((value) => value.toFixed(5)).join(","); };
-  const wide = box(RADIUS_M), near = box(HOUSES_M);
+  const wide = box(RADIUS_M), detail = box(DETAIL_M), near = box(HOUSES_M);
   return `[out:json][timeout:90];(${[
     // Large areas may be relations made of several ways.
     ...["way", "relation"].flatMap((type) => [
-      `${type}["landuse"~"^(forest|farmland|meadow|grass|orchard|residential|industrial|commercial|reservoir|basin)$"](${wide});`,
+      `${type}["landuse"~"^(forest|farmland|meadow|orchard|residential|industrial|commercial|reservoir|basin)$"](${wide});`,
       `${type}["natural"~"^(wood|scrub|heath|grassland|water)$"](${wide});`]),
-    `way["waterway"~"^(river|canal|stream)$"](${wide});`,
-    `way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|motorway_link|trunk_link|primary_link|living_street)$"](${wide});`,
+    `way["landuse"="grass"](${detail});`,
+    `way["waterway"~"^(river|canal)$"](${wide});`, `way["waterway"="stream"](${detail});`,
+    `way["highway"~"^(motorway|trunk|primary|secondary|tertiary)$"](${wide});`,
+    `way["highway"~"^(unclassified|residential|motorway_link|trunk_link|primary_link|living_street)$"](${detail});`,
     `way["highway"~"^(service|track)$"](${box(1_800)});`,
     `way["railway"="rail"](${wide});`, `way["building"](${near});`,
   ].join("")});out geom;`;
@@ -124,7 +127,9 @@ export function convertSurroundings(reply: MapReply, airport: AirportDef, loaded
   const round = (points: Vec2[], digits: number) => { const k = 10 ** digits; return points.map((p) => ({ x: Math.round(p.x * k) / k, y: Math.round(p.y * k) / k })); };
   const boundary = airport.scenery?.boundary, onField = (p: Vec2) => !!boundary && contains(p, boundary), known = airport.scenery?.buildings.map((item) => middle(item.outline)) ?? [];
   const areas: AreaShape[] = [], lines: LineShape[] = [], houses: HouseShape[] = [];
-  const shape = (ring: Vec2[]) => round(simplify([...clipArea(ring, RADIUS_M)].flatMap((p, i, all) => i === all.length - 1 ? [p, all[0]!] : [p]), 1.5).slice(0, -1), 0);
+  /** Far away, small shapes and small corners cannot be seen. */
+  const distant = (ring: Vec2[]) => ring.every((p) => Math.max(Math.abs(p.x), Math.abs(p.y)) > DETAIL_M);
+  const shape = (ring: Vec2[]) => round(simplify([...clipArea(ring, RADIUS_M)].flatMap((p, i, all) => i === all.length - 1 ? [p, all[0]!] : [p]), distant(ring) ? 6 : 1.5).slice(0, -1), 0);
 
   for (const element of reply.elements) {
     const tags = element.tags ?? {};
@@ -141,7 +146,7 @@ export function convertSurroundings(reply: MapReply, airport: AirportDef, loaded
     const members = element.members ?? [], outer = element.type === "relation" ? joinRings(members.filter((item) => item.role !== "inner").map((item) => read(item.geometry))) : joinRings([read(element.geometry)]);
     const inner = joinRings(members.filter((item) => item.role === "inner").map((item) => read(item.geometry)));
     for (const ring of outer) {
-      const outline = shape(ring); if (outline.length < 3 || areaOf(outline) < 60 || onField(middle(outline)) && kind !== "wood" && kind !== "water") continue;
+      const outline = shape(ring); if (outline.length < 3 || areaOf(outline) < (distant(outline) ? 4_000 : 60) || onField(middle(outline)) && kind !== "wood" && kind !== "water") continue;
       areas.push({ kind, outline, holes: inner.filter((hole) => contains(hole[0]!, ring)).map(shape).filter((hole) => hole.length > 2 && areaOf(hole) > 60) });
     }
   }

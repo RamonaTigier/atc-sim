@@ -1032,6 +1032,7 @@ export const de = {
     cancel: "Abbrechen",
     loaded: "Spielstand geladen",
     hint: "Dein Spielstand liegt nur in diesem Browser.",
+    hintRisk: "Leerst du Cache und Browserdaten, ist er weg. Nach einem Update des Spiels lassen sich laufende Schichten oft nicht fortsetzen. Sichere ihn als Datei.",
     hintButton: "Sichern oder laden",
     problem: {
       foreign: "Das ist keine Spielstanddatei von Final Vector. Es wurde nichts geändert.",

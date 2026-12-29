@@ -15,7 +15,7 @@ import { AirportPreview, DataSource, WeatherSource, fmtMeasured, Debrief, ShiftG
 import { OperationReview } from "./operations";
 import { Credits, type Screen } from "./menu";
 import { withKeys } from "./key-text";
-import { DownloadSave } from "./savegame";
+import { DownloadSave, SaveRisk } from "./savegame";
 import { T, language } from "../i18n";
 import { weatherAccess } from "../data/weather-services";
 import { loadLiveWeather, nextAskAt, stationOf } from "./live-weather";
@@ -125,7 +125,7 @@ export function Result({ world, snap, onRestart, onMenu, onNext, onReplay, onExp
     <details className="event-details"><summary>{T.result.log(snap.events.length)}</summary><div className="review-events">{snap.events.slice(-24).map((event) => <div key={event.id} className={`review-event ${event.kind}`}><span>{fmtClock(world.level.startClockMin + event.t / 60)}</span><b>{event.callsign}</b><span>{event.text}</span><em>{event.points > 0 ? `+${event.points}` : event.points || ""}</em></div>)}{snap.events.length === 0 && <p>{T.result.empty}</p>}</div></details>
     {snap.aircraft.some((a) => !a.glider && !a.visitor && !["parked", "done"].includes(a.phase) && !(a.phase === "departure" && (a.controller === "DEP" || world.mode === "assisted"))) && <div className="unfinished">{T.result.unfinished}{snap.aircraft.filter((a) => !a.glider && !a.visitor && !["parked", "done"].includes(a.phase) && !(a.phase === "departure" && (a.controller === "DEP" || world.mode === "assisted"))).map((a) => `${a.callsign}${a.phase === "departure" ? T.result.unfinishedHandoff : ""}`).join(", ")}</div>}
     <div className="row-btns">{onNext && <button className="primary" onClick={onNext}>{T.result.next}</button>}<button className={onNext ? "ghost" : "primary"} onClick={onRestart}>{T.result.again}</button><button className="ghost" onClick={onMenu}>{T.result.choose}</button></div>
-    <div className="save-hint"><span>{T.savegame.hint}</span><DownloadSave className="ghost" /></div>
+    <div className="save-hint"><SaveRisk /><DownloadSave className="ghost" /></div>
   </div></div>;
 }
 

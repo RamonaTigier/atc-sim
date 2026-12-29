@@ -3,7 +3,9 @@ import { shiftObjectives } from "../src/sim/debrief";
 import { AIRPORTS, REAL_AIRPORTS, getAirport } from "../src/data/airports";
 import { R, T, setLanguage, tuneRadio } from "../src/i18n";
 import { botTick } from "../src/sim/bot";
-import { createScenario, createSeedShift, parseScenario } from "../src/sim/scenario";
+import { alongRunway, lateralOffset } from "../src/sim/airport";
+import { getType } from "../src/data/aircraft-types";
+import { createScenario, createSeedShift, DEFAULT_SCENARIO, parseScenario } from "../src/sim/scenario";
 import type { LevelDef } from "../src/sim/types";
 import { angleDiff } from "../src/sim/units";
 import { World } from "../src/sim/world";
@@ -71,5 +73,45 @@ test("In den USA wird Englisch gefunkt, auch wenn das Spiel deutsch ist", () => 
 });
 test("Oben steht die Zahl aller Flüge, nicht das Ziel", () => {
   for (const id of REAL_AIRPORTS) { const level = createSeedShift(id, "a"), snap = play(new World(level, { mode: "standard", safetyMode: "guarded" })).snapshot(); assert.equal(snap.movementsTotal, 11); assert.equal(snap.movementsTarget, 9); assert(snap.score.landings + snap.score.takeoffs <= snap.movementsTotal); assert.match(shiftObjectives(snap, 6)[1]!.value, /^\d+ \/ 11 · Ziel 9$/); }
+});
+test("Am Rollhalt: Nase vor der Markierung, fast gerade, und nicht bei jedem Piloten gleich", () => {
+  for (const id of REAL_AIRPORTS) for (const runway of getAirport(id).runways) {
+    const headings = new Set<number>(); let seen = 0;
+    for (const variant of [1, 2]) {
+      const world = new World(createScenario({ ...DEFAULT_SCENARIO, airport: id, windDirDeg: Math.round(runway.hdg / 45) * 45 % 360, windKt: 6, variant }), { mode: "standard", safetyMode: "guarded" }); if (world.idx.runway.id !== runway.id) continue;
+      const was = new Map<string, string>(), hold = world.idx.nodes.get(world.idx.holdingNode)!.pos, painted = !!world.idx.def.scenery!.holds.length;
+      play(world, () => { for (const ac of world.aircraftList()) {
+        if (ac.phase === "hold_short" && was.get(ac.id) !== "hold_short") {
+          const nose = { x: ac.pos.x + Math.sin(ac.hdg * Math.PI / 180) * ac.lengthM / 2, y: ac.pos.y + Math.cos(ac.hdg * Math.PI / 180) * ac.lengthM / 2 }, gap = Math.abs(lateralOffset(world.idx, nose)) - Math.abs(lateralOffset(world.idx, hold)), across = runway.hdg + (lateralOffset(world.idx, hold) > 0 ? 90 : -90);
+          assert(gap > .9, `${id} ${runway.id} ${ac.callsign}: Nase ${gap.toFixed(1)} m vor der Markierung`); if (painted) assert(Math.abs(angleDiff(ac.hdg, across)) < 18, `${id} ${runway.id} ${ac.callsign}: steht ${Math.round(angleDiff(ac.hdg, across))}° schräg`);
+          headings.add(Math.round(ac.hdg)); seen++;
+        }
+        was.set(ac.id, ac.phase);
+      } });
+    }
+    assert(seen > 3, `${id} ${runway.id}: ${seen}`); assert(headings.size > 2, `${id} ${runway.id}: alle stehen gleich`);
+  }
+});
+test("Rollende Kleinflugzeuge bleiben auf dem Rollweg und kürzen nicht ab", () => {
+  for (const id of REAL_AIRPORTS) for (const seed of ["a", "b"]) {
+    const world = new World(createSeedShift(id, seed), { mode: "standard", safetyMode: "guarded" }), { idx } = world, ways = [...idx.def.edges.map((edge) => [idx.nodes.get(edge.a)!.pos, idx.nodes.get(edge.b)!.pos] as const), ...idx.def.scenery!.taxiways.flatMap((way) => way.slice(1).map((b, i) => [way[i]!, b] as const))]; let farthest = 0, who = "";
+    play(world, () => { for (const ac of world.aircraftList()) {
+      if (!["taxi_out", "taxi_in", "lineup"].includes(ac.phase) || !getType(ac.typeId).light || Math.abs(lateralOffset(idx, ac.pos)) < idx.runway.widthM / 2 + 1) continue;
+      const away = Math.min(...ways.map(([a, b]) => { const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((ac.pos.x - a.x) * dx + (ac.pos.y - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(ac.pos.x - a.x - dx * t, ac.pos.y - a.y - dy * t); }));
+      if (away > farthest) { farthest = away; who = `${ac.callsign} ${ac.phase} ${Math.round(ac.pos.x)},${Math.round(ac.pos.y)}`; }
+    } });
+    assert(farthest < 5, `${id} ${seed}: ${who} rollt ${farthest.toFixed(1)} m neben der Mittellinie`);
+  }
+});
+test("Start- und Landestrecken passen zu den Mustern, Gegenwind verkürzt sie", () => {
+  const measure = (typeId: string, windKt: number) => {
+    const level: LevelDef = { id: "probe", name: "Probe", airportId: "edld", startClockMin: 660, durationMin: 40, runwayId: "26", wind: { dirDeg: 265, speedKt: windKt }, maxAircraft: 8, targetMovements: 2, flights: [{ callsign: "D-EAXQ", airline: "x", typeId, kind: "dep", atMin: 0, standId: getAirport("edld").stands[0]!.id }, { callsign: "D-EBXQ", airline: "x", typeId, kind: "arr", atMin: 6, entryFix: "GLADBECK" }] };
+    const world = new World(level, { mode: "standard", safetyMode: "guarded" }), was = new Map<string, string>(); let start = 0, roll = 0, touch = 0, stop = 0;
+    play(world, () => { for (const ac of world.aircraftList()) { const at = alongRunway(world.idx, ac.pos), before = was.get(ac.id); if (ac.phase === "takeoff" && before !== "takeoff") start = at; if (ac.phase === "departure" && before === "takeoff") roll = at - start; if (ac.phase === "landing" && before !== "landing") touch = at; if (ac.phase === "landing" && !stop && ac.gs < 15.5) stop = at - touch; was.set(ac.id, ac.phase); } });
+    return { roll, stop };
+  };
+  for (const [typeId, low, high] of [["UL", 150, 230], ["SEP", 330, 420], ["SEPL", 340, 440], ["MEP", 480, 600]] as const) {
+    const calm = measure(typeId, 0), windy = measure(typeId, 14); assert(calm.roll > low && calm.roll < high, `${typeId}: Startrolle ${Math.round(calm.roll)} m`); assert(windy.roll < calm.roll * .93, `${typeId}: Gegenwind ${Math.round(windy.roll)} statt ${Math.round(calm.roll)} m`); assert(calm.stop > 100, `${typeId}: Landerolle ${Math.round(calm.stop)} m`);
+  }
 });
 console.log(`\n${passed} Prüfungen zu gemeldeten Fehlern bestanden`);

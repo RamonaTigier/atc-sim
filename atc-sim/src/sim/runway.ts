@@ -9,9 +9,25 @@ import { lineupRoute } from "./ground";
 import { improvesAt, landingMinimumM, SIGHT_RULES, sightStage } from "./sky";
 import { T } from "../i18n";
 
-/** Constant acceleration that needs exactly the type's ground roll in still air. Headwind shortens the roll by itself, because rotation needs less ground speed. */
-export function takeoffAccel(typeId: string): number {
-  const type = getType(typeId); return kt(type.rotationKt) ** 2 / (2 * (type.takeoffRollM ?? 300));
+/** After rotation the climb builds up over this time. */
+export const LIFT_OFF_SEC = 4;
+/** Rule of thumb from handbooks of small aircraft: 10 % less roll for each 9 kt of headwind, 10 % more for each 2 kt of tailwind. */
+export const windOnRoll = (headwindKt: number): number => headwindKt >= 0 ? Math.max(.5, 1 - headwindKt / 90) : 1 - headwindKt / 20;
+/** Constant acceleration that reaches rotation speed after the type's ground roll in this wind. Airliners need less ground speed in a headwind, which shortens their long roll by itself. */
+export function takeoffAccel(env: SimEnv, typeId: string): number {
+  const type = getType(typeId); if (!type.light) return kt(type.rotationKt) ** 2 / (2 * (type.takeoffRollM ?? 300));
+  const rotation = Math.max(kt(10), groundSpeedFor(env, kt(type.rotationKt))), headwindKt = (kt(type.rotationKt) - groundSpeedFor(env, kt(type.rotationKt))) / kt(1);
+  return rotation ** 2 / (2 * (type.takeoffRollM ?? 300) * windOnRoll(headwindKt));
+}
+const ROLLOUT_KT = 10;
+/** Braking on a normal day. Undefined for airliners, which use the common value. */
+const easyBrake = (typeId: string): number | undefined => { const type = getType(typeId); return type.landingRollM ? (kt(type.vappKt) ** 2 - kt(ROLLOUT_KT) ** 2) / (2 * type.landingRollM) : undefined; };
+/** The most a crew does to reach an exit. Undefined for airliners, which use the common value. */
+export function landingBrake(typeId: string): number | undefined { const easy = easyBrake(typeId); return easy && easy * 1.4; }
+/** Firm brakes if that is what the next exit takes, otherwise gentle ones. */
+export function brakeFor(typeId: string, speed: number, toExitM: number): number {
+  const easy = easyBrake(typeId) ?? 2.2, needed = toExitM > 1 ? Math.max(0, speed ** 2 - kt(ROLLOUT_KT) ** 2) / (2 * toExitM) : Infinity;
+  return needed > easy && needed <= easy * 1.4 ? needed : easy;
 }
 
 /** Poor visibility changes procedures only where controllers give clearances. */
@@ -85,7 +101,7 @@ export function groundSpeedFor(env: SimEnv, airspeedMps: number, headingDeg = en
 export function departureWindowEstimates(env: SimEnv, ac: Aircraft): DepartureWindowEstimate[] {
   if (ac.kind !== "dep" || ac.phase !== "hold_short" && ac.phase !== "lineup") return [];
   const preparationSec = departurePreparationSec(env, ac);
-  const releaseSec = 100 / (ft(getType(ac.typeId).climbFpm) / 60);
+  const releaseSec = 100 / (ft(getType(ac.typeId).climbFpm) / 60) + LIFT_OFF_SEC / 2;
   return env.aircraftList().filter((other) => other.id !== ac.id && other.kind === "arr" && (other.phase === "approach" || circuitLeg(other) === "base"))
     .map((other) => {
       const arrivalInSec = approachRunwayETA(env, other);
@@ -103,7 +119,7 @@ export function departurePreparationSec(env: SimEnv, ac: Aircraft): number {
     : ac.phase === "takeoff" ? 0
       : lineupRoute(env, ac).total;
   const lineup = lineDistance / kt(8) + (lineDistance > 0 ? Math.max(0, kt(8) - ac.gs) / .8 / 2 + 2 : 0);
-  const rotation = Math.max(0, groundSpeedFor(env, kt(getType(ac.typeId).rotationKt)) - (ac.phase === "takeoff" ? ac.gs : 0)) / takeoffAccel(ac.typeId);
+  const rotation = Math.max(0, groundSpeedFor(env, kt(getType(ac.typeId).rotationKt)) - (ac.phase === "takeoff" ? ac.gs : 0)) / takeoffAccel(env, ac.typeId);
   return lineup + rotation + (ac.pendingClearance ? Math.max(0, ac.pendingClearance.commitAt - env.time) : 7);
 }
 

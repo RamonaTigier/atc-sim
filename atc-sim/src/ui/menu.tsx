@@ -6,6 +6,7 @@ import { LEVELS } from "../data/levels";
 import { AIRLINES } from "../sim/challenge";
 import { fmtClock } from "../format";
 import { T } from "../i18n";
+import { SaveRisk } from "./savegame";
 import { findLevel, type StoredShift } from "./saves";
 
 export type Screen = "main" | "sector" | "classic";
@@ -51,7 +52,7 @@ export function MainMenu({ save, onResume, onScreen, onOptions, onCredits, onSav
       {entry("options", T.main.options, T.main.optionsInfo, onOptions)}
       {entry("credits", T.main.credits, T.main.creditsInfo, onCredits)}
     </nav>
-    <div className="save-hint"><span>{T.savegame.hint}</span><button className="ghost" onClick={onSaveGame}>{T.savegame.hintButton}</button></div>
+    <div className="save-hint"><SaveRisk /><button className="ghost" onClick={onSaveGame}>{T.savegame.hintButton}</button></div>
     <Credits />
   </div></main>;
 }

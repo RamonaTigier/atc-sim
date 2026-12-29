@@ -5,7 +5,7 @@ import { divert, goAround, isAirborne, routeViaFix } from "./aircraft";
 import { makeRoute } from "./route";
 import { taxiRoute, lineupRoute, pushbackRoute } from "./ground";
 import { fromBearing } from "./vec";
-import { permissionError, runwayWarning } from "./runway";
+import { landingBrake, permissionError, runwayWarning } from "./runway";
 import { completeHandoff } from "./radio";
 import { REDUCED_M } from "./sky";
 import { awareOf } from "./pilots";
@@ -91,7 +91,7 @@ function phaseCommands(ac: Aircraft, env: SimEnv): CommandOption[] {
   }
 
   if (ac.phase === "landing") {
-    for (const ex of idx.exitsByDistance.filter((ex) => usableExit(ex, alongRunway(idx, ac.pos), ac.gs))) {
+    for (const ex of idx.exitsByDistance.filter((ex) => usableExit(ex, alongRunway(idx, ac.pos), ac.gs, landingBrake(ac.typeId)))) {
       out.push({ key: `exit-${ex.node}`, label: T.cmd.exit(ex.name), group: T.group.runway, command: { kind: "exit", nodeId: ex.node } });
     }
     return out;
@@ -417,7 +417,7 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
       if (ac.phase !== "landing") return reject(T.reject.notLanded);
       const ex = idx.exitsByDistance.find((e) => e.node === cmd.nodeId);
       if (!ex) return reject(T.reject.noExit);
-      if (!usableExit(ex, alongRunway(idx, ac.pos), ac.gs)) return reject(T.reject.exitMissed);
+      if (!usableExit(ex, alongRunway(idx, ac.pos), ac.gs, landingBrake(ac.typeId))) return reject(T.reject.exitMissed);
       ac.exitNodeId = ex.node;
       return { ok: true, seat: "TWR", radio: R.radio.exit(ex.name) };
     }

@@ -56,13 +56,16 @@ export function fmtMeasured(minutes: number): string {
   return at.toDateString() === new Date().toDateString() ? time : `${at.toLocaleDateString(language(), { dateStyle: "short" })}, ${time}`;
 }
 
-/** Drawn from the airport data, north up. */
+/** Drawn from the airport data, north up and always whole: the picture zooms out until runways, taxiways and the buildings beside them fit. */
 function MapPreview({ airport, runwayId, evening }: { airport: AirportDef; runwayId: string; evening: boolean }) {
   const { scenery, runways } = airport, runway = runways.find((item) => item.id === runwayId)!, zoom = .335, px = (x: number) => 280 + x * zoom, py = (y: number) => 82 - y * zoom;
   const path = (points: { x: number; y: number }[], closed = true) => `M${points.map((p) => `${px(p.x).toFixed(1)} ${py(p.y).toFixed(1)}`).join("L")}${closed ? "Z" : ""}`;
   const back = (runway.displacedM ?? 0) / Math.hypot(runway.end.x - runway.threshold.x, runway.end.y - runway.threshold.y), start = { x: runway.threshold.x + (runway.threshold.x - runway.end.x) * back, y: runway.threshold.y + (runway.threshold.y - runway.end.y) * back };
-  return <svg className={`airport-preview ${evening ? "evening" : ""}`} viewBox="0 0 560 210" preserveAspectRatio="xMidYMid slice" aria-label={T.debrief.preview}>
-    <rect width="560" height="210" fill={evening ? "#1d3040" : "#1d3f3d"} />
+  const all = [...runways.flatMap((item) => [item.threshold, item.end]), start, ...scenery!.taxiways.flat(), ...scenery!.aprons.flat(), ...scenery!.buildings.filter(({ outline: [corner] }) => corner && [...scenery!.aprons.flat(), ...airport.stands.map((stand) => airport.nodes.find((node) => node.id === stand.node)!.pos)].some((p) => Math.hypot(p.x - corner.x, p.y - corner.y) < 60)).flatMap((item) => item.outline)], xs = all.map((p) => px(p.x)), ys = all.map((p) => py(p.y));
+  const left = Math.min(...xs) - 52, top = Math.min(...ys) - 16, width = Math.max(...xs) + 52 - left, height = Math.max(...ys) + 16 - top;
+  return <svg className={`airport-preview ${evening ? "evening" : ""}`} viewBox={[left, top, width, height].map((value) => value.toFixed(1)).join(" ")} preserveAspectRatio="xMidYMid meet" aria-label={T.debrief.preview}>
+    {/* Fills the frame beside the airport, whatever shape it has. */}
+    <rect x={left - 4000} y={top - 4000} width="9000" height="9000" fill={evening ? "#1d3040" : "#1d3f3d"} />
     {scenery!.woods.map((wood, i) => <path key={i} d={path(wood)} fill={evening ? "#1b2d33" : "#17342f"} />)}
     {scenery!.strips.map((strip, i) => <path key={i} d={path([strip.a, strip.b], false)} stroke="#2d5750" strokeWidth={strip.widthM * zoom} />)}
     {scenery!.aprons.map((apron, i) => <path key={i} d={path(apron)} fill="#55757a" />)}{scenery!.taxiways.map((way, i) => <path key={i} d={path(way, false)} stroke="#55757a" strokeWidth="3.4" fill="none" />)}
@@ -70,7 +73,6 @@ function MapPreview({ airport, runwayId, evening }: { airport: AirportDef; runwa
     {scenery!.buildings.map((building, i) => <path key={i} d={path(building.outline)} fill={building.kind === "hangar" ? "#a9bfc0" : "#7f979b"} />)}
     {airport.tower && <circle cx={px(airport.tower.pos.x)} cy={py(airport.tower.pos.y)} r="3.4" fill="#efc78c" />}
     {runways.map((item) => { const left = item.threshold.x < 0; return <text key={item.id} x={px(item.threshold.x) + (left ? -48 : 48)} y={py(item.threshold.y) + 5} textAnchor="middle" fill={item.id === runwayId ? "#94e1ce" : "#7d9d9d"} fontSize="13" fontFamily="monospace">{item.id}</text>; })}
-    <text x="24" y="46" fill="#9ecac5" fontSize="9" letterSpacing="2">{airport.icao} / {airport.name.toUpperCase()}</text>
   </svg>;
 }
 

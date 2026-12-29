@@ -84,7 +84,7 @@ test("Hubschrauber landet auf seiner Stelle, wartet und fliegt wieder ab, ohne P
 
 test("Solange Springer abgesetzt werden oder fallen, startet niemand", () => {
   let took = 0, seen = 0, highest = 0; const world = open(noon), before = new Map<string, string>(), zone = AIRPORTS.edld.dropZone!;
-  finish(world, botTick, () => { for (const ac of world.aircraftList()) { if (before.get(ac.id) === "hold_short" && ac.phase !== "hold_short") { took++; assert(!world.visitors!.airClosed, `${ac.callsign} startet trotz Springern`); } before.set(ac.id, ac.phase); }
+  finish(world, botTick, () => { for (const ac of world.aircraftList()) { if (ac.phase === "lineup" && before.get(ac.id) !== "lineup") { took++; assert(!world.visitors!.airClosed, `${ac.callsign} startet trotz Springern`); } before.set(ac.id, ac.phase); }
     const jumpers = world.visitors!.jumpers(world.time); seen = Math.max(seen, jumpers.length); for (const item of jumpers) { highest = Math.max(highest, item.heightM); assert(item.heightM >= 0 && Math.hypot(item.pos.x - zone.x, item.pos.y - zone.y) < 700); if (item.heightM < 100) assert(item.pos.y > 250, "Weit weg von der Piste"); } });
   assert.equal(took, 6); assert.equal(seen, 6); assert(highest > 2900);
 });

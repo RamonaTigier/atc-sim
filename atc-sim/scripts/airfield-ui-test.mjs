@@ -55,7 +55,7 @@ try {
     }
     const spread = (axis) => Math.max(...gaps.map((gap) => gap[axis])) - Math.min(...gaps.map((gap) => gap[axis])); return [spread(0), spread(1)];
   });
-  assert(shake.every((px) => px < 1.5), `Tafel wackelt: ${shake}`); assert.equal(await page.evaluate(() => window.scene.routeLine.geometry.drawRange.count), 0); assert.equal(await page.$(".radar polyline"), null); console.log("✓ Die Tafel bleibt ruhig am Flugzeug, keine Linie zum nächsten Wegpunkt");
+  assert(shake.every((px) => px < 1.5), `Tafel wackelt: ${shake}`); assert(await page.$(".radar .radar-route")); console.log("✓ Die Tafel bleibt ruhig am Flugzeug, die Linie zum Wegpunkt steht im Radar");
   await page.goto(`${base}/?level=heide-gliders&mode=standard&fast=100&bot=0&lite=1&view=overview`); await page.waitForSelector(".topbar"); await watch(); await page.waitForFunction(() => window.scene);
   const glider = () => page.evaluate(() => { const { world, scene } = window.scene, lights = scene.getObjectByName("warning-lights"), ac = world.gliders.gliders[0]; return { on: world.gliders.lightOn, stage: ac.glider.stage, wants: ac.glider.wants, lamps: lights.geometry.attributes.position.count, cable: scene.getObjectByName("winch-cable").visible, winch: !!scene.getObjectByName("winch"), meshes: window.scene.meshes.size, lying: !!world.gliders.cable(world.time)?.lying }; });
   const before = await glider(); assert.deepEqual([before.on, before.stage, before.wants, before.lamps, before.winch, before.cable, before.lying], [false, "ready", "light", 2, true, true, true]);

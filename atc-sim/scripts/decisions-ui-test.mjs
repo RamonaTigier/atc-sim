@@ -51,7 +51,7 @@ try {
   for (let i = 0; i < 3; i++) { await page.click('button[aria-label="LIGHT vorziehen: vergleichen"]'); await wait(".plan-comparison"); await clickText(".comparison-heading button", "schließen"); }
   assert.equal(await page.evaluate(() => JSON.stringify(window.testWorld.snapshot())), baseState); assert.equal(await page.evaluate(() => window.testWorld.exportReplay().actions.length), baseJournal);
   await page.click('button[aria-label="LIGHT vorziehen: vergleichen"]'); await wait('.plan-comparison[data-comparable="true"]');
-  assert.match(await page.$eval(".comparison-metrics > div:last-child b", (el) => el.textContent), /−1:50/);
+  assert.match(await page.$eval(".comparison-metrics > div:last-child b", (el) => el.textContent), /−1:48/);
   await page.$eval(".plan-comparison", (el) => el.scrollIntoView({ block: "center" })); await settle(); await page.screenshot({ path: ".tmp/decisions-heavy-comparison.png" });
   for (const [width, height] of [[1280, 720], [1024, 768], [390, 844]]) {
     await page.setViewport({ width, height }); await settle();

@@ -13,7 +13,8 @@ import { WeatherModel } from "./weather-model";
 import { GliderModel } from "./glider-model";
 import type { Surroundings } from "../data/surroundings";
 import { disposeModel } from "./model-tools";
-import { buildSurroundings } from "./surroundings-model";
+import { buildCountryside } from "./countryside";
+import { buildSurroundings, FADE_M } from "./surroundings-model";
 import { EnvironmentModel } from "./environment-model";
 import { LIGHT_LOOKS, lightPeriod, skyTexture, type LightPeriod } from "./lighting";
 
@@ -72,9 +73,7 @@ export class Scene3D {
   private shadows: boolean;
   private pointerStart = { x: 0, y: 0 };
   private boundPointerDown: (e: PointerEvent) => void;
-  private routeLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x9ae9cc, transparent: true, opacity: .7, depthWrite: false }));
   private halo = new THREE.Mesh(new THREE.RingGeometry(14, 14.35, 80), new THREE.MeshBasicMaterial({ color: 0xb7ebd8, transparent: true, opacity: .38, side: THREE.DoubleSide, depthWrite: false }));
-  private routeRefresh = 0;
   /** Last two positions of every aircraft. The simulation runs in ten steps a second, the picture glides from one to the next. */
   private tracks = new Map<string, { from: Pose; to: Pose; shown: Pose }>();
   private quality: "low" | "balanced" | "high";
@@ -147,8 +146,7 @@ export class Scene3D {
     this.weather = new WeatherModel(LIGHT_LOOKS[this.period].fog, this.period, this.sunOffset);
     this.scene.add(this.weather.root, this.lights.points);
     this.scene.add(this.aircraftLayer);
-    this.routeLine.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(256 * 3), 3)); this.routeLine.geometry.setDrawRange(0, 0); this.routeLine.frustumCulled = false;
-    this.halo.rotation.x = -Math.PI / 2; this.halo.visible = false; this.scene.add(this.routeLine, this.halo);
+    this.halo.rotation.x = -Math.PI / 2; this.halo.visible = false; this.scene.add(this.halo);
     this.setView("tower");
     this.listenForLook();
 
@@ -205,6 +203,7 @@ export class Scene3D {
   private airportModel: THREE.Group | null = null;
   private tribute: THREE.Object3D | null = null;
   private surroundings: THREE.Group | null = null;
+  private countryside: THREE.Group | null = null;
 
   /** The map arrives later than the first picture, so the airport is built again without the drawn woods. */
   setSurroundings(data: Surroundings | null): void {
@@ -218,6 +217,9 @@ export class Scene3D {
     const detailed = this.shadows && this.quality !== "low";
     const airport = this.airportModel = this.small ? buildAirfieldModel(this.world.idx, this.period, detailed, !!this.surroundings) : buildAirportModel(this.world.idx, this.period, detailed);
     this.towerModel = airport.getObjectByName("tower") ?? null;
+    // Behind the map, or behind the drawn groves without one, the land goes on.
+    if (this.countryside) { this.scene.remove(this.countryside); disposeModel(this.countryside); this.countryside = null; }
+    if (this.small) this.scene.add(this.countryside = buildCountryside(this.period, detailed, ...(this.surroundings ? [FADE_M[0], FADE_M[1]] : [2_600, 4_200]) as [number, number]));
     this.halos = (airport.getObjectByName("lamp-halos") as THREE.Points | undefined)?.material as THREE.PointsMaterial ?? null;
     this.tribute = airport.getObjectByName(TRIBUTE) ?? null;
     this.scene.add(airport);
@@ -382,8 +384,6 @@ export class Scene3D {
   }
   /** Where an aircraft is drawn at the moment */
   private shown(ac: Aircraft): Pose { return this.tracks.get(ac.id)?.shown ?? { time: 0, x: ac.pos.x, y: ac.pos.y, alt: ac.altM, hdg: ac.hdg }; }
-  /** The taxi route of the selected flight. In the air nothing connects an aircraft with its next waypoint. */
-  private showsRoute(ac: Aircraft): boolean { return ac.altM - this.world.idx.def.elevationM < 5; }
 
   update(world: World, dtReal: number, view: ViewMode, selected: string | null, follow: string | null, ahead = 1): void {
     this.world = world;
@@ -458,7 +458,6 @@ export class Scene3D {
       this.lastFollowId = null; this.setView("tower"); this.view = "follow";
     }
 
-    this.routeRefresh += dtReal;
     const selectedAc = selected ? world.find(selected) : null;
     this.halo.visible = !!selectedAc && selectedAc.altM - world.idx.def.elevationM < 5;
     if (selectedAc) { const pose = this.shown(selectedAc); this.halo.position.set(pose.x, .35, -pose.y); this.halo.scale.setScalar(Math.max(selectedAc.lengthM < 15 ? .45 : .85, selectedAc.lengthM / 40)); }
@@ -472,17 +471,6 @@ export class Scene3D {
         camera.left = camera.bottom = -radius; camera.right = camera.top = radius; camera.updateProjectionMatrix();
       }
     }
-    if (this.routeRefresh > .1) {
-      this.routeRefresh = 0;
-      const attribute = this.routeLine.geometry.getAttribute("position") as THREE.BufferAttribute;
-      let count = 0;
-      if (selectedAc?.route && this.showsRoute(selectedAc)) {
-        const route = selectedAc.route, remaining = Math.max(0, route.total - route.minS), samples = Math.min(255, Math.ceil(remaining / 120));
-        for (let i = 0; i <= samples; i++) { const point = route.pointAt(route.minS + remaining * i / Math.max(1, samples)); attribute.setXYZ(count++, point.x, Math.max(.6, selectedAc.altM - world.idx.def.elevationM - 15), -point.y); }
-      }
-      this.routeLine.geometry.setDrawRange(0, count); attribute.needsUpdate = true;
-    }
-
     if (!this.seated) this.controls.update();
     else {
       if (selected !== this.gazedSelection) { this.gazedSelection = selected; this.gazeId = selected; }

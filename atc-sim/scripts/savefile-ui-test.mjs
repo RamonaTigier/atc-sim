@@ -36,7 +36,7 @@ try {
 
   const second = await visitor(); await second.page.goto(`${base}/?menu=main`); await second.wait(".main-menu"); assert.equal(await second.page.$(".entry-resume"), null); assert.match(await second.text(".save-hint"), /nur in diesem Browser/); await second.page.screenshot({ path: ".tmp/savefile-menu.png" });
   await second.page.evaluate(() => { localStorage.setItem("final-vector.records.v2", '{"a":{},"b":{}}'); localStorage.setItem("final-vector.sound.v1", "{}"); localStorage.setItem("fremd", "bleibt"); });
-  await second.page.click(".save-hint button"); await second.wait(".savegame"); await sleep(200);
+  assert.match(await second.text(".save-hint"), /Cache[^]*Update/); assert(await second.page.$(".save-hint .save-warning"), "gelbes Warnschild fehlt"); await second.page.click(".save-hint button"); await second.wait(".savegame"); await sleep(200);
   assert(await second.page.$eval(".option-savegame", (el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 80; }), "Der Hinweis führt direkt zum Spielstand"); assert.match(await second.text(".savegame-here"), /0 laufende Schichten und 2 Bestwerte/);
   const untouched = await second.stored(), good = JSON.parse(readFileSync(saved, "utf8"));
   const bad = { "text.fvsave": ["Hallo", /keine Spielstanddatei/], "kaputt.fvsave": [JSON.stringify({ ...good, data: good.data.replace(/^..../, "AAAA") }), /beschädigt/], "halb.fvsave": [readFileSync(saved, "utf8").slice(0, 300), /beschädigt/], "schluessel.fvsave": [JSON.stringify({ ...good, key: 77 }), /Schlüssel/], "neuer.fvsave": [JSON.stringify({ ...good, format: 9 }), /neueren Spielversion/] };

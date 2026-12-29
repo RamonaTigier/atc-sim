@@ -1,9 +1,9 @@
-import { alongRunway, distanceToThreshold, lightAltM } from "./airport";
+import { alongRunway, distanceToThreshold, lightAltM, pickExit } from "./airport";
 import { executeCommand } from "./commands";
 import type { SimEnv } from "./env";
 import { getType } from "../data/aircraft-types";
 import { apronOf, pushbackNose } from "./ground";
-import { departureWindowEstimates, fogStack, groundSpeedFor, runwayTraffic, wakeRemaining } from "./runway";
+import { departureWindowEstimates, fogStack, groundSpeedFor, runwayTraffic, wakeRemaining, landingBrake } from "./runway";
 import type { Aircraft, Controller } from "./types";
 import { angleDiff, ft, kt } from "./units";
 import { bearing, fromBearing } from "./vec";
@@ -54,8 +54,13 @@ function landingETA(env: SimEnv, ac: Aircraft): number {
   const slow = ac.pilot?.baseM ? Math.min(distance, ac.pilot.baseM + 3400) : 0, last = Math.min(distance, 2200);
   return Math.max(0, distance - Math.max(slow, 2200)) / kt(type.light?.cruiseKt ?? 160) + Math.max(0, slow - last - 2100) / Math.max(15, groundSpeedFor(env, circuitSpeed(ac.typeId), env.idx.runway.hdg + 180)) + Math.min(2100, Math.max(0, slow - last)) / circuitSpeed(ac.typeId) + last / Math.max(15, groundSpeedFor(env, kt(type.vappKt)));
 }
-/** Time from one touchdown to the next: rolling out, leaving the runway, a little air */
-const LANDING_GAP_SEC = 75;
+/** Seconds the one in front needs on the runway: braking, rolling to the first exit it can take, turning off */
+function rolloutSec(env: SimEnv, leader: Aircraft): number {
+  const touchdown = groundSpeedFor(env, kt(getType(leader.typeId).vappKt)), brake = landingBrake(leader.typeId) ?? 2.2, exit = pickExit(env.idx, 250, touchdown, brake) ?? env.idx.exitsByDistance.at(-1)!;
+  const braking = Math.max(0, touchdown ** 2 - kt(30) ** 2) / (2 * brake); return Math.max(0, touchdown - kt(30)) / brake + Math.max(0, exit.atM - 250 - braking) / kt(24) + 12;
+}
+/** A little air after that until the next touchdown */
+const LANDING_AIR_SEC = 48;
 
 /** Whoever is further along goes first: nobody on the circuit makes way for somebody who has yet to join, and nobody overtakes on downwind. */
 const rank = (ac: Aircraft): number => ac.phase !== "arrival" ? 3 : { base: 2, downwind: 1, joining: 0 }[circuitLeg(ac) ?? "joining"];
@@ -64,7 +69,7 @@ const rank = (ac: Aircraft): number => ac.phase !== "arrival" ? 3 : { base: 2, d
 function tooEarly(ac: Aircraft, env: SimEnv, aware: (other: Aircraft) => boolean): { early: number; after: Aircraft | null } {
   const own = landingETA(env, ac); let free = 0, after: Aircraft | null = null;
   const others = env.aircraftList().filter((other) => other.id !== ac.id && ["arrival", "approach", "landing"].includes(other.phase) && !other.pilot?.diverting && aware(other)).map((other) => ({ other, at: landingETA(env, other), rank: rank(other) }));
-  for (const other of others.filter((item) => item.rank > rank(ac) || item.rank === rank(ac) && (item.rank === 1 ? alongRunway(env.idx, item.other.pos) < alongRunway(env.idx, ac.pos) : item.at <= own)).sort((x, y) => x.at - y.at)) { free = Math.max(free, other.at) + LANDING_GAP_SEC; after = other.other; }
+  for (const other of others.filter((item) => item.rank > rank(ac) || item.rank === rank(ac) && (item.rank === 1 ? alongRunway(env.idx, item.other.pos) < alongRunway(env.idx, ac.pos) : item.at <= own)).sort((x, y) => x.at - y.at)) { free = Math.max(free, other.at) + rolloutSec(env, other.other) + LANDING_AIR_SEC; after = other.other; }
   return { early: free - own, after };
 }
 

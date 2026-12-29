@@ -1,7 +1,7 @@
 import { getType } from "../data/aircraft-types";
 import { alongRunway, distanceToThreshold, findTaxiPath, lateralOffset, pickExit } from "./airport";
 import type { SimEnv } from "./env";
-import { departurePreparationSec, departureWindow, wakeSeparationSec, taxiFactor } from "./runway";
+import { LIFT_OFF_SEC, landingBrake, departurePreparationSec, departureWindow, wakeSeparationSec, taxiFactor } from "./runway";
 import type { Aircraft } from "./types";
 import { ft, kt } from "./units";
 import { dist } from "./vec";
@@ -104,7 +104,7 @@ function arrivalClearanceSec(ac: Aircraft, env: SimEnv): number {
   const type = getType(ac.typeId);
   const along = ac.phase === "landing" ? Math.max(0, alongRunway(env.idx, ac.pos)) : 0;
   const speed = ac.phase === "landing" ? ac.gs : Math.min(kt(type.vappKt), kt(140));
-  const exit = env.idx.exitsByDistance.find((item) => item.node === ac.exitNodeId) ?? pickExit(env.idx, along, speed) ?? env.idx.exitsByDistance.at(-1)!;
+  const exit = env.idx.exitsByDistance.find((item) => item.node === ac.exitNodeId) ?? pickExit(env.idx, along, speed, landingBrake(ac.typeId)) ?? env.idx.exitsByDistance.at(-1)!;
   const distance = Math.max(0, exit.atM - along), minimum = kt(10), decel = 2.2;
   const brakingTime = Math.max(0, speed - minimum) / decel;
   const brakingDistance = Math.max(0, speed * speed - minimum * minimum) / (2 * decel);
@@ -218,7 +218,7 @@ export class RunwayPlanner {
     // A due inspection starts after the already committed movement physically clears.
     // Keep this bound separate from queued forecasts, so the closure is not postponed again for every row.
     const committedClearAt = previousClearAt === null ? null : Math.max(previousClearAt, ...env.aircraftList().filter(committed).map((ac) => env.time +
-      (ac.kind === "arr" ? (arrivalRemainingSec(ac, env) ?? 0) + arrivalClearanceSec(ac, env) : departurePreparationSec(env, ac) + 100 / (ft(getType(ac.typeId).climbFpm) / 60))));
+      (ac.kind === "arr" ? (arrivalRemainingSec(ac, env) ?? 0) + arrivalClearanceSec(ac, env) : departurePreparationSec(env, ac) + 100 / (ft(getType(ac.typeId).climbFpm) / 60) + LIFT_OFF_SEC / 2)));
     const inspectionStarts = env.operations?.forecastInspections(env, committedClearAt ?? env.time);
     const stoppedOccupant = env.aircraftList().find((ac) => ac.id === env.runwayOccupantId && (ac.holding || ac.blockedBy));
     let previousUse = env.lastRunwayUse;
@@ -247,7 +247,7 @@ export class RunwayPlanner {
         if (operational?.reason) reason = operational.reason + reason;
         occupyAt = runwayAt;
         useAt = runwayAt + (ac.kind === "dep" ? departurePreparationSec(env, ac) : 0);
-        clearAt = useAt + (ac.kind === "arr" ? arrivalClearanceSec(ac, env) : 100 / (ft(getType(ac.typeId).climbFpm) / 60));
+        clearAt = useAt + (ac.kind === "arr" ? arrivalClearanceSec(ac, env) : 100 / (ft(getType(ac.typeId).climbFpm) / 60) + LIFT_OFF_SEC / 2);
         if (inspectionStarts) env.operations?.deferForecastInspections(env, inspectionStarts, occupyAt, clearAt);
       } else if (previousClearAt === null && stoppedOccupant) {
         reason = T.plan.blocked(stoppedOccupant.callsign, stoppedOccupant.holding);
