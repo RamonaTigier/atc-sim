@@ -114,12 +114,13 @@ export const AIRPORTS = { kestrel: kestrel as AirportDef, myport: myport as Airp
 - `stands: ["S1", "S2"]` oder `runways: ["27"]` grenzen eine Stelle auf einen Bereich ein, so entstehen mehrere Boden- oder Turmfrequenzen. Eine Stelle ohne diese Angaben gilt für den Rest
 - `mhz` liegt von 118 bis unter 137 mit höchstens drei Nachkommastellen, jede Frequenz nur einmal
 - `callName` ist der Name im Funk. Ohne Angabe gilt `name`
+- `language: "en-US"`: An diesem Platz wird amerikanisch gefunkt, unabhängig von der Spielsprache. Gehört zu jedem Platz in den USA. Ohne Angabe gilt die Spielsprache
 - Fehlt `radio`, gelten die Standards zu `size` aus `src/data/radio.ts`, ohne `size` die von `regional`. Sie sind erfunden, liegen aber im üblichen Bereich
 
 ### 1.8 Echter Platz aus OpenStreetMap
 
 1. Daten holen (in `atc-sim/`): `npm run airport:fetch -- --icao edld`. Das Ergebnis liegt in `atc-sim-json/edld/` neben dem Repository, siehe unten.
-2. Ein Profil nach dem Muster `scripts/airports/edld.profile.json` anlegen. Darin steht, was die Karte nicht weiß: Funk, Rollrichtungen, Parkpositionen, An- und Abflugpunkte, Gebäudehöhen, Dächer, Wald und Felder. Positionen sind `[längs, südlich]` in Metern ab dem ersten Pistenende.
+2. Ein Profil nach dem Muster `scripts/airports/edld.profile.json` anlegen. Darin steht, was die Karte nicht weiß: Funk, Rollrichtungen, Parkpositionen, An- und Abflugpunkte, Gebäudehöhen, Dächer, Wald und Felder. Die Grenze aus der Karte erscheint als Zaun. Kreuzt sie Rollwege, wie bei Wohnhäusern am Flugplatz, gehört `"fence": false` zu `airport`, `ground:test` prüft das. Positionen sind `[längs, südlich]` in Metern ab dem ersten Pistenende.
 3. `npm run airport:import -- ../../atc-sim-json/<icao>/osm.geojson scripts/airports/<icao>.profile.json src/data/airports/<icao>.json`
 4. Registrieren (1.6), Lizenz in `src/data/airports/LICENSE.md` und `LICENSE` ergänzen.
 

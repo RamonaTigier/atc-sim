@@ -59,6 +59,7 @@ npm run save:key   # neuen Schlüssel für Spielstanddateien anlegen, siehe „V
 npm run build:itch # Spiel bauen und als ZIP für itch.io packen
 npm run keys:test  # Tastaturbelegung: Beschriftung, Tauschen, Speichern, Texte
 npm run keys:ui:test # Tasten im Spiel, Bildschirm „Tastaturbelegung“
+npm run ground:test # Rangieren, Zäune, Nebel, Sinkflug, Funksprache, Flugzähler
 npm run access:test # Kontraste, Schriftgrößen, Anzeige-Einstellungen, Aussprache, Bodenkarte
 npm run accept     # Typprüfung + alle Logikgruppen
 npm run ui:test    # erst den Entwicklungsserver starten; Bedienung im Browser (Chrome/Edge nötig)

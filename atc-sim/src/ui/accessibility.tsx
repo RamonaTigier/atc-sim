@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MOTIONS, TEXT_SCALES, THEMES, readAccess, writeAccess, type Access } from "../access";
 import type { RadioLine } from "../sim/types";
-import { T } from "../i18n";
+import { T, radioLanguage } from "../i18n";
 
 /** Several places show the same settings, so they listen to each other. */
 const CHANGED = "final-vector-access";
@@ -68,5 +68,5 @@ export function DialogFocus() {
 /** New radio lines for a screen reader. Off by default, because the radio already speaks. */
 export function RadioAnnouncer({ lines }: { lines: RadioLine[] }) {
   const [{ announce }] = useAccess(), line = lines.at(-1), first = useRef(line?.id);
-  return <div className="visually-hidden" role="log" aria-live="polite">{announce && line && line.id !== first.current && <p key={line.id}>{line.callsign !== "—" && `${line.callsign}, `}{line.text}</p>}</div>;
+  return <div className="visually-hidden" role="log" aria-live="polite">{announce && line && line.id !== first.current && <p key={line.id} lang={line.seat === "SYS" ? undefined : radioLanguage()}>{line.callsign !== "—" && `${line.callsign}, `}{line.text}</p>}</div>;
 }

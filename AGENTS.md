@@ -78,6 +78,7 @@
 ## Tastatur
 
 - Alle Tasten stehen in `src/ui/keys.ts` als `KeyboardEvent.code`, also als Platz auf der Tastatur. Nie `event.key` mit Buchstaben vergleichen und nie F-Tasten benutzen, sie gehören Browser und Windows.
+- Funktexte immer über `R` aus `src/i18n` lesen, alles andere über `T`. `R` ist an Plätzen mit eigener Funksprache eine andere Sprache (`src/i18n/en-us.ts`).
 - Texte nennen Tasten nur als Platzhalter wie `{clearance}` und laufen durch `withKeys()` aus `src/ui/key-text.ts`. `npm run keys:test` prüft beides.
 - Neue Aktion: in `ACTION_GROUPS`, `DEFAULT_KEYS` und in beiden Sprachdateien (`action`, `short`) eintragen.
 - Browsertests drücken Buchstaben, Puppeteer nutzt die Plätze der US-Tastatur.
@@ -93,7 +94,7 @@
 
 - `npm run dev`: Vite-Entwicklungsserver auf http://localhost:5173, nur auf diesem Rechner erreichbar. `npm run dev:lan` öffnet ihn bewusst für das lokale Netz.
 - `npm run accept`: das Prüftor (läuft auch in der CI), Typprüfung + alle Logiktests. Vor jedem „fertig“ ausführen.
-- Einzelne Logiktests (ohne Browser): `npm run sim:test`, `gameplay:test`, `planning:test`, `challenge:test`, `edge:test`, `experience:test`, `operations:test`, `decisions:test`, `control:test`, `i18n:test`, `save:test`, `radio:test`, `view:test`, `stations:test`, `airfield:test`, `glider:test`, `surroundings:test`, `scenario:test`, `savefile:test`, `keys:test`, `access:test`, `everyday:test`, `fog:test`, `sources:test`. Jeder ist ein `tsx`-Skript in `scripts/`. Für neue Tests die Hilfsfunktionen und das Muster der passenden Gruppe übernehmen. Bei Fehlern endet das Skript mit einem Code ungleich null.
+- Einzelne Logiktests (ohne Browser): `npm run ground:test`, `sim:test`, `gameplay:test`, `planning:test`, `challenge:test`, `edge:test`, `experience:test`, `operations:test`, `decisions:test`, `control:test`, `i18n:test`, `save:test`, `radio:test`, `view:test`, `stations:test`, `airfield:test`, `glider:test`, `surroundings:test`, `scenario:test`, `savefile:test`, `keys:test`, `access:test`, `everyday:test`, `fog:test`, `sources:test`. Jeder ist ein `tsx`-Skript in `scripts/`. Für neue Tests die Hilfsfunktionen und das Muster der passenden Gruppe übernehmen. Bei Fehlern endet das Skript mit einem Code ungleich null.
 - `npm run typecheck`: `tsc --noEmit` mit `strict` + `noUnusedLocals`.
 - Browsertests: `npm run dev` in einem Terminal starten, dann `npm run ui:test` (Varianten: `planning:ui:test`, `experience:ui:test`, `operations:ui:test`, `decisions:ui:test`, `control:ui:test`, `visual:ui:test`, `save:ui:test`, `sound:ui:test`, `view:ui:test`, `stations:ui:test`, `airfield:ui:test`, `menu:ui:test`, `savefile:ui:test`, `keys:ui:test`, `everyday:ui:test`, `fog:ui:test`). Benötigt lokales Chrome/Edge (Pfad per Umgebungsvariable `CHROME_PATH`), dauert Minuten, Screenshots landen in `.tmp/`. Andere Adresse als Argument: `npm run ui:test -- http://localhost:5174`. Die Tests suchen nach deutschen Texten, bei Textänderungen also mit anpassen.
 - `npm run build` = Typprüfung + `vite build`. Die CI (`.github/workflows/deploy.yml`, bei Push auf `main`) führt `npm run accept` und danach `vite build --base=/atc-sim/` für GitHub Pages aus. Lokale Builds brauchen `--base` nicht.

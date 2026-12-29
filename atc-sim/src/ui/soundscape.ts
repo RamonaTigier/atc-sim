@@ -70,12 +70,25 @@ class Emitter {
     this.prop.forEach((osc, i) => { to(osc.hz, sound.propHz * pitch * (i ? 1.007 : 1)); to(osc.gain, sound.prop * .5); });
   }
 
-  /** Tyres hit the runway: a short squeal and a dull thump. */
-  touchdown(): void {
-    const { context, noises } = this, now = context.currentTime;
-    for (const [buffer, type, hz, volume, decay] of [[noises.white, "bandpass", 1900, .5, .16], [noises.brown, "lowpass", 110, 1.6, .22]] as const) {
+  /** Tyres hit the runway and are dragged up to speed: every main wheel squeals for a moment, with a dull thump below. */
+  touchdown(light: boolean): void {
+    const { context, noises } = this, now = context.currentTime, length = light ? .34 : .6;
+    // Rubber sticks and slips a thousand times a second: a rough tone that falls as the wheel spins up. It must not pass the engine's filter, which would leave only a click.
+    const bright = context.createBiquadFilter(); bright.type = "lowpass"; bright.frequency.value = Math.max(2400, this.air.frequency.value * 2); bright.connect(this.level);
+    for (const [start, hz] of light ? [[now, 1500], [now + .09, 1720]] as const : [[now, 980], [now + .07, 1130], [now + .16, 890]] as const) {
+      const end = start + length, gain = context.createGain(), band = context.createBiquadFilter(), shake = context.createGain(), rasp = context.createBufferSource();
+      gain.gain.setValueAtTime(0, start); gain.gain.linearRampToValueAtTime(light ? .5 : .75, start + .02); gain.gain.setValueAtTime(light ? .5 : .75, start + length * .35); gain.gain.exponentialRampToValueAtTime(.001, end);
+      band.type = "bandpass"; band.Q.value = 3; band.frequency.setValueAtTime(hz, start); band.frequency.exponentialRampToValueAtTime(hz * .72, end);
+      rasp.buffer = noises.white; shake.gain.value = hz * .09; rasp.connect(shake);
+      for (const [ratio, volume] of [[1, .5], [2.02, .22]] as const) {
+        const osc = context.createOscillator(), part = context.createGain(); osc.type = "sawtooth"; part.gain.value = volume; shake.connect(osc.frequency);
+        osc.frequency.setValueAtTime(hz * ratio, start); osc.frequency.exponentialRampToValueAtTime(hz * ratio * .72, end); osc.connect(part); part.connect(band); osc.start(start); osc.stop(end);
+      }
+      const breath = context.createGain(); breath.gain.value = .5; rasp.connect(breath); breath.connect(band); band.connect(gain); gain.connect(bright); rasp.start(start, Math.random()); rasp.stop(end);
+    }
+    for (const [buffer, type, hz, volume, decay] of [[noises.brown, "lowpass", 110, light ? .7 : 1.4, .2]] as const) {
       const source = context.createBufferSource(), filter = context.createBiquadFilter(), gain = context.createGain();
-      source.buffer = buffer; filter.type = type; filter.frequency.value = hz; filter.Q.value = type === "bandpass" ? 2.5 : .5;
+      source.buffer = buffer; filter.type = type; filter.frequency.value = hz; filter.Q.value = .5;
       gain.gain.setValueAtTime(volume, now); gain.gain.exponentialRampToValueAtTime(.001, now + decay * 3);
       source.connect(filter); filter.connect(gain); gain.connect(this.air); source.start(now, Math.random()); source.stop(now + decay * 3);
     }
@@ -177,7 +190,7 @@ export class Soundscape {
       let emitter = this.emitters.get(id);
       if (!emitter) this.emitters.set(id, emitter = new Emitter(this.context, this.noises, shape, this.aircraftBus));
       emitter.update(sound, pitch, pan);
-      if (touchdown) emitter.touchdown();
+      if (touchdown) emitter.touchdown(shape === "light");
     }
   }
 

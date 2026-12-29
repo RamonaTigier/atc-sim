@@ -1,10 +1,9 @@
-import { T } from "../i18n";
 import type { RadioLine } from "../sim/types";
-import { language, type Language } from "../i18n";
+import { R, radioHome, radioLanguage, type Language } from "../i18n";
 import type { World } from "../sim/world";
 import type { Listener } from "../views/scene3d";
 import { Soundscape } from "./soundscape";
-import { RadioQueue, callFrom, pronounced, speechRate, speechSeconds, type Call } from "./speech";
+import { RadioQueue, XRAY_SOUNDS, callFrom, pronounced, speechRate, speechSeconds, type Call, type XraySound } from "./speech";
 import { VoiceCast, languageVoices } from "./voices";
 
 export const VOLUMES = ["master", "voice", "static", "cues", "aircraft", "ambience"] as const;
@@ -15,8 +14,10 @@ export interface SoundSettings extends Record<Volume, number> {
   online: boolean;
   /** The player's own voice as controller, per language. */
   own: Partial<Record<Language, string>>;
+  /** How German voices get to read X-Ray */
+  xray: XraySound;
 }
-export const DEFAULT_SOUND: SoundSettings = { enabled: false, master: .8, voice: 1, static: .5, cues: .6, aircraft: .7, ambience: .6, online: true, own: {} };
+export const DEFAULT_SOUND: SoundSettings = { enabled: false, master: .8, voice: 1, static: .5, cues: .6, aircraft: .7, ambience: .6, online: true, own: {}, xray: XRAY_SOUNDS[0] };
 const STORAGE_KEY = "final-vector.sound.v1";
 
 export function readSound(): SoundSettings {
@@ -25,7 +26,7 @@ export function readSound(): SoundSettings {
     if (!raw || typeof raw !== "object") return DEFAULT_SOUND;
     const volumes = Object.fromEntries(VOLUMES.map((key) => [key, typeof raw[key] === "number" && raw[key] >= 0 && raw[key] <= 1 ? raw[key] : DEFAULT_SOUND[key]])) as Record<Volume, number>;
     const own = Object.fromEntries(["de", "en"].filter((id) => typeof raw.own?.[id] === "string").map((id) => [id, raw.own[id]]));
-    return { ...volumes, enabled: raw.enabled === true, online: raw.online !== false, own };
+    return { ...volumes, enabled: raw.enabled === true, online: raw.online !== false, own, xray: XRAY_SOUNDS.find((sound) => sound === raw.xray) ?? XRAY_SOUNDS[0] };
   } catch { return DEFAULT_SOUND; }
 }
 export function writeSound(settings: SoundSettings) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch { /* Applies to this session only. */ } }
@@ -79,14 +80,14 @@ export class RadioAudio {
     if (this.noise && this.context) this.noise.gain.gain.setTargetAtTime(this.staticVolume * .05, this.context.currentTime, .02);
   }
 
-  /** Voices for the active language. Online ones need a connection and are skipped after a failure. */
+  /** Voices for the language on the radio. Online ones need a connection and are skipped after a failure. */
   voices(): SpeechSynthesisVoice[] {
-    return languageVoices(this.synth?.getVoices() ?? [], language(), this.settings.online && !this.onlineFailed);
+    return languageVoices(this.synth?.getVoices() ?? [], radioLanguage(), this.settings.online && !this.onlineFailed, radioHome());
   }
 
   /** The chosen controller voice, or the best available one if it is missing. */
   ownVoice(voices = this.voices()): SpeechSynthesisVoice | undefined {
-    return voices.find((voice) => voice.voiceURI === this.settings.own[language()]) ?? voices[0];
+    return voices.find((voice) => voice.voiceURI === this.settings.own[radioLanguage()]) ?? voices[0];
   }
 
   /** Voices of a shift belong to its saved game. */
@@ -180,10 +181,10 @@ export class RadioAudio {
   private speak(call: Call, sample = false): void {
     const voices = this.voices();
     if (!this.synth || !voices.length) return;
-    const own = this.ownVoice(voices)!, active = (this.world?.everyone() ?? []).filter((ac) => ac.phase !== "done").map((ac) => ac.callsign).concat(T.radio.winchName);
+    const own = this.ownVoice(voices)!, active = (this.world?.everyone() ?? []).filter((ac) => ac.phase !== "done").map((ac) => ac.callsign).concat(R.radio.winchName);
     const role = call.speaker === "crew" ? this.cast.roleFor(call.callsign, active, voices.map((voice) => voice.voiceURI), own.voiceURI) : { uri: own.voiceURI, pitch: 1 };
     const voice = voices.find((item) => item.voiceURI === role.uri) ?? own;
-    const utterance = new SpeechSynthesisUtterance(pronounced(call.text, voice.lang));
+    const utterance = new SpeechSynthesisUtterance(pronounced(call.text, voice.lang, this.settings.xray));
     utterance.voice = voice; utterance.lang = voice.lang; utterance.volume = this.voiceVolume;
     utterance.rate = speechRate(call, this.speed);
     utterance.pitch = role.pitch;

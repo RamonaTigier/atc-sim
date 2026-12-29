@@ -26,7 +26,7 @@ import { OperationsManager, inspectionVehiclePose } from "./operations";
 import { findAirConflicts, findCollision, findParkedToRemove, findSectorViolations } from "./safety";
 
 import { TICK, TIME_SCALE } from "./constants";
-import { T } from "../i18n";
+import { T, tuneRadio } from "../i18n";
 export { TICK, TIME_SCALE };
 
 export class World implements SimEnv {
@@ -82,6 +82,7 @@ export class World implements SimEnv {
     this.level = level;
     this.recording = options.recording !== false;
     this.idx = buildAirport(getAirport(level.airportId), level.runwayId, options.radio);
+    tuneRadio(this.idx.def.radio?.language);
     this.radioPreset = options.radio;
     const callsigns = new Set<string>();
     for (const flight of level.flights) {
@@ -323,6 +324,7 @@ export class World implements SimEnv {
 
   step(): void {
     if (this.status !== "running") return;
+    tuneRadio(this.idx.def.radio?.language);
     this.time += TICK;
 
     this.operations.update(this);
@@ -587,6 +589,7 @@ export class World implements SimEnv {
       alerts: this.alerts.slice(-4).map((alert) => ({ ...alert })),
       clockMin: this.level.startClockMin + Math.floor(this.time / 60),
       movementsTarget: this.level.targetMovements,
+      movementsTotal: this.level.flights.length,
       events: this.events.map((event) => ({ ...event })),
       runwayPlan: this.runwayPlan.snapshot(this),
       movementReports: [...this.reports.values()].map((report) => ({ ...report, delays: { ...report.delays } })),

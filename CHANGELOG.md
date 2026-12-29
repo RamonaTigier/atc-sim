@@ -2,6 +2,22 @@
 
 Versionen folgen dem Muster Major.Minor.Patch. Nach 0.3.0 erhöht jede neue Version wieder nur den Patch. Die Nummer steht in `atc-sim/package.json`.
 
+## 0.3.2 (2026-12-29)
+
+- Behoben: Kleinflugzeuge wurden beim Herausziehen quer über den Rollweg geschoben und drehten sich auf der Stelle. Jetzt geht es gerade zurück, mit einer Vierteldrehung auf den Rollweg und vorwärts los, auf Kestrel Airpark und auf Schwarze Heide.
+- Behoben: Flugzeuge wenden beim Rollen, Aufrollen und Abrollen nicht mehr auf der Stelle, sondern rollen Kurven.
+- Behoben: Am Kestrel Airpark stand ein Zaun zwischen Häusern und Rollweg. Die Linie in der Karte ist nur die Grundstücksgrenze, der Zaun ist weg.
+- Behoben: Lichtete sich der Nebel, konnten kreisende Kleinflugzeuge zusammenstoßen, wenn drei oder mehr gleichzeitig zum Platz flogen. Jedes nimmt jetzt eine eigene Höhe.
+- Behoben: Flugzeuge wackelten im Queranflug und im Endanflug, weil die Sinkrate ständig zwischen null und voll wechselte. Dazu gleiten Bewegungen jetzt zwischen den zehn Rechenschritten je Sekunde.
+- Behoben: Die Zahl oben zeigt erledigte von allen Flügen der Schicht, zum Beispiel 10/11. Bisher stand dort das Ziel, daher „10/9“. Das Ziel steht im Hinweistext und in der Auswertung.
+- Am Kestrel Airpark wird amerikanisches Englisch gefunkt, auch wenn das Spiel deutsch ist: Entfernungen in Meilen, „point“ in Frequenzen, amerikanische Stimmen zuerst. Neue Angabe `radio.language` in den Flugplatzdaten.
+- Aufsetzen quietscht: ein rauer, abfallender Ton je Rad statt eines Klicks.
+- Die helle Linie des geplanten Flugwegs erscheint in der Luft nur noch in „Von oben“ und „Überblick“, am Boden wie bisher.
+- X-Ray mit deutschen Stimmen: neue Vorgabe „Ecks-Reh“ und in den Optionen eine Auswahl von sechs Schreibweisen zum Anhören.
+- Behoben: Auf Schwarze Heide wartet der Pilot am Rollhalt, solange nebenan ein Segelflugzeug im Endanflug ist.
+- Neue Prüfung: `ground:test` (Teil von `accept`). `savefile:ui:test` stolpert nicht mehr über den Zeitstempel eines Zwischenspeicherns.
+- Laufende Schichten aus 0.3.1 lassen sich nicht fortsetzen, weil Flugzeuge anders rollen und sinken. Bestwerte bleiben.
+
 ## 0.3.1 (2026-12-28)
 
 - Lizenz: Eigene Inhalte von CAMASS stehen nicht mehr unter MIT, alle Rechte sind vorbehalten. Das betrifft Titelbild, Name und Logo „Final Vector“ und die Schichten auf Schwarze Heide, dazu alle künftigen Grafiken und Musik.

@@ -6,8 +6,7 @@ const region = (voice: VoiceInfo) => voice.lang.replace("_", "-").split("-")[1]?
 export const shortName = (voice: VoiceInfo) => voice.name.split(" - ")[0]!.replace(/^(Microsoft|Google|Apple)\s+/i, "").replace(/\s*(Online)?\s*\(.*\)|\s+(Online|Desktop|Mobile)\b/gi, "").replace(/Multilingual/i, "").trim() || voice.name;
 
 /** All voices of a language: home region first, and a second version of the same speaker last. */
-export function languageVoices<V extends VoiceInfo>(all: readonly V[], language: "de" | "en", online: boolean): V[] {
-  const home = language === "de" ? "DE" : "GB";
+export function languageVoices<V extends VoiceInfo>(all: readonly V[], language: "de" | "en", online: boolean, home = language === "de" ? "DE" : "GB"): V[] {
   const seen = new Set<string>(), unique: V[] = [], twins: V[] = [];
   const rank = (voice: V) => (region(voice) === home ? 0 : 2) + (voice.localService ? 1 : 0);
   const usable = all.filter((voice) => voice.lang.toLowerCase().split(/[-_]/)[0] === language && (online || voice.localService));

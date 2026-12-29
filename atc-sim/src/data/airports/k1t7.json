@@ -12,10 +12,11 @@
   "name": "Kestrel Airpark",
   "elevationM": 386,
   "size": "airfield",
-  "radio": {"service":"info","callName":"Kestrel Unicom","stations":[{"id":"UNICOM","mhz":122.975,"roles":["INFO"]}]},
+  "radio": {"service":"info","callName":"Kestrel Unicom","language":"en-US","stations":[{"id":"UNICOM","mhz":122.975,"roles":["INFO"]}]},
   "arrival": {"entryFix":"CANYON","iafFix":"F13"},
   "departure": ["D13","BRACKEN"],
   "rules": {"nightApproach":true},
+  "fence": false,
   "tribute": {
     "text": "STARLAKE4G",
     "note": "THE ORIGINAL ATC-SIM",

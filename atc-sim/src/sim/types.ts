@@ -26,6 +26,8 @@ export interface RadioDef {
   service: "control" | "info";
   /** Spoken name, defaults to the airport name */
   callName?: string;
+  /** Spoken here whatever language the player reads, "en-US" in the United States */
+  language?: "en-US";
   stations: StationDef[];
 }
 
@@ -169,6 +171,8 @@ export interface AirportDef {
     routes?: { name: string; hold: Vec2; /** Closed while gliders fly */ notWithGliders?: boolean }[];
     /** Helicopters wait while an aeroplane is on short final, landing or taking off */
     yields?: boolean };
+  /** false: no fence along the airport boundary, as at an airpark where homes sit right on the taxiway */
+  fence?: boolean;
   /** Lettering in the grass that thanks somebody. A click opens the link. `hdg` is where the top of the letters points. */
   tribute?: { text: string; note?: string; url: string; pos: Vec2; hdg: number; widthM: number };
   /** Where parachutists land */
@@ -550,7 +554,10 @@ export interface SimState {
   conflicts: string[];
   alerts: { id: number; text: string; tone: "warn" | "danger"; t: number }[];
   clockMin: number;
+  /** Needed to pass the shift */
   movementsTarget: number;
+  /** All flights of the shift */
+  movementsTotal: number;
   events: SimEvent[];
   runwayPlan: RunwayPlanEntry[];
   movementReports: MovementReport[];

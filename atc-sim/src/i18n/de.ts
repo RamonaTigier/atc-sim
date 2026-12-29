@@ -482,6 +482,7 @@ export const de = {
   top: {
     exit: "Beenden",
     movements: "Flüge",
+    movementsGoal: (n: number) => `Erledigte Starts und Landungen von allen Flügen der Schicht. Ziel: mindestens ${n}`,
     points: "Punkte",
     violations: "Verstöße",
     resume: "Weiter",
@@ -522,6 +523,8 @@ export const de = {
     sample: "Probe hören",
     online: "online",
     crews: (n: number) => n === 0 ? "Keine weitere Stimme gefunden. Die Crews sprechen mit derselben Stimme in anderer Tonlage." : n === 1 ? "1 weitere Stimme für die Crews." : `${n} weitere Stimmen für die Crews, jedes Flugzeug behält seine.`,
+    xray: "Aussprache von X-Ray",
+    xrayNote: "Jede Stimme liest das Wort anders. Nimm die Schreibweise, die bei deiner Stimme am besten klingt.",
     soundOff: "Im Spiel ist der Ton noch aus.",
     useOnline: "Online-Stimmen verwenden",
     onlineNote: "Der Text der Funksprüche geht dabei an den Anbieter, bei Edge an Microsoft.",
@@ -556,6 +559,7 @@ export const de = {
 
   frequencies: {
     infoOnly: (mhz: number) => `Dieser Flugplatz arbeitet immer als Info-Platz auf ${mhz} MHz. Piloten fragen und entscheiden selbst.`,
+    english: "Gesprochen wird Englisch, wie in den USA üblich.",
     label: "Funkbetrieb",
     own: "Wie am Flughafen",
     airfield: "Flugplatz: nur Info",

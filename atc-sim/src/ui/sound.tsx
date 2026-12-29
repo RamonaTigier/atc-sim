@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { T, language } from "../i18n";
+import { R, T, language, radioHome, radioLanguage } from "../i18n";
 import { VOLUMES, type RadioAudio, type SoundSettings } from "./audio";
-import { spokenText } from "./speech";
+import { XRAY_SOUNDS, spokenText, type XraySound } from "./speech";
 import { shortName, type VoiceInfo } from "./voices";
 
 interface Props { settings: SoundSettings; audio: RadioAudio; onChange: (settings: SoundSettings) => void }
@@ -12,11 +12,11 @@ function useVoices(audio: RadioAudio) {
   useEffect(() => audio.onVoicesChanged(() => refresh((value) => value + 1)), [audio]);
   return audio.voices();
 }
-const sample = (audio: RadioAudio) => audio.sample({ id: 0, callsign: "AUR102", speaker: "controller", report: true, urgent: false, text: spokenText(`AUR102, ${T.radio.land("27")}`), seconds: null });
+const sample = (audio: RadioAudio, text = `AUR102, ${R.radio.land("27")}`) => audio.sample({ id: 0, callsign: "AUR102", speaker: "controller", report: true, urgent: false, text: spokenText(text), seconds: null });
 
 /** "Katja", "Katja (online)" or "Ingrid · Österreich" */
 function voiceLabel(voice: VoiceInfo): string {
-  const region = voice.lang.split(/[-_]/)[1]?.toUpperCase(), home = language() === "de" ? "DE" : "GB";
+  const region = voice.lang.split(/[-_]/)[1]?.toUpperCase(), home = radioHome();
   let place = ""; try { if (region && region !== home) place = ` · ${new Intl.DisplayNames(language(), { type: "region" }).of(region)}`; } catch { /* Unknown region codes are left out. */ }
   return `${shortName(voice)}${place}${voice.localService ? "" : ` (${T.voice.online})`}`;
 }
@@ -58,11 +58,14 @@ export function OwnVoice({ settings, audio, onChange }: Props) {
   const voices = useVoices(audio);
   if (!voices.length) return <div className="own-voice"><p>{T.sound.noVoice}</p></div>;
   const own = audio.ownVoice(voices)!, silent = settings.master * settings.voice === 0;
-  const choose = (uri: string) => { onChange({ ...settings, own: { ...settings.own, [language()]: uri } }); if (!silent) sample(audio); };
+  const choose = (uri: string) => { onChange({ ...settings, own: { ...settings.own, [radioLanguage()]: uri } }); if (!silent) sample(audio); };
   return <div className="own-voice">
     <label htmlFor="own-voice">{T.voice.own}</label>
     <select id="own-voice" value={own.voiceURI} onChange={(event) => choose(event.target.value)}>{voices.map((voice) => <option key={voice.voiceURI} value={voice.voiceURI}>{voiceLabel(voice)}</option>)}</select>
     <button className="ghost" disabled={silent} onClick={() => sample(audio)}>▶ {T.voice.sample}</button>
     <p>{T.voice.crews(voices.length - 1)}{!settings.enabled && ` ${T.voice.soundOff}`}</p>
+    {radioLanguage() === "de" && <><label htmlFor="xray-sound">{T.voice.xray}</label>
+      <select id="xray-sound" value={settings.xray} onChange={(event) => { onChange({ ...settings, xray: event.target.value as XraySound }); if (!silent) sample(audio, "D-EKXY"); }}>{XRAY_SOUNDS.map((sound) => <option key={sound}>{sound}</option>)}</select>
+      <button className="ghost xray-sample" disabled={silent} onClick={() => sample(audio, "D-EKXY")}>▶ {T.voice.sample}</button><p>{T.voice.xrayNote}</p></>}
   </div>;
 }

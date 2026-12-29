@@ -2,7 +2,7 @@ import { alongRunway, distanceToThreshold, lightAltM } from "./airport";
 import { executeCommand } from "./commands";
 import type { SimEnv } from "./env";
 import { getType } from "../data/aircraft-types";
-import { pushbackNose } from "./ground";
+import { apronOf, pushbackNose } from "./ground";
 import { departureWindowEstimates, fogStack, groundSpeedFor, runwayTraffic, wakeRemaining } from "./runway";
 import type { Aircraft, Controller } from "./types";
 import { angleDiff, ft, kt } from "./units";
@@ -12,7 +12,7 @@ import { makeLoopRoute } from "./route";
 import { divert, joinCircuit } from "./aircraft";
 import { isUnattended, landingNeedsRuling, mayLand, mayTrain } from "./rules";
 import { landingMinimumM, spottingM, worthWaiting } from "./sky";
-import { T } from "../i18n";
+import { R, T } from "../i18n";
 
 /**
  * What happens without an instruction from the player: approach control elsewhere, frequency changes that
@@ -91,13 +91,13 @@ function flyCircuit(ac: Aircraft, env: SimEnv, aware: (other: Aircraft) => boole
     return;
   }
   if (leg === "downwind") {
-    if (!pilot.downwindCalled) { pilot.downwindCalled = true; say(env, ac, T.radio.selfDownwind(rwy)); }
+    if (!pilot.downwindCalled) { pilot.downwindCalled = true; say(env, ac, R.radio.selfDownwind(rwy)); }
     if (along > 300 || along < 700 - pilot.baseM!) return;
     // One more metre of downwind is also one more metre of final.
     const base = Math.min(MAX_BASE_M, Math.max(BASE_M, pilot.baseM! + early * kt(type.vappKt * 1.15) / 2));
     if (Math.abs(base - pilot.baseM!) < 60) return;
     pilot.baseM = base; ac.route = extended(idx, ac.pos, base);
-    if (base > BASE_M + 400 && after && pilot.extendingFor !== after.id) { pilot.extendingFor = after.id; say(env, ac, T.radio.selfExtend(after.callsign)); }
+    if (base > BASE_M + 400 && after && pilot.extendingFor !== after.id) { pilot.extendingFor = after.id; say(env, ac, R.radio.selfExtend(after.callsign)); }
     return;
   }
   if (Math.abs(angleDiff(ac.hdg, idx.runway.hdg)) < 50) executeCommand(env, ac, { kind: "approach", runwayId: rwy });
@@ -137,7 +137,7 @@ function externalApproach(ac: Aircraft, env: SimEnv): void {
   const hold = ac.phase === "arrival" ? fogStack(env, ac) : null; if (hold) { if (hold !== "wait") executeCommand(env, ac, hold); return; }
   flyApproach(ac, env, () => true);
   if (ac.phase === "approach" && ac.approach?.established && distanceToThreshold(env.idx, ac.pos) < 15_000) {
-    ac.controller = "TWR"; env.say("TWR", ac.callsign, T.radio.established(env.idx.runway.id));
+    ac.controller = "TWR"; env.say("TWR", ac.callsign, R.radio.established(env.idx.runway.id));
   }
 }
 
@@ -166,7 +166,7 @@ function runwayClear(ac: Aircraft, env: SimEnv): boolean {
 
 /** Nobody is about to taxi past the spot this aircraft is pulled out to. */
 function laneClear(ac: Aircraft, env: SimEnv): boolean {
-  const { idx } = env, stand = idx.stands.get(ac.standId ?? ""), apron = idx.adjacency.get(stand?.node ?? "")?.find((edge) => idx.nodes.get(edge.to)?.kind === "apron")?.to, spot = idx.nodes.get(apron ?? "")?.pos;
+  const { idx } = env, stand = idx.stands.get(ac.standId ?? ""), apron = apronOf(idx, stand?.node), spot = idx.nodes.get(apron ?? "")?.pos;
   return !spot || !env.aircraftList().some((other) => other.id !== ac.id && ["pushback", "taxi_ready", "taxi_out", "taxi_in"].includes(other.phase) && Math.hypot(other.pos.x - spot.x, other.pos.y - spot.y) < 70);
 }
 
@@ -178,7 +178,9 @@ function keepClear(ac: Aircraft, env: SimEnv): void {
   const senior = (other: Aircraft) => other.spawnedAt < ac.spawnedAt || other.spawnedAt === ac.spawnedAt && other.id < ac.id;
   const leg = circuitLeg(ac), elevation = env.idx.def.elevationM, pattern = ft(env.idx.runway.circuit?.altFt ?? 1200);
   const usual = lightAltM(env.idx.def, ac.phase === "departure" ? 2100 : 1500);
-  const below = near.filter((other) => senior(other) && Math.abs(other.altM - usual) < 110);
+  // Several can meet out there, for example when the fog lifts and all of them stop circling. Everybody takes the lowest height no earlier one is at or heading for.
+  let free = usual;
+  for (const taken of near.filter(senior).flatMap((other) => [other.altM, other.clearedAltM ?? other.altM]).sort((a, b) => a - b)) if (Math.abs(taken - free) < 110) free = taken + 130;
   if (leg === "base" || leg === "downwind") {
     // Everybody flies at the same height here, one behind the other, and descends towards the glide path.
     // Side by side, the later one stays a little higher until there is room.
@@ -186,7 +188,7 @@ function keepClear(ac: Aircraft, env: SimEnv): void {
     ac.clearedAltM = Math.max(Math.min(pattern, elevation + descentM(track)), ...beside.map((other) => other.altM + 100));
     return;
   }
-  ac.clearedAltM = below.length ? Math.max(...below.map((other) => other.altM)) + 130 : usual;
+  ac.clearedAltM = free;
   if (ac.phase !== "departure") return;
   const ahead = near.filter((other) => other.phase === "departure" && Math.abs(angleDiff(bearing(ac.pos, other.pos), ac.hdg)) < 60);
   ac.targetGs = Math.min(kt(light.cruiseKt), ...ahead.map((other) => other.targetGs));
@@ -199,23 +201,25 @@ function fly(ac: Aircraft, env: SimEnv): void {
   const wait = (seconds: number) => { pilot.waitUntil = env.time + seconds; };
   switch (ac.phase) {
     case "parked":
-      if (ac.kind !== "dep" || !asked(ac, env, T.radio.requestTaxi(ac.standId)) || getType(ac.typeId).light && !laneClear(ac, env)) return;
+      if (ac.kind !== "dep" || !asked(ac, env, R.radio.requestTaxi(ac.standId)) || getType(ac.typeId).light && !laneClear(ac, env)) return;
       // Whoever knows how bad it is waits on the apron. The others find out at the holding point.
       ac.blockedBy = pilot.informed && tooFoggy(ac, env) ? T.ground.sight : null; if (ac.blockedBy) return;
       if (executeCommand(env, ac, { kind: "pushback", hdg: pushbackNose(env, ac.standId) }).ok) wait(4);
       return;
     case "taxi_ready":
-      if (executeCommand(env, ac, { kind: "taxi", route: "main" }).ok) { say(env, ac, ac.kind === "dep" ? T.radio.selfTaxiOut(rwy) : T.radio.selfTaxiIn(ac.standId)); wait(4); }
+      if (executeCommand(env, ac, { kind: "taxi", route: "main" }).ok) { say(env, ac, ac.kind === "dep" ? R.radio.selfTaxiOut(rwy) : R.radio.selfTaxiIn(ac.standId)); wait(4); }
       return;
     case "hold_short": {
       // The yellow light means a cable may be in the air.
       ac.blockedBy = env.gliders?.lightOn ? T.ground.warningLight : env.visitors?.airClosed ? T.ground.jumpers : tooFoggy(ac, env) ? T.ground.sight : null; if (ac.blockedBy) return;
+      // A glider about to land on the strip next to the runway cannot go around.
+      const glider = env.gliders?.landing(env); if (glider) { ac.blockedBy = T.ground.waitClear(glider.callsign); return; }
       if (!runwayClear(ac, env) || wakeRemaining(env, ac) > 0) return;
       // Under visual rules a pilot needs the runway to himself, not the radar spacing a controller would keep.
       const inTheWay = departureWindowEstimates(env, ac).filter((window) => window.arrivalInSec < window.preparationSec + window.releaseSec + VISUAL_BUFFER_SEC)
         .map((window) => env.aircraftList().find((other) => other.id === window.aircraftId)!);
       if (inTheWay.some((other) => awareOf(ac, other, env.visibilityM)) || !executeCommand(env, ac, { kind: "takeoff" }).ok) return;
-      say(env, ac, T.radio.selfTakeoff(rwy));
+      say(env, ac, R.radio.selfTakeoff(rwy));
       if (inTheWay.length) env.countRequest(ac, false, T.event.unaware(inTheWay[0]!.callsign));
       return;
     }
@@ -224,7 +228,7 @@ function fly(ac: Aircraft, env: SimEnv): void {
       const km = Math.round(distanceToThreshold(env.idx, ac.pos) / 1000);
       if (pilot.requestedAt === null) judge(ac, env);
       const alone = !pilot.informed && !ac.pendingClearance && isUnattended(env.idx.def, env.clockMin);
-      asked(ac, env, pilot.question === "weather" ? T.radio.requestWeather(km) : pilot.question === "landing" ? T.radio.requestPermission(km) : pilot.question === "circuits" ? T.radio.requestCircuits(km, pilot.circuitsLeft) : T.radio.requestLanding(km));
+      asked(ac, env, pilot.question === "weather" ? R.radio.requestWeather(km) : pilot.question === "landing" ? R.radio.requestPermission(km) : pilot.question === "circuits" ? R.radio.requestCircuits(km, pilot.circuitsLeft) : R.radio.requestLanding(km));
       // Without an answer pilots play it safe: no permission, no landing, and no training.
       if (pilot.missed && pilot.question && !pilot.informed) { pilot.informed = true; if (pilot.question === "circuits") pilot.circuitsLeft = 0; else if (!pilot.allowed) { divert(ac, env); return; } }
       if (alone && pilot.informed && pilot.question === "landing" && !pilot.allowed) { divert(ac, env); return; }
@@ -232,10 +236,10 @@ function fly(ac: Aircraft, env: SimEnv): void {
       if (ac.pendingClearance?.command.kind !== "traffic") flyApproach(ac, env, (other) => awareOf(ac, other, env.visibilityM));
       if (ac.phase !== "approach") return;
       const distance = -alongRunway(env.idx, ac.pos);
-      if (distance < (getType(ac.typeId).light ? 3500 : 7000) && !pilot.finalCalled) { pilot.finalCalled = true; say(env, ac, T.radio.selfFinal(rwy)); }
+      if (distance < (getType(ac.typeId).light ? 3500 : 7000) && !pilot.finalCalled) { pilot.finalCalled = true; say(env, ac, R.radio.selfFinal(rwy)); }
       if (distance > 2500) return;
       ac.landCleared = runwayClear(ac, env);
-      if (!ac.landCleared && distance < 500) { say(env, ac, T.radio.rbGoAround); executeCommand(env, ac, { kind: "goAround" }); pilot.finalCalled = false; }
+      if (!ac.landCleared && distance < 500) { say(env, ac, R.radio.rbGoAround); executeCommand(env, ac, { kind: "goAround" }); pilot.finalCalled = false; }
       return;
     }
   }
@@ -253,7 +257,7 @@ function waitForWeather(ac: Aircraft, env: SimEnv): boolean {
   // Everybody waits at a height of his own, the first one lowest.
   const first = (other: Aircraft) => other.spawnedAt < ac.spawnedAt || other.spawnedAt === ac.spawnedAt && other.id < ac.id;
   ac.clearedAltM = lightAltM(env.idx.def, 1500) + 150 * env.aircraftList().filter((other) => other.id !== ac.id && other.phase === "arrival" && other.pilot?.weatherSince != null && !other.pilot.diverting && first(other)).length;
-  if (!worthWaiting(env.level, env.time, landingMinimumM(ac.typeId)) && env.time - pilot.weatherSince > 60) { say(env, ac, T.radio.selfDivert); divert(ac, env); return true; }
+  if (!worthWaiting(env.level, env.time, landingMinimumM(ac.typeId)) && env.time - pilot.weatherSince > 60) { say(env, ac, R.radio.selfDivert); divert(ac, env); return true; }
   if (left > 5000 || env.time < pilot.orbitUntil) return env.time < pilot.orbitUntil;
   ac.targetGs = kt(getType(ac.typeId).light?.cruiseKt ?? 200); orbit(ac, env); return true;
 }

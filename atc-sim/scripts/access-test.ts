@@ -40,7 +40,7 @@ assert.equal(resolveAccess(DEFAULT_ACCESS, { ...plain, light: true }).theme, "da
 assert(belongsInFile("final-vector.access"), "Die Einstellungen gehören in die Spielstanddatei");
 console.log("✓ Einstellungen: Vorgaben des Systems, eigene Wahl geht vor, beschädigte Werte schaden nicht");
 
-assert.equal(pronounced("November-Null-X-Ray-Yankee, Whiskey 2", "de-DE"), "November-Null-Ex-Räi-Jänki, Wiski 2"); assert.equal(pronounced("X-Ray, Mike", "en-US"), "X-Ray, Mike"); assert.equal(pronounced("Mikes Echolot", "de_DE"), "Mikes Echolot");
+assert.equal(pronounced("November-Null-X-Ray-Yankee, Whiskey 2", "de-DE"), "November-Null-Ecks-Reh-Jänki, Wiski 2"); assert.equal(pronounced("X-Ray, Mike", "en-US"), "X-Ray, Mike"); assert.equal(pronounced("Mikes Echolot", "de_DE"), "Mikes Echolot");
 console.log("✓ Buchstabieralphabet klingt auf Deutsch richtig, der Text auf dem Bildschirm bleibt");
 
 for (const id of Object.keys(AIRPORTS) as AirportId[]) {

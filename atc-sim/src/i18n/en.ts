@@ -473,6 +473,7 @@ export const en: Messages = {
   top: {
     exit: "Exit",
     movements: "Flights",
+    movementsGoal: (n) => `Takeoffs and landings done, out of all flights of the shift. Goal: at least ${n}`,
     points: "Points",
     violations: "Violations",
     resume: "Resume",
@@ -513,6 +514,8 @@ export const en: Messages = {
     sample: "Play sample",
     online: "online",
     crews: (n) => n === 0 ? "No other voice found. Crews use the same voice at a different pitch." : n === 1 ? "1 more voice for the crews." : `${n} more voices for the crews, each aircraft keeps its own.`,
+    xray: "Pronunciation of X-Ray",
+    xrayNote: "Every voice reads the word differently. Pick the spelling that sounds best with yours.",
     soundOff: "Sound is still off in the game.",
     useOnline: "Use online voices",
     onlineNote: "This sends the text of radio calls to the provider, which is Microsoft in Edge.",
@@ -546,6 +549,7 @@ export const en: Messages = {
 
   frequencies: {
     infoOnly: (mhz: number) => `This airfield always works as an info station on ${mhz} MHz. Pilots ask and decide for themselves.`,
+    english: "The radio is in American English.",
     label: "Radio",
     own: "As at the airport",
     airfield: "Airfield: info only",

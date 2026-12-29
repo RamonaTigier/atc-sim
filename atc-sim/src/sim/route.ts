@@ -113,7 +113,7 @@ export function makeGroundRoute(points: Vec2[]): Route {
     for (let i = 1; i < route.points.length - 1; i++) {
       const a = route.points[i - 1]!, b = route.points[i]!, c = route.points[i + 1]!;
       const before = dist(a, b), after = dist(b, c); along += before;
-      const r = Math.min(18, before * .35, after * .35);
+      const r = Math.min(18, before * .48, after * .48);
       if (s < along - r || s > along + r || r < 2) continue;
       const p = { x: b.x + (a.x - b.x) * r / before, y: b.y + (a.y - b.y) * r / before };
       const q = { x: b.x + (c.x - b.x) * r / after, y: b.y + (c.y - b.y) * r / after };

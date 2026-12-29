@@ -1,5 +1,5 @@
 import type { RadioLine } from "../sim/types";
-import { T } from "../i18n";
+import { R } from "../i18n";
 
 /**
  * Turns radio lines into spoken calls and decides which of them are heard.
@@ -22,16 +22,22 @@ const LETTERS = ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf"
 /** Only where the spoken name resembles the displayed prefix. Everything else is spelled, so ear and screen match. */
 const TELEPHONY: Record<string, string> = { AUR: "Aurora", NRD: "Nordic", SKY: "Skyline" };
 
-const digits = (value: string) => [...value].map((digit) => T.speech.digits[Number(digit)]).join(" ");
+const digits = (value: string) => [...value].map((digit) => R.speech.digits[Number(digit)]).join(" ");
 const spell = (value: string) => [...value].map((letter) => LETTERS[letter.charCodeAt(0) - 65]).join(" ");
 
 /**
  * How German voices have to read the spelling alphabet to sound right. They would say "Iks-Rai" for X-Ray and
  * "Mieke" for Mike. Only the voice gets this text, everything on screen keeps the official spelling.
  */
-const GERMAN_SOUND: Record<string, string> = { Charlie: "Tscharli", Juliett: "Dschuliett", Mike: "Maik", Oscar: "Oskar", Quebec: "Kebeck", Uniform: "Juniform", Victor: "Viktor", Whiskey: "Wiski", "X-Ray": "Ex-Räi", Yankee: "Jänki", Zulu: "Suhlu", Echo: "Ekko" };
-export const pronounced = (text: string, voiceLanguage: string): string => /^de/i.test(voiceLanguage)
-  ? text.replace(new RegExp(`(?<!\\p{L})(${Object.keys(GERMAN_SOUND).join("|")})(?!\\p{L})`, "gu"), (word) => GERMAN_SOUND[word]!) : text;
+const GERMAN_SOUND: Record<string, string> = { Charlie: "Tscharli", Juliett: "Dschuliett", Mike: "Maik", Oscar: "Oskar", Quebec: "Kebeck", Uniform: "Juniform", Victor: "Viktor", Whiskey: "Wiski", Yankee: "Jänki", Zulu: "Suhlu", Echo: "Ekko" };
+/**
+ * X-Ray has no spelling that every German voice gets right, and the browser offers no phonetic input. So the player
+ * can choose by ear. "Reh" comes first: a German word that no voice can misread, close to the English "ray".
+ */
+export const XRAY_SOUNDS = ["Ecks-Reh", "Ecks Ray", "Ecks-Rey", "Ecks-Reji", "Ex-Räi", "X-Ray"] as const;
+export type XraySound = typeof XRAY_SOUNDS[number];
+export const pronounced = (text: string, voiceLanguage: string, xray: XraySound = XRAY_SOUNDS[0]): string => /^de/i.test(voiceLanguage)
+  ? text.replace(new RegExp(`(?<!\\p{L})(${Object.keys(GERMAN_SOUND).join("|")}|X-Ray)(?!\\p{L})`, "gu"), (word) => word === "X-Ray" ? xray : GERMAN_SOUND[word]!) : text;
 
 /** Radio phraseology: single digits, spelled letters. Altitudes stay whole numbers. */
 export function spokenText(text: string): string {
@@ -43,10 +49,10 @@ export function spokenText(text: string): string {
     .replace(/(?<![\p{L}\d])N(\d{1,5})([A-Z]{1,2})(?![\p{L}\d])/gu, (_, number: string, rest: string) => `${spell("N")} ${digits(number)} ${spell(rest)}`)
     // Gliders carry digits: D-4718.
     .replace(/(?<![\p{L}\d])([A-Z])-(\d{4})(?!\d)/gu, (_, country: string, number: string) => `${spell(country)} ${digits(number)}`)
-    .replace(/(\d{3})\.(\d+)/g, (_, whole: string, part: string) => `${digits(whole)} ${T.speech.decimal} ${digits(part)}`)
+    .replace(/(\d{3})\.(\d+)/g, (_, whole: string, part: string) => `${digits(whole)} ${R.speech.decimal} ${digits(part)}`)
     .replace(/(?<![\p{L}\d])([A-Z]{3})(\d+)/gu, (_, prefix: string, number: string) => `${TELEPHONY[prefix] ?? spell(prefix)} ${digits(number)}`)
     .replace(/(?<![\p{L}\d])([A-Z])(\d*)(?![\p{L}\d]|-Ray)/gu, (_, letter: string, number: string) => `${spell(letter)} ${digits(number)}`.trim())
-    .replace(new RegExp(`(?<!\\d)\\d+(?!\\d)(?! ${T.speech.feet})`, "g"), digits)
+    .replace(new RegExp(`(?<!\\d)\\d+(?!\\d)(?! ${R.speech.feet})`, "g"), digits)
     .replace(/(?<!\p{L})[A-Z]{4,}(?!\p{L})/gu, (fix) => fix[0] + fix.slice(1).toLowerCase());
 }
 

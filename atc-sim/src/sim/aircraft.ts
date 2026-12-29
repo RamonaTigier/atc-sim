@@ -3,14 +3,14 @@ import { alongRunway, bearingToThreshold, glideAltM, lateralOffset, lightAltM, p
 import type { SimEnv } from "./env";
 import { BASE_M, goAroundPoints, joiningPoints, joinsCircuit } from "./circuit";
 import { makeRoute } from "./route";
-import { advanceGround, exitRoute, releaseGround, taxiRoute } from "./ground";
+import { apronOf, advanceGround, exitRoute, releaseGround, taxiRoute } from "./ground";
 import { runwayCollisionAhead, runwayErrorReason, sightRules, takeoffAccel } from "./runway";
 import { ceilingM } from "./rules";
 import { landingMinimumM, VFR_M } from "./sky";
 import type { Aircraft, AircraftTypeDef, Phase } from "./types";
 import { DEG, RAD, angleDiff, clamp, ft, kt, norm360 } from "./units";
 import { bearing, dist, fromBearing, type Vec2 } from "./vec";
-import { T } from "../i18n";
+import { R, T } from "../i18n";
 
 const BANK_DEG = 25;
 const AIR_MAX_TURN = 3.5;
@@ -41,16 +41,18 @@ function speedTo(ac: Aircraft, targetMps: number, dt: number, env: SimEnv): void
   else ac.gs = Math.max(targetMps, ac.gs - kt(t.decelKt * 1.8) * dt);
 }
 
-function verticalTo(ac: Aircraft, targetAltM: number, dt: number): void {
+function verticalTo(ac: Aircraft, targetAltM: number, dt: number, gentle = false): void {
   const t = getType(ac.typeId);
   const diff = targetAltM - ac.altM;
-  if (Math.abs(diff) < 0.3) {
+  // A wider margin would let the descent stop and start again several times a second, and the nose with it.
+  if (Math.abs(diff) < 0.01) {
     ac.vs = 0;
     return;
   }
   const base = diff > 0 ? ft(t.climbFpm) / 60 : -ft(t.descentFpm) / 60;
-  const rate = base * (ac.expedite ? 1.3 : 1);
-  const step = Math.sign(diff) * Math.min(Math.abs(diff), Math.abs(rate) * dt);
+  // Gently: the last metres before a height take longer, like a pilot easing the nose up.
+  const rate = Math.min(Math.abs(base) * (ac.expedite ? 1.3 : 1), gentle ? Math.max(.3, Math.abs(diff) * .8) : Infinity);
+  const step = Math.sign(diff) * Math.min(Math.abs(diff), rate * dt);
   ac.altM += step;
   ac.vs = step / dt;
 }
@@ -85,8 +87,8 @@ function touchdown(ac: Aircraft, env: SimEnv): void {
   ac.pendingHandoff = null;
   const { pilot } = ac;
   // While the yellow light flashes or parachutists fall nobody may lift off again, so training ends here.
-  if (pilot?.circuitsLeft && (env.gliders?.lightOn || env.visitors?.airClosed || env.visibilityM < VFR_M)) { pilot.circuitsLeft = 0; env.say("INFO", ac.callsign, T.radio.selfFullStop); }
-  if (pilot?.circuitsLeft) { pilot.touchAndGo = true; env.say("INFO", ac.callsign, T.radio.selfTouchAndGo(env.idx.runway.id)); return; }
+  if (pilot?.circuitsLeft && (env.gliders?.lightOn || env.visitors?.airClosed || env.visibilityM < VFR_M)) { pilot.circuitsLeft = 0; env.say("INFO", ac.callsign, R.radio.selfFullStop); }
+  if (pilot?.circuitsLeft) { pilot.touchAndGo = true; env.say("INFO", ac.callsign, R.radio.selfTouchAndGo(env.idx.runway.id)); return; }
   env.countLanding(ac);
 }
 
@@ -161,9 +163,11 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
     case "pushback": {
       const finished = advanceGround(ac, env, 3);
       if (finished) {
+        // Small aircraft stop a little past the node on the taxiway and roll back over it.
+        if (idx.nodes.get(ac.groundNodeId ?? "")?.kind === "stand") ac.groundNodeId = apronOf(idx, ac.groundNodeId) ?? ac.groundNodeId;
         ac.phase = env.mode === "standard" ? "taxi_ready" : "taxi_out";
         ac.clearedHdg = null;
-        if (env.mode === "standard") { ac.route = null; if (!ac.pilot) env.say("GND", ac.callsign, T.radio.pushbackDone); }
+        if (env.mode === "standard") { ac.route = null; if (!ac.pilot) env.say("GND", ac.callsign, R.radio.pushbackDone); }
         else ac.route = taxiRoute(env, ac, { kind: "taxi", route: "main" });
       }
       return;
@@ -180,7 +184,7 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
         ac.phase = "hold_short";
         ac.gs = 0;
         ac.route = null;
-        env.say("TWR", ac.callsign, T.radio.holdingShort);
+        env.say("TWR", ac.callsign, R.radio.holdingShort);
       }
       return;
     }
@@ -249,7 +253,7 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
 
     case "arrival": {
       const r = followRoute(ac, 2200, dt);
-      verticalTo(ac, Math.min(ac.clearedAltM ?? ac.altM, getType(ac.typeId).light ? ceilingM(idx.def, ac.pos) : Infinity), dt);
+      verticalTo(ac, Math.min(ac.clearedAltM ?? ac.altM, getType(ac.typeId).light ? ceilingM(idx.def, ac.pos) : Infinity), dt, true);
       speedTo(ac, ac.targetGs, dt, env);
       integrate(ac, env, dt);
       if (r && r.finished) {
@@ -276,7 +280,7 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
       const { decisionM } = sightRules(env);
       if (decisionM && before > 0 && before <= decisionM) {
         const crossing = before > decisionM - ac.gs * dt * 1.5, blind = crossing && env.visibilityM < landingMinimumM(ac.typeId);
-        if (!ac.landCleared || blind) { env.say("TWR", ac.callsign, blind ? T.radio.noRunwayInSight : T.radio.noClearance); goAround(ac, env); return; }
+        if (!ac.landCleared || blind) { env.say("TWR", ac.callsign, blind ? R.radio.noRunwayInSight : R.radio.noClearance); goAround(ac, env); return; }
       }
 
       // Past the threshold: touch down if cleared to land, otherwise go around
@@ -337,7 +341,7 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
       let exit = ac.exitNodeId
         ? idx.exitsByDistance.find((e) => e.node === ac.exitNodeId) ?? null
         : pickExit(idx, along, ac.gs);
-      if (exit && along > exit.atM + 5) { ac.exitNodeId = null; exit = pickExit(idx, along, ac.gs); env.say("TWR", ac.callsign, T.radio.missedExit); }
+      if (exit && along > exit.atM + 5) { ac.exitNodeId = null; exit = pickExit(idx, along, ac.gs); env.say("TWR", ac.callsign, R.radio.missedExit); }
       if (exit && along >= exit.atM - 35 && along <= exit.atM + 5 && ac.gs <= kt(12) && !emergency) {
         const clear = idx.def.edges.find((edge) => edge.a === exit.node && (!edge.runways || edge.runways.includes(idx.runway.id)));
         if (!clear) return;
@@ -369,8 +373,8 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
           ac.phase = "taxi_ready"; ac.route = null; ac.groundGoal = null;
           env.vacateRunway(ac);
           if (env.mode === "assisted") { ac.route = taxiRoute(env, ac, { kind: "taxi", route: "main" }); if (ac.route) { ac.phase = "taxi_in"; ac.groundGoal = "stand"; } }
-          else if (ac.pilot) env.say("INFO", ac.callsign, T.radio.selfVacated(idx.runway.id));
-          else env.say("TWR", ac.callsign, ac.controller === "GND" || env.idx.radio.same("TWR", "GND", { standId: ac.standId }) ? T.radio.vacatedTaxi : T.radio.vacatedContact);
+          else if (ac.pilot) env.say("INFO", ac.callsign, R.radio.selfVacated(idx.runway.id));
+          else env.say("TWR", ac.callsign, ac.controller === "GND" || env.idx.radio.same("TWR", "GND", { standId: ac.standId }) ? R.radio.vacatedTaxi : R.radio.vacatedContact);
           return;
         }
         const stand = idx.stands.get(ac.standId ?? "");

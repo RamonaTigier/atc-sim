@@ -1,5 +1,5 @@
 import { getType } from "../data/aircraft-types";
-import { T } from "../i18n";
+import { R, T } from "../i18n";
 import type { AirportIndex } from "./airport";
 import type { SimEnv } from "./env";
 import { circuitLeg } from "./circuit";
@@ -84,7 +84,7 @@ export class VisitorField {
     if (!wants || (cmd.kind === "drop") !== (wants === "drop")) return { ok: false, reason: T.reject.noRequest };
     if (apply) { env.countRequest(ac, true); this.answer(ac, cmd.kind !== "drop" || cmd.now, env); }
     const wind = [String(Math.round(norm360(env.windDirDeg))).padStart(3, "0"), Math.round(env.windKt)] as const;
-    return { ok: true, seat: "INFO", radio: cmd.kind === "heli" ? T.radio.heliInfo(...wind, ac.visitor!.route) : cmd.now ? T.radio.dropNow : T.radio.dropLater };
+    return { ok: true, seat: "INFO", radio: cmd.kind === "heli" ? R.radio.heliInfo(...wind, ac.visitor!.route) : cmd.now ? R.radio.dropNow : R.radio.dropLater };
   }
   private answer(ac: Aircraft, yes: boolean, env: SimEnv): void {
     const state = ac.visitor!; state.wants = null;
@@ -126,7 +126,7 @@ export class VisitorField {
     const speed = (wanted: number) => { ac.gs += clamp(wanted - ac.gs, -2 * dt, 1.8 * dt); };
     switch (state.stage) {
       case "inbound": case "waiting": case "cleared": {
-        if (state.stage === "inbound" && !state.wants && t > 4) this.ask(ac, "land", env, T.radio.heliRequest);
+        if (state.stage === "inbound" && !state.wants && t > 4) this.ask(ac, "land", env, R.radio.heliRequest);
         const left = dist(ac.pos, hold); ac.vs = clamp((HELI_HEIGHT - height) / 3, -2, 2); ac.blockedBy = null;
         if (state.stage === "cleared") {
           // The last mile starts at the holding point, once nobody hangs in the air and nobody uses the landing spot.
@@ -141,7 +141,7 @@ export class VisitorField {
         if (left < 1.2 || ac.gs < .5 && left < 3) { ac.pos = { ...pad }; ac.gs = 0; ac.vs = -Math.min(1.1, height); ac.altM = Math.max(ground, ac.altM - 1.1 * dt); if (ac.altM <= ground + .02) { ac.altM = ground; ac.vs = 0; ac.phase = "parked"; this.enter(ac, "landed", env.time); } return; }
         speed(Math.min(HELI_SPEED, .7 + Math.sqrt(1.5 * Math.max(0, left - 1)))); ac.gs = Math.min(ac.gs, left / dt); ac.vs = clamp((wanted - height) / 1.5, -4, 2); this.advance(ac, bearing(ac.pos, pad), left < 25 ? 90 : 30, dt); return;
       }
-      case "landed": if (!state.wants && t > state.staySec) this.ask(ac, "depart", env, T.radio.heliDepart); return;
+      case "landed": if (!state.wants && t > state.staySec) this.ask(ac, "depart", env, R.radio.heliDepart); return;
       case "leaving": {
         ac.blockedBy = height < 1 ? this.airClosed ? T.ground.jumpers : this.waitFor(env) ?? null : null; if (ac.blockedBy) { state.since = env.time; return; }
         ac.phase = "departure"; ac.vs = clamp((HELI_HEIGHT - height) / 3, 0, height < 12 ? 1.6 : 3); speed(height < 10 ? 0 : HELI_SPEED);
@@ -151,13 +151,13 @@ export class VisitorField {
   }
 
   private circle(ac: Aircraft, env: SimEnv): void {
-    const zone = this.idx.def.dropZone!, state = ac.visitor!, { dt } = env, t = env.time - state.since, away = dist(ac.pos, zone), radial = bearing(zone, ac.pos), R = 900;
+    const zone = this.idx.def.dropZone!, state = ac.visitor!, { dt } = env, t = env.time - state.since, away = dist(ac.pos, zone), radial = bearing(zone, ac.pos), radius = 900;
     if (state.stage === "leaving") { ac.vs = -8; this.advance(ac, 80, 6, dt); if (t > 100) this.enter(ac, "gone", env.time); return; }
-    if (state.stage === "inbound" && !state.wants && t > 15 || state.stage === "waiting" && !state.wants && t > POSTPONE_SEC) this.ask(ac, "drop", env, T.radio.requestDrop(state.count));
+    if (state.stage === "inbound" && !state.wants && t > 15 || state.stage === "waiting" && !state.wants && t > POSTPONE_SEC) this.ask(ac, "drop", env, R.radio.requestDrop(state.count));
     if (state.stage === "cleared") {
       const other = this.inTheWay(env); ac.blockedBy = other ? T.ground.waitClear(other.callsign) : null;
-      if (!other && t > 5) { this.drop = { at: env.time, count: state.count }; this.enter(ac, "leaving", env.time); env.say("INFO", ac.callsign, T.radio.dropping(state.count)); return; }
+      if (!other && t > 5) { this.drop = { at: env.time, count: state.count }; this.enter(ac, "leaving", env.time); env.say("INFO", ac.callsign, R.radio.dropping(state.count)); return; }
     }
-    ac.vs = 0; this.advance(ac, away > R * 2 ? bearing(ac.pos, zone) : radial + 90 + clamp((away - R) / R, -1, 1) * 50, 5, dt);
+    ac.vs = 0; this.advance(ac, away > radius * 2 ? bearing(ac.pos, zone) : radial + 90 + clamp((away - radius) / radius, -1, 1) * 50, 5, dt);
   }
 }

@@ -11,7 +11,7 @@ import { REDUCED_M } from "./sky";
 import { awareOf } from "./pilots";
 import type { Aircraft, Command, CommandOption, CommandResult, Controller, Seat } from "./types";
 import { ft, kt, norm360, toFt } from "./units";
-import { T } from "../i18n";
+import { R, T } from "../i18n";
 
 const pad3 = (n: number) => String(Math.round(norm360(n))).padStart(3, "0");
 
@@ -21,8 +21,8 @@ const hands = (ac: Aircraft, env: SimEnv) => env.idx.radio.service === "info" ||
 
 /** Runway and wind, in haze also the visibility */
 function fieldReport(env: SimEnv): string {
-  const text = T.radio.fieldInfo(env.idx.runway.id, pad3(env.windDirDeg), Math.round(env.windKt), Math.round(env.windGustKt ?? env.windKt));
-  return env.visibilityM < REDUCED_M ? `${text}, ${T.radio.sight(T.atis.sight(env.visibilityM / 1000))}` : text;
+  const text = R.radio.fieldInfo(env.idx.runway.id, pad3(env.windDirDeg), Math.round(env.windKt), Math.round(env.windGustKt ?? env.windKt));
+  return env.visibilityM < REDUCED_M ? `${text}, ${R.radio.sight(R.atis.sight(env.visibilityM / 1000))}` : text;
 }
 
 /** Traffic worth mentioning to a pilot who has not seen it and has not been told. */
@@ -221,20 +221,20 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
       ac.airHolding = false;
       if (ac.approach) { ac.approach = null; ac.phase = "arrival"; }
       ac.landCleared = false;
-      return { ok: true, seat: "APP", radio: T.radio.heading(pad3(cmd.hdg)) };
+      return { ok: true, seat: "APP", radio: R.radio.heading(pad3(cmd.hdg)) };
     }
 
     case "altitude": {
       if (!isAirborne(ac)) return reject(T.reject.groundAltitude);
       ac.clearedAltM = ft(cmd.altFt);
       ac.expedite = cmd.expedite ?? false;
-      return { ok: true, seat: "APP", radio: (Math.abs(cmd.altFt - Math.round(toFt(ac.altM))) < 100 ? T.radio.maintain : cmd.altFt > toFt(ac.altM) ? T.radio.climb : T.radio.descend)(cmd.altFt) };
+      return { ok: true, seat: "APP", radio: (Math.abs(cmd.altFt - Math.round(toFt(ac.altM))) < 100 ? R.radio.maintain : cmd.altFt > toFt(ac.altM) ? R.radio.climb : R.radio.descend)(cmd.altFt) };
     }
 
     case "speed": {
       if (!isAirborne(ac)) return reject(T.reject.groundSpeed);
       ac.targetGs = kt(cmd.kt);
-      return { ok: true, seat: "APP", radio: T.radio.speed(cmd.kt) };
+      return { ok: true, seat: "APP", radio: R.radio.speed(cmd.kt) };
     }
 
     case "direct": {
@@ -242,7 +242,7 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
       if (!routeViaFix(env, ac, cmd.fix)) return reject(T.reject.noFix(cmd.fix));
       if (ac.approach) { ac.approach = null; ac.phase = "arrival"; }
       ac.landCleared = false;
-      return { ok: true, seat: "APP", radio: T.radio.direct(cmd.fix) };
+      return { ok: true, seat: "APP", radio: R.radio.direct(cmd.fix) };
     }
 
     case "approach": {
@@ -259,7 +259,7 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
       ac.landCleared = false;
       ac.missedApproachNotified = false;
       if (ac.clearedAltM === null) ac.clearedAltM = ft(4000);
-      return { ok: true, seat: "APP", radio: T.radio.approach(rwy) };
+      return { ok: true, seat: "APP", radio: R.radio.approach(rwy) };
     }
 
     case "land": {
@@ -268,19 +268,19 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
       const reason = permissionError(env, ac);
       if (reason) return reject(reason);
       ac.landCleared = true;
-      return { ok: true, seat: "TWR", radio: T.radio.land(rwy), warning };
+      return { ok: true, seat: "TWR", radio: R.radio.land(rwy), warning };
     }
 
     case "cancelLanding": {
       if (ac.phase !== "approach" || !ac.landCleared) return reject(T.reject.noLandingClearance);
       ac.landCleared = false;
-      return { ok: true, seat: "TWR", radio: T.radio.cancelLanding };
+      return { ok: true, seat: "TWR", radio: R.radio.cancelLanding };
     }
 
     case "goAround": {
       if (ac.phase !== "approach") return reject(T.reject.goAroundPhase);
       goAround(ac, env);
-      return { ok: true, seat: "TWR", radio: T.radio.goAround };
+      return { ok: true, seat: "TWR", radio: R.radio.goAround };
     }
 
     case "lineup": {
@@ -291,7 +291,7 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
       ac.phase = "lineup";
       ac.route = lineupRoute(env, ac);
       env.occupyRunway(ac);
-      return { ok: true, seat: "TWR", radio: T.radio.lineup(rwy), warning };
+      return { ok: true, seat: "TWR", radio: R.radio.lineup(rwy), warning };
     }
 
     case "takeoff": {
@@ -304,12 +304,12 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
       if (ac.phase === "hold_short") {
         ac.phase = "lineup";
         ac.route = lineupRoute(env, ac);
-        return { ok: true, seat: "TWR", radio: T.radio.takeoff(rwy), warning };
+        return { ok: true, seat: "TWR", radio: R.radio.takeoff(rwy), warning };
       }
       if (ac.route === null) {
         ac.phase = "takeoff";
       }
-      return { ok: true, seat: "TWR", radio: T.radio.takeoff(rwy), warning };
+      return { ok: true, seat: "TWR", radio: R.radio.takeoff(rwy), warning };
     }
 
     case "pushback": {
@@ -325,7 +325,7 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
       ac.route = pushbackRoute(ac, idx.nodes.get(apron?.to ?? stand.node)!.pos, cmd.hdg);
       ac.clearedHdg = cmd.hdg;
       ac.gs = 0;
-      return { ok: true, seat: "GND", radio: T.radio.pushback(compassSector(cmd.hdg)) };
+      return { ok: true, seat: "GND", radio: R.radio.pushback(compassSector(cmd.hdg)) };
     }
 
     case "taxi": {
@@ -337,7 +337,7 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
       ac.route = route; ac.holding = false; ac.blockedBy = null;
       ac.phase = ac.kind === "dep" ? "taxi_out" : "taxi_in";
       ac.groundGoal = ac.kind === "dep" ? "runway" : "stand";
-      return { ok: true, seat: "GND", radio: ac.kind === "dep" ? T.radio.taxiDep(rwy) : T.radio.taxiArr(ac.standId) };
+      return { ok: true, seat: "GND", radio: ac.kind === "dep" ? R.radio.taxiDep(rwy) : R.radio.taxiArr(ac.standId) };
     }
 
     case "handoff": {
@@ -349,14 +349,14 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
       if (!valid || ac.controller === cmd.controller) return reject(T.reject.handoffPhase);
       ac.pendingHandoff = { controller: cmd.controller, confirmedAt: env.time };
       completeHandoff(ac, env);
-      return { ok: true, seat: sourceSeat, radio: T.radio.contact(cmd.controller, freq(env, ac, cmd.controller)) };
+      return { ok: true, seat: sourceSeat, radio: R.radio.contact(cmd.controller, freq(env, ac, cmd.controller)) };
     }
 
     case "clearance": {
       if (ac.controller !== "DEL" || ac.phase !== "parked") return reject(T.reject.clearancePhase);
       const from = env.idx.radio.station("DEL"), ground = env.idx.radio.station("GND", { standId: ac.standId });
       ac.routeCleared = true; ac.controller = "GND"; env.countHandoff(ac);
-      return { ok: true, seat: "DEL", radio: T.radio.clearance(idx.def.departure[0]!, 5000, squawk(ac.callsign), from?.id === ground?.id ? "" : T.radio.contact("GND", freq(env, ac, "GND"))) };
+      return { ok: true, seat: "DEL", radio: R.radio.clearance(idx.def.departure[0]!, 5000, squawk(ac.callsign), from?.id === ground?.id ? "" : R.radio.contact("GND", freq(env, ac, "GND"))) };
     }
 
     case "permit": {
@@ -364,7 +364,7 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
       const { question } = pilot, text = fieldReport(env);
       env.countRuling(ac, pilot.allowed === cmd.granted); pilot.informed = true; pilot.waitUntil = env.time + 5;
       if (!cmd.granted) { if (question === "circuits") pilot.circuitsLeft = 0; else divert(ac, env); }
-      return { ok: true, seat: "INFO", radio: cmd.granted ? T.radio.granted[question](text) : question === "circuits" ? T.radio.fullStop(text) : question === "weather" ? T.radio.useAlternate(T.atis.sight(env.visibilityM / 1000)) : T.radio.refused };
+      return { ok: true, seat: "INFO", radio: cmd.granted ? R.radio.granted[question](text) : question === "circuits" ? R.radio.fullStop(text) : question === "weather" ? R.radio.useAlternate(R.atis.sight(env.visibilityM / 1000)) : R.radio.refused };
     }
 
     // Helicopters and jump aircraft are handled by VisitorField.
@@ -381,7 +381,7 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
       const other = env.aircraftList().find((item) => item.id === cmd.about);
       if (!ac.pilot || !other || other.id === ac.id) return reject(T.reject.noTraffic);
       if (!ac.pilot.known.includes(other.id)) ac.pilot.known.push(other.id);
-      return { ok: true, seat: "INFO", radio: T.radio.traffic(other.callsign, Math.max(1, Math.round(distanceToThreshold(idx, other.pos) / 1000)), T.radio.trafficAt[other.phase === "approach" ? "final" : circuitLeg(other) ?? "joining"]) };
+      return { ok: true, seat: "INFO", radio: R.radio.traffic(other.callsign, Math.max(1, Math.round(distanceToThreshold(idx, other.pos) / 1000)), R.radio.trafficAt[other.phase === "approach" ? "final" : circuitLeg(other) ?? "joining"]) };
     }
 
     // Glider launches are handled by GliderField, never for powered aircraft.
@@ -398,19 +398,19 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
       });
       if (points.some((p) => Math.hypot(p.x, p.y) > 40000)) return reject(T.reject.holdAirSector);
       ac.route = makeRoute(points); ac.airHolding = true; ac.clearedHdg = null; ac.targetGs = kt(180);
-      return { ok: true, seat: "APP", radio: T.radio.holdAir };
+      return { ok: true, seat: "APP", radio: R.radio.holdAir };
     }
 
     case "hold": {
       if (!["pushback", "taxi_out", "taxi_in"].includes(ac.phase)) return reject(T.reject.holdPhase);
       ac.holding = true;
-      return { ok: true, seat: ac.kind === "dep" ? "GND" : "TWR", radio: T.radio.hold };
+      return { ok: true, seat: ac.kind === "dep" ? "GND" : "TWR", radio: R.radio.hold };
     }
 
     case "resume": {
       if (!["pushback", "taxi_out", "taxi_in"].includes(ac.phase)) return reject(T.reject.resumePhase);
       ac.holding = false;
-      return { ok: true, seat: "GND", radio: T.radio.resume };
+      return { ok: true, seat: "GND", radio: R.radio.resume };
     }
 
     case "exit": {
@@ -419,7 +419,7 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
       if (!ex) return reject(T.reject.noExit);
       if (!usableExit(ex, alongRunway(idx, ac.pos), ac.gs)) return reject(T.reject.exitMissed);
       ac.exitNodeId = ex.node;
-      return { ok: true, seat: "TWR", radio: T.radio.exit(ex.name) };
+      return { ok: true, seat: "TWR", radio: R.radio.exit(ex.name) };
     }
   }
 }
@@ -440,44 +440,44 @@ export function readbackText(ac: Aircraft, cmd: Command, env: SimEnv): string {
   const reply = (text: string) => `${text}, ${ac.callsign}`;
   switch (cmd.kind) {
     case "heading":
-      return reply(T.radio.heading(pad3(cmd.hdg)));
+      return reply(R.radio.heading(pad3(cmd.hdg)));
     case "altitude":
-      return reply(T.radio.altitude(cmd.altFt));
+      return reply(R.radio.altitude(cmd.altFt));
     case "speed":
-      return reply(T.radio.speed(cmd.kt));
+      return reply(R.radio.speed(cmd.kt));
     case "direct":
-      return reply(T.radio.direct(cmd.fix));
+      return reply(R.radio.direct(cmd.fix));
     case "approach":
-      return reply(T.radio.rbApproach(cmd.runwayId));
+      return reply(R.radio.rbApproach(cmd.runwayId));
     case "land":
-      return reply(T.radio.land(ac.approach?.runwayId ?? ""));
+      return reply(R.radio.land(ac.approach?.runwayId ?? ""));
     case "cancelLanding":
-      return reply(T.radio.rbCancelLanding);
+      return reply(R.radio.rbCancelLanding);
     case "goAround":
-      return reply(T.radio.rbGoAround);
+      return reply(R.radio.rbGoAround);
     case "lineup":
-      return reply(T.radio.rbLineup);
+      return reply(R.radio.rbLineup);
     case "takeoff":
-      return reply(T.radio.rbTakeoff);
+      return reply(R.radio.rbTakeoff);
     case "pushback":
-      return reply(T.radio.rbPushback(compassSector(cmd.hdg)));
+      return reply(R.radio.rbPushback(compassSector(cmd.hdg)));
     case "hold":
-      return reply(T.radio.rbHold);
+      return reply(R.radio.rbHold);
     case "resume":
-      return reply(T.radio.rbResume);
+      return reply(R.radio.rbResume);
     case "exit":
-      return reply(T.radio.rbExit);
-    case "taxi": return reply(T.radio.rbTaxi);
-    case "handoff": return reply(T.radio.rbContact(cmd.controller, freq(env, ac, cmd.controller)));
-    case "clearance": return reply(T.radio.rbClearance(env.idx.def.departure[0]!, 5000, squawk(ac.callsign)));
-    case "fieldInfo": return reply(T.radio.rbFieldInfo(env.idx.runway.id));
-    case "traffic": return reply(T.radio.rbTraffic);
-    case "permit": return reply(cmd.granted ? ac.pilot?.question === "weather" ? T.radio.rbWait : T.radio.rbFieldInfo(env.idx.runway.id) : ac.pilot?.question === "circuits" ? T.radio.rbFullStop : T.radio.rbRefused);
-    case "heli": return reply(T.radio.rbHeli);
-    case "drop": return reply(cmd.now ? T.radio.rbDropNow : T.radio.rbDropLater);
-    case "winch": return reply(T.radio.rbLightOn);
-    case "lightOff": return reply(T.radio.rbLightOff);
-    case "holdAir": return reply(T.radio.rbHoldAir);
+      return reply(R.radio.rbExit);
+    case "taxi": return reply(R.radio.rbTaxi);
+    case "handoff": return reply(R.radio.rbContact(cmd.controller, freq(env, ac, cmd.controller)));
+    case "clearance": return reply(R.radio.rbClearance(env.idx.def.departure[0]!, 5000, squawk(ac.callsign)));
+    case "fieldInfo": return reply(R.radio.rbFieldInfo(env.idx.runway.id));
+    case "traffic": return reply(R.radio.rbTraffic);
+    case "permit": return reply(cmd.granted ? ac.pilot?.question === "weather" ? R.radio.rbWait : R.radio.rbFieldInfo(env.idx.runway.id) : ac.pilot?.question === "circuits" ? R.radio.rbFullStop : R.radio.rbRefused);
+    case "heli": return reply(R.radio.rbHeli);
+    case "drop": return reply(cmd.now ? R.radio.rbDropNow : R.radio.rbDropLater);
+    case "winch": return reply(R.radio.rbLightOn);
+    case "lightOff": return reply(R.radio.rbLightOff);
+    case "holdAir": return reply(R.radio.rbHoldAir);
   }
 }
 

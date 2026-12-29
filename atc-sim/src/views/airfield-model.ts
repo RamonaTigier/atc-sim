@@ -188,7 +188,7 @@ export function buildAirfieldModel(idx: AirportIndex, period: LightPeriod = "day
 
   // ---- small things ----
   if (scenery.signalArea) { area(scenery.signalArea, mat(0x59623f, 1), LAYER.strip + .1); scenery.signalArea.forEach((a, i, all) => band([a, all[(i + 1) % all.length]!], .5, white, LAYER.apron)); const c = boundingBox(scenery.signalArea).center, d = { x: dir.x, y: dir.y }; band([{ x: c.x - d.x * 2.5, y: c.y - d.y * 2.5 }, { x: c.x + d.x * 2, y: c.y + d.y * 2 }], .8, white, .05); band([{ x: c.x + d.x * 2 - d.y * 2.2, y: c.y + d.y * 2 + d.x * 2.2 }, { x: c.x + d.x * 2 + d.y * 2.2, y: c.y + d.y * 2 - d.x * 2.2 }], .8, white, .05); }
-  if (scenery.boundary) {
+  if (scenery.boundary && idx.def.fence !== false) {
     const posts: Vec2[] = []; const fence = mat(0x8c9895, .6, .3);
     scenery.boundary.forEach((a, i, all) => { const b = all[(i + 1) % all.length]!, size = Math.hypot(b.x - a.x, b.y - a.y); for (let d = 0; d < size; d += 9) posts.push(between(a, b, d / size)); for (const y of [.55, 1.35]) wall(a, b, y, y + .05, fence); });
     const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(.1, 2.1, .1), fence, posts.length); posts.forEach((p, i) => mesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(p.x, .4, -p.y))); root.add(mesh);

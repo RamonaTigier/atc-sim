@@ -5,7 +5,9 @@ import { makeAircraftMesh, updateAircraftModel } from "./aircraft-model";
 import { buildAirportModel } from "./airport-model";
 import { TRIBUTE, buildAirfieldModel } from "./airfield-model";
 import type { World } from "../sim/world";
-import { toFt, toKt } from "../sim/units";
+import type { Aircraft } from "../sim/types";
+import { TICK } from "../sim/constants";
+import { angleDiff, toFt, toKt } from "../sim/units";
 import { AircraftLights } from "./aircraft-lights";
 import { WeatherModel } from "./weather-model";
 import { GliderModel } from "./glider-model";
@@ -15,6 +17,7 @@ import { buildSurroundings } from "./surroundings-model";
 import { EnvironmentModel } from "./environment-model";
 import { LIGHT_LOOKS, lightPeriod, skyTexture, type LightPeriod } from "./lighting";
 
+interface Pose { time: number; x: number; y: number; alt: number; hdg: number }
 export type ViewMode = "tower" | "overview" | "follow" | "top";
 
 /** Eye level above the middle of the cab, which is what the airport data gives as tower height. */
@@ -71,6 +74,8 @@ export class Scene3D {
   private routeLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x9ae9cc, transparent: true, opacity: .7, depthWrite: false }));
   private halo = new THREE.Mesh(new THREE.RingGeometry(14, 14.35, 80), new THREE.MeshBasicMaterial({ color: 0xb7ebd8, transparent: true, opacity: .38, side: THREE.DoubleSide, depthWrite: false }));
   private routeRefresh = 0;
+  /** Last two positions of every aircraft. The simulation runs in ten steps a second, the picture glides from one to the next. */
+  private tracks = new Map<string, { from: Pose; to: Pose; shown: Pose }>();
   private quality: "low" | "balanced" | "high";
   private environment: EnvironmentModel;
   private gliderField: GliderModel | null = null;
@@ -281,7 +286,7 @@ export class Scene3D {
   /** Turns towards the chosen aircraft. Share 1 looks there at once. */
   private gaze(share: number): void {
     const ac = this.gazeId ? this.world.find(this.gazeId) : null; if (!ac) { this.gazeId = null; return; }
-    const { yaw, pitch } = gazeAt(this.camera.position, { x: wx(ac.pos.x), y: Math.max(0, ac.altM - this.world.idx.def.elevationM) + ac.lengthM * .1, z: wz(ac.pos.y) });
+    const { yaw, pitch } = gazeAt(this.camera.position, { x: wx(this.shown(ac).x), y: Math.max(0, this.shown(ac).alt - this.world.idx.def.elevationM) + ac.lengthM * .1, z: wz(this.shown(ac).y) });
     this.yaw += Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)) * share; this.pitch += (pitch - this.pitch) * share; this.look();
   }
   private look(): void {
@@ -365,7 +370,21 @@ export class Scene3D {
     this.onSelect((obj?.userData.aircraftId as string) ?? null);
   }
 
-  update(world: World, dtReal: number, view: ViewMode, selected: string | null, follow: string | null): void {
+  /** `ahead`: share of the next simulation step that has already passed */
+  private glide(ac: Aircraft, time: number, ahead: number): Pose {
+    const now: Pose = { time, x: ac.pos.x, y: ac.pos.y, alt: ac.altM, hdg: ac.hdg }, track = this.tracks.get(ac.id);
+    // Loading, replays and jumps in time start afresh.
+    if (!track || time < track.to.time || time - track.to.time > 1 || Math.hypot(now.x - track.to.x, now.y - track.to.y) > 150) { this.tracks.set(ac.id, { from: now, to: now, shown: now }); return now; }
+    if (time > track.to.time) { track.from = track.to; track.to = now; }
+    const { from, to } = track, span = to.time - from.time, share = span > 0 ? THREE.MathUtils.clamp((time - TICK + ahead * TICK - from.time) / span, 0, 1) : 1, mix = (a: number, b: number) => a + (b - a) * share;
+    return track.shown = { time, x: mix(from.x, to.x), y: mix(from.y, to.y), alt: mix(from.alt, to.alt), hdg: from.hdg + angleDiff(to.hdg, from.hdg) * share };
+  }
+  /** Where an aircraft is drawn at the moment */
+  private shown(ac: Aircraft): Pose { return this.tracks.get(ac.id)?.shown ?? { time: 0, x: ac.pos.x, y: ac.pos.y, alt: ac.altM, hdg: ac.hdg }; }
+  /** The planned way of the selected flight. On the ground everywhere, in the air only where the view shows more than the aircraft itself. */
+  private showsRoute(ac: Aircraft): boolean { return ac.altM - this.world.idx.def.elevationM < 5 || this.view === "top" || this.view === "overview"; }
+
+  update(world: World, dtReal: number, view: ViewMode, selected: string | null, follow: string | null, ahead = 1): void {
     this.world = world;
     this.environment.update(world); this.gliderField?.update(world); this.visitorField?.update(world, this.camera);
     this.followId = follow ?? selected;
@@ -386,9 +405,9 @@ export class Scene3D {
         this.aircraftLayer.add(mesh);
         this.meshes.set(ac.id, mesh);
       }
-      const groundY = Math.max(0, ac.altM - world.idx.def.elevationM);
-      mesh.position.set(wx(ac.pos.x), groundY, wz(ac.pos.y));
-      mesh.rotation.y = ((90 - ac.hdg) * Math.PI) / 180;
+      const pose = this.glide(ac, world.time, ahead);
+      mesh.position.set(wx(pose.x), Math.max(0, pose.alt - world.idx.def.elevationM), wz(pose.y));
+      mesh.rotation.y = ((90 - pose.hdg) * Math.PI) / 180;
       const isSel = ac.id === selected;
       // Seen from far above, aircraft grow a little. Tower and chase view keep the true size.
       const pixels = ac.lengthM * this.renderHeight / (2 * Math.max(1, this.camera.position.distanceTo(mesh.position)) * Math.tan(this.camera.fov * Math.PI / 360));
@@ -409,7 +428,7 @@ export class Scene3D {
             else mat.dispose();
           }
         });
-        this.meshes.delete(id);
+        this.meshes.delete(id); this.tracks.delete(id);
       }
     }
 
@@ -419,15 +438,16 @@ export class Scene3D {
 
     if (view === "follow" && this.followId) {
       const ac = world.find(this.followId);
-      if (ac && ac.id !== this.lastFollowId) {
-        const p = new THREE.Vector3(wx(ac.pos.x), Math.max(0, ac.altM - world.idx.def.elevationM), wz(ac.pos.y));
+      const pose = ac && this.shown(ac);
+      if (ac && pose && ac.id !== this.lastFollowId) {
+        const p = new THREE.Vector3(wx(pose.x), Math.max(0, pose.alt - world.idx.def.elevationM), wz(pose.y));
         p.y += 4;
         this.camera.position.copy(p).add(this.chaseOffset(ac.hdg, ac.lengthM));
         this.controls.target.copy(p);
         this.lastFollowId = ac.id;
       }
-      if (ac) {
-        const p = new THREE.Vector3(wx(ac.pos.x), Math.max(0, ac.altM - world.idx.def.elevationM), wz(ac.pos.y));
+      if (pose) {
+        const p = new THREE.Vector3(wx(pose.x), Math.max(0, pose.alt - world.idx.def.elevationM), wz(pose.y));
         p.y += 4;
         const delta = p.clone().sub(this.controls.target);
         this.controls.target.copy(p);
@@ -440,7 +460,7 @@ export class Scene3D {
     this.routeRefresh += dtReal;
     const selectedAc = selected ? world.find(selected) : null;
     this.halo.visible = !!selectedAc && selectedAc.altM - world.idx.def.elevationM < 5;
-    if (selectedAc) { this.halo.position.set(selectedAc.pos.x, .35, -selectedAc.pos.y); this.halo.scale.setScalar(Math.max(selectedAc.lengthM < 15 ? .45 : .85, selectedAc.lengthM / 40)); }
+    if (selectedAc) { const pose = this.shown(selectedAc); this.halo.position.set(pose.x, .35, -pose.y); this.halo.scale.setScalar(Math.max(selectedAc.lengthM < 15 ? .45 : .85, selectedAc.lengthM / 40)); }
     if (this.sun && this.shadows) {
       const local = selectedAc && selectedAc.altM - world.idx.def.elevationM < 150;
       const radius = local ? this.small ? 160 : 300 : this.small ? 900 : 1800, target = this.sun.target.position;
@@ -455,7 +475,7 @@ export class Scene3D {
       this.routeRefresh = 0;
       const attribute = this.routeLine.geometry.getAttribute("position") as THREE.BufferAttribute;
       let count = 0;
-      if (selectedAc?.route) {
+      if (selectedAc?.route && this.showsRoute(selectedAc)) {
         const route = selectedAc.route, remaining = Math.max(0, route.total - route.minS), samples = Math.min(255, Math.ceil(remaining / 120));
         for (let i = 0; i <= samples; i++) { const point = route.pointAt(route.minS + remaining * i / Math.max(1, samples)); attribute.setXYZ(count++, point.x, Math.max(.6, selectedAc.altM - world.idx.def.elevationM - 15), -point.y); }
       }

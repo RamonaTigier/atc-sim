@@ -21,7 +21,7 @@ import { DispatchSummary, FlightSteps, fmtDuration } from "./experience";
 import { OperationBoard } from "./operations";
 import { clockOf, runwayWind } from "../sim/operations";
 import { DepartureOpportunity } from "./decisions";
-import { T } from "../i18n";
+import { T, radioLanguage } from "../i18n";
 import { GAME } from "../about";
 
 export function Metric({ label, value }: { label: string; value: string }) {
@@ -38,7 +38,7 @@ export function TopBar(props: { snap: SimState; paused: boolean; speed: number; 
   return <header className="topbar" ref={bar}>
     <button className="ghost exit-button" onClick={props.onBack}>{T.top.exit}</button><span className="top-brand">{GAME.name.toUpperCase()}<small>{GAME.subtitle.toUpperCase()}</small></span>
     <div className="clock">{fmtClock(props.snap.clockMin)}</div>
-    <div className="stat"><b>{props.snap.score.landings + props.snap.score.takeoffs}/{props.snap.movementsTarget}</b><span>{T.top.movements}</span></div>
+    <div className="stat movements" title={T.top.movementsGoal(props.snap.movementsTarget)}><b>{props.snap.score.landings + props.snap.score.takeoffs}/{props.snap.movementsTotal}</b><span>{T.top.movements}</span></div>
     <div className="stat"><b>{props.snap.score.points}</b><span>{T.top.points}</span></div>
     <div className={`stat ${props.snap.score.violations ? "bad" : ""}`}><b>{props.snap.score.violations}</b><span>{T.top.violations}</span></div>
     <div className="spacer" /><div className="toolbar-group time-controls"><button className="ghost" onClick={props.onPause}>{props.paused ? T.top.resume : T.top.pause}</button>
@@ -96,7 +96,7 @@ export function RadioLog({ snap, world, audio }: { snap: SimState; world: World;
     {atis && <div className="atis" title={atisText(atis, radio.callName, world.idx.runway.id, baseClock)}><b>{T.atis.title(atis.letter)}</b><span>{atisStation.mhz}</span><button className="ghost" onClick={playAtis}>{audio.sampling ? `■ ${T.atis.stop}` : `▶ ${T.atis.play}`}</button></div>}
     {live.map((line) => <div key={line.id} className="radio-live"><b>{line.channel} · {line.seat === "PILOT" ? T.radioLog.pilot : radio.service === "info" ? T.radioLog.info : T.radioLog.controller}</b><span>{line.callsign} · {Math.ceil(line.endsAt! - snap.time)}s</span><progress max={line.endsAt! - line.t} value={snap.time - line.t} /></div>)}
     <div className="radio-body" tabIndex={0} role="region" aria-label={T.radioLog.title} ref={ref} onScroll={() => { const el = ref.current!; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 30; }}>
-      {snap.radio.map((line) => <div key={line.id} className={`line ${line.tone}`}><span className="t">{fmtClock(baseClock + Math.floor(line.t / 60))}</span><span className="from">{line.seat === "PILOT" ? line.seat : line.station ?? line.seat}</span><span className="txt">{line.callsign !== "—" ? `${line.callsign} ` : ""}{line.text}</span></div>)}
+      {snap.radio.map((line) => <div key={line.id} className={`line ${line.tone}`}><span className="t">{fmtClock(baseClock + Math.floor(line.t / 60))}</span><span className="from">{line.seat === "PILOT" ? line.seat : line.station ?? line.seat}</span><span className="txt" lang={line.seat === "SYS" ? undefined : radioLanguage()}>{line.callsign !== "—" ? `${line.callsign} ` : ""}{line.text}</span></div>)}
     </div>
   </div>;
 }

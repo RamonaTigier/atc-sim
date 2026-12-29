@@ -53,6 +53,9 @@ try {
   await page.select("#own-voice", "Stefan"); await page.waitForFunction(() => window.spoken.at(-1).voice === "Stefan" && window.spoken.at(-1).state === "done");
   await page.reload(); await page.waitForSelector(".own-voice"); assert.equal(await page.$eval("#own-voice", (el) => el.value), "Stefan");
   console.log("✓ Eigene Stimme: Auswahl spricht zur Probe und bleibt gespeichert");
+  await page.select("#xray-sound", "Ecks Ray"); await page.waitForFunction(() => window.spoken.at(-1).text.includes("Kilo Ecks Ray") && window.spoken.at(-1).state === "done");
+  await page.reload(); await page.waitForSelector("#xray-sound"); assert.equal(await page.$eval("#xray-sound", (el) => el.value), "Ecks Ray"); await page.select("#xray-sound", "Ecks-Reh"); await page.waitForFunction(() => window.spoken.at(-1).text.includes("Ecks-Reh")); await page.reload(); await page.waitForSelector("#xray-sound");
+  console.log("✓ X-Ray: Schreibweise nach Gehör wählbar und gespeichert");
   console.log("✓ Lautstärken wirken, bleiben gespeichert, Escape schließt die Optionen");
 
   await page.click(".options-head .primary"); await page.click(".entry-classic"); await clickText(page, ".start-modal .primary", "Schicht"); await page.waitForSelector(".pause-banner");

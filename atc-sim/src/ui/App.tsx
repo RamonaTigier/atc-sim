@@ -29,7 +29,7 @@ import { RULING_KEYS, keyLabel, withKeys } from "./key-text";
 import { actionFor, detectLayout } from "./keys";
 import { justLoaded } from "./savegame";
 import { SoundControl } from "./sound";
-import { T, chooseLanguage, language } from "../i18n";
+import { T, chooseLanguage, language, tuneRadio } from "../i18n";
 
 /** Shifts opened by URL are for sharing and debugging and never touch saved games. */
 interface Session { world: World; levelId: string; saves: boolean; resumed?: boolean }
@@ -101,6 +101,8 @@ export default function App() {
   const playedRadio = useRef(0);
   const saveWarned = useRef(false);
   const world = review?.world ?? session?.world ?? null;
+  // Voices in the options belong to the airport being played, and to the chosen language in the menu.
+  tuneRadio(world?.idx.def.radio?.language);
   reviewRef.current = review; reviewPlayingRef.current = reviewPlaying; activeWorld.current = world;
   const unpaused = useRef(false);
   useEffect(() => { unpaused.current = false; }, [session]);
@@ -211,7 +213,7 @@ export default function App() {
         while (accumulator >= TICK && steps < 80) { world.step(); accumulator -= TICK; steps++; }
         if (steps === 80) accumulator = 0;
       }
-      sceneRef.current?.update(displayWorld, realDt, viewRef.current, displayWorld.selectedId, displayWorld.selectedId);
+      sceneRef.current?.update(displayWorld, realDt, viewRef.current, displayWorld.selectedId, displayWorld.selectedId, player ? 1 : accumulator / TICK);
       if (sceneRef.current) audio.scene(displayWorld, sceneRef.current.listener(), player ? reviewPlayingRef.current : !pausedRef.current && world.status === "running");
       if (now - lastUi > 100) { lastUi = now; setSnap(displayWorld.snapshot()); }
     };

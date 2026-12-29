@@ -1,7 +1,7 @@
 import type { LevelDef } from "../sim/types";
 import { skyAt } from "../views/sky";
 import { fmtClock } from "../format";
-import { T } from "../i18n";
+import { R } from "../i18n";
 
 export interface Atis { /** A to Z, changes with every noticeable change of the weather */ letter: string; issuedAt: number; dirDeg: number; windKt: number; gustKt: number; visibilityKm: number; rain: "none" | "light" | "heavy" }
 
@@ -25,5 +25,5 @@ export function atisAt(level: LevelDef, time: number): Atis {
 }
 
 export function atisText(atis: Atis, name: string, runwayId: string, startClockMin: number): string {
-  return T.atis.text(name, atis.letter, fmtClock(startClockMin + Math.floor(atis.issuedAt / 60)).replace(":", ""), runwayId, String(atis.dirDeg).padStart(3, "0"), Math.round(atis.windKt), Math.round(atis.gustKt), T.atis.sight(atis.visibilityKm), atis.rain === "none" ? "" : T.atis.rain[atis.rain]);
+  return R.atis.text(name, atis.letter, fmtClock(startClockMin + Math.floor(atis.issuedAt / 60)).replace(":", ""), runwayId, String(atis.dirDeg).padStart(3, "0"), Math.round(atis.windKt), Math.round(atis.gustKt), R.atis.sight(atis.visibilityKm), atis.rain === "none" ? "" : R.atis.rain[atis.rain]);
 }

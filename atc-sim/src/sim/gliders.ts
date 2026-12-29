@@ -1,5 +1,5 @@
 import { getType } from "../data/aircraft-types";
-import { T } from "../i18n";
+import { R, T } from "../i18n";
 import { alongRunway, lateralOffset, type AirportIndex } from "./airport";
 import { trackToThreshold } from "./circuit";
 import type { SimEnv } from "./env";
@@ -95,7 +95,7 @@ export class GliderField {
       env.countRequest(ac, true);
       if (cmd.kind === "winch") this.clear(ac, env); else { ac.glider!.wants = null; this.switchLight(false, env); }
     }
-    return { ok: true, seat: "INFO", radio: cmd.kind === "winch" ? T.radio.lightOn : T.radio.lightOff };
+    return { ok: true, seat: "INFO", radio: cmd.kind === "winch" ? R.radio.lightOn : R.radio.lightOff };
   }
 
   /** What to draw between winch and glider, or while the cable falls after the release */
@@ -106,12 +106,15 @@ export class GliderField {
     return { from: this.winch, to: { x: this.winch.x + (pos.x - this.winch.x) * left, y: this.winch.y + (pos.y - this.winch.y) * left }, heightM: heightM * left };
   }
 
+  /** Glider on the last turn or on final */
+  landing(env: SimEnv): Aircraft | undefined { return this.gliders.find((ac) => ac.glider!.stage === "circuit" && ac.altM - env.idx.def.elevationM < 200); }
+
   step(env: SimEnv): void {
     if (this.releasedAt && this.cableDownAt !== null && env.time >= this.cableDownAt) {
       // The one still flying speaks for the crew on the ground until the light is off.
       const last = this.gliders.find((ac) => ac.glider!.wants === null && ac.glider!.stage === "soaring" && ac.glider!.since === this.releasedAt!.at);
       this.releasedAt = null;
-      if (last && this.lightOn && !this.gliders.some((ac) => ac.glider!.stage === "cleared")) { last.glider!.wants = "off"; last.glider!.askedAt = env.time; env.say("INFO", T.radio.winchName, T.radio.cableDown); }
+      if (last && this.lightOn && !this.gliders.some((ac) => ac.glider!.stage === "cleared")) { last.glider!.wants = "off"; last.glider!.askedAt = env.time; env.say("INFO", R.radio.winchName, R.radio.cableDown); }
     }
     for (const ac of this.gliders) { ac.lastPos = { ...ac.pos }; this.advance(ac, env); }
     if (Math.round(env.time * 10) % 10 === 0) this.manage(env);
@@ -127,7 +130,7 @@ export class GliderField {
     if (!first || launch === undefined || first.glider!.stage !== "queued" || env.time < launch * 60 || env.time < this.winchReadyAt || dist(first.pos, this.launchPoint) > .5) return;
     if (this.gliders.some((ac) => ["ready", "cleared", "launch"].includes(ac.glider!.stage))) return;
     this.enter(first, "ready", env.time); first.glider!.wants = "light"; first.glider!.askedAt = env.time;
-    env.say("INFO", T.radio.winchName, T.radio.requestLight(first.callsign));
+    env.say("INFO", R.radio.winchName, R.radio.requestLight(first.callsign));
   }
 
   private advance(ac: Aircraft, env: SimEnv): void {
@@ -162,7 +165,7 @@ export class GliderField {
         this.fly(ac, wanted, SPEED, down && height > 300 ? -5 : away < THERMAL_R * 1.6 && height < top ? 1.6 : -.9, dt);
         if (!down || ac.altM - ground > 330) return;
         const start = this.touchdown; ac.route = makeRoute([ac.pos, this.move(start, 450, DOWNWIND_M), this.move(start, -BASE_M, DOWNWIND_M), this.move(start, -BASE_M, 0), start]);
-        this.enter(ac, "circuit", env.time); env.say("INFO", ac.callsign, T.radio.gliderCircuit); return;
+        this.enter(ac, "circuit", env.time); env.say("INFO", ac.callsign, R.radio.gliderCircuit); return;
       }
       case "circuit": {
         const step = ac.route!.follow(ac.pos, 95), left = ac.route!.total - step.s, height = ac.altM - ground, ideal = left * GLIDE;
