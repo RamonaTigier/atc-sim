@@ -1,3 +1,4 @@
+import { SERVICES, type ServiceId } from "../data/weather-services";
 import { keyLabel } from "./key-text";
 import { fmtClock } from "../format";
 import { attentionFor } from "../sim/awareness";
@@ -7,7 +8,7 @@ import type { AirportDef, Aircraft, SimState } from "../sim/types";
 import type { World } from "../sim/world";
 import type { JournalAction, ReplayRecord } from "../sim/journal";
 import { useEffect, useRef, useState } from "react";
-import { T } from "../i18n";
+import { T, language } from "../i18n";
 
 export const fmtDuration = (seconds: number) => { const s = Math.max(0, Math.round(seconds)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 function describeAction(action: JournalAction): string {
@@ -45,6 +46,14 @@ export function ShiftGoals({ snap, world }: { snap: SimState; world: World }) {
 export function DataSource({ airport, full = false }: { airport: AirportDef; full?: boolean }) {
   const { source } = airport; if (!source) return null;
   return <>{full && T.source.data(airport.name)}<a className="data-source" href={source.url} target="_blank" rel="noreferrer">{T.source.osm}</a>{full && <>, <a className="data-source" href={source.licenseUrl} target="_blank" rel="noreferrer">{source.license}</a></>}</>;
+}
+
+/** The services ask to be named wherever their data is shown. */
+export function WeatherSource({ service }: { service: ServiceId }) { return <a className="data-source" href={SERVICES[service].url} target="_blank" rel="noreferrer">{T.source.weather[service]}</a>; }
+/** Time of a measurement on the player's own clock, with the date if it is not from today */
+export function fmtMeasured(minutes: number): string {
+  const at = new Date(minutes * 60_000), time = at.toLocaleTimeString(language(), { timeStyle: "short" });
+  return at.toDateString() === new Date().toDateString() ? time : `${at.toLocaleDateString(language(), { dateStyle: "short" })}, ${time}`;
 }
 
 /** Drawn from the airport data, north up. */

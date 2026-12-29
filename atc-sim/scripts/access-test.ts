@@ -21,7 +21,7 @@ for (const [name, colors] of Object.entries(themes)) {
   const least = (minimum: number, inks: string[], grounds: string[]) => { for (const ink of inks) for (const ground of grounds) { const value = contrast(colors[ink]!, colors[ground]!); assert(value >= minimum, `${name}: ${ink} auf ${ground} hat nur ${value.toFixed(2)}:1, nötig sind ${minimum}:1`); } };
   const strict = name === "Hoher Kontrast" ? 7 : 4.5;
   least(strict, ["text", "muted", "accent", ...STATUS], SURFACES); least(4.5, ["text", "muted", "accent"], ["hover", "select"]); least(4.5, ["on-accent"], ["accent"]); least(3, ["focus", "strong"], SURFACES);
-  least(4.5, ["radar-tag", "radar-ac", "radar-active", "danger"], ["radar-bg"]); least(3, ["radar-fix", "radar-rwy", "radar-route", "radar-planned", "radar-twy"], ["radar-bg"]);
+  least(4.5, ["radar-tag", "radar-ac", "radar-active", "danger"], ["radar-bg"]); least(3, ["radar-fix", "radar-rwy", "radar-planned", "radar-twy"], ["radar-bg"]);
 }
 assert.deepEqual(new Set(Object.values(themes).map((colors) => Object.keys(colors).sort().join())).size, 1, "Alle Farbschemata müssen dieselben Rollen haben");
 console.log("✓ Kontrast: Text mindestens 4,5:1 auf jeder Fläche, Linien und Radarzeichen 3:1, hoher Kontrast 7:1");

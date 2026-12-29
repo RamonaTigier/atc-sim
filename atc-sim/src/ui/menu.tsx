@@ -38,7 +38,7 @@ export function Credits({ children }: { children?: ReactNode }) {
   return <div className="credits"><b>v{GAME.version}</b> · {T.menu.credits(GAME.developer, GAME.original, GAME.originalAuthor)}{children}</div>;
 }
 
-export function MainMenu({ save, onResume, onScreen, onOptions, onSaveGame }: { save?: StoredShift; onResume: (save: StoredShift) => void; onScreen: (screen: Screen) => void; onOptions: () => void; onSaveGame: () => void }) {
+export function MainMenu({ save, onResume, onScreen, onOptions, onCredits, onSaveGame }: { save?: StoredShift; onResume: (save: StoredShift) => void; onScreen: (screen: Screen) => void; onOptions: () => void; onCredits: () => void; onSaveGame: () => void }) {
   const level = save?.record.level, shift = level && (findLevel(save.levelId, level.seed)?.name ?? T.scenario.name);
   const entry = (id: string, title: string, info: string, action?: () => void) => <button key={id} className={`main-entry entry-${id}`} disabled={!action} onClick={action}><b>{title}</b><span>{info}</span></button>;
   return <main className="overlay main-overlay"><div className="main-menu">
@@ -49,6 +49,7 @@ export function MainMenu({ save, onResume, onScreen, onOptions, onSaveGame }: { 
       {entry("sector", T.main.sector, T.main.sectorInfo(REAL_AIRPORTS.length), () => onScreen("sector"))}
       {entry("classic", T.main.classic, T.main.classicInfo(lessons().length, classicShifts().length), () => onScreen("classic"))}
       {entry("options", T.main.options, T.main.optionsInfo, onOptions)}
+      {entry("credits", T.main.credits, T.main.creditsInfo, onCredits)}
     </nav>
     <div className="save-hint"><span>{T.savegame.hint}</span><button className="ghost" onClick={onSaveGame}>{T.savegame.hintButton}</button></div>
     <Credits />

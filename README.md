@@ -38,6 +38,8 @@ Die ursprüngliche MIT-Lizenz und alle Urheberrechtsvermerke bleiben erhalten.
 - **Betriebsereignisse**: Pistenkontrollen und Böen werden angekündigt. Kontrollen kannst du in eine Lücke vorziehen. Seitenwindgrenzen hängen von Pistenrichtung und Flugzeugtyp ab.
 - **Zwei echte Plätze**: Kestrel Airpark in Texas (K1T7), ein Wohnflugplatz mit Hallen am Rollweg, und Schwarze Heide (EDLD) mit seinen Gebäuden, Betrieb auf 08 und 26, Platzrunde, Kleinflugzeugen, Segelflug an der Winde, Hubschraubern und Fallschirmspringern. Betriebszeiten, Voranmeldung und Lärmschutz entscheiden mit.
 - **Eigenes Szenario**: Im Offenen Sektor Flugplatz, Uhrzeit, Verkehr, Wind und Sicht selbst einstellen. Gleicher Code bedeutet gleicher Flugplan.
+- **Credits**: Im Hauptmenü stehen alle Mitwirkenden, Dienste und Lizenzen.
+- **Aktuelles Wetter**: Das eigene Szenario übernimmt auf Wunsch die letzte Messung nahe dem Platz. Das Spiel fragt dafür den Wetterdienst, der dabei wie jede Website die IP-Adresse sieht.
 - **Kestrel Klassik**: Der erfundene Flughafen des ursprünglichen Spiels hat mit Übungen und Schichten einen eigenen Menüpunkt.
 - **18 Schichten und Seed-Modus auf jedem Platz**: von der ersten Landung über eine dichte Kurzschicht von etwa 14 Minuten bis zu Verkehrswellen und drei Anflugströmen. Gleicher Seed bedeutet gleicher Flugplan, Bestwerte werden je Seed und Regelversion gespeichert.
 - **Barrierefreiheit**: Farbschemata dunkel, hell und mit hohem Kontrast, Schriftgröße bis 150 %, weniger Bewegung, Bedienung per Tastatur, Funk für Screenreader. [Stand und Grenzen](docs/BARRIEREFREIHEIT.md).
@@ -140,5 +142,6 @@ Der Code steht unter [MIT](LICENSE). Titelbild, Name und Logo „Final Vector“
 - Ursprüngliches Projekt [atc-sim](https://github.com/starlake4G/atc-sim): © 2026 starlake4G
 - Weiterentwicklung als Final Vector: © 2026 CAMASS
 - Kartendaten des Flugplatzes Schwarze Heide: © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), Lizenz [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), siehe [Lizenz der Flughafendaten](atc-sim/src/data/airports/LICENSE.md)
+- Aktuelles Wetter: Quelle [Deutscher Wetterdienst](https://www.dwd.de/copyright), abgerufen über [Bright Sky](https://brightsky.dev/), Werte umgerechnet und gerundet. Für die USA [National Weather Service](https://www.weather.gov/). Die Messungen werden beim Spielen geladen und liegen nicht im Repository.
 
 Alle Hinweise und der Lizenztext müssen in jeder Kopie erhalten bleiben. Ein Build legt sie deshalb als `LICENSE.txt` ab, die Lizenzen der Bibliotheken als `THIRD-PARTY-LICENSES.md`.

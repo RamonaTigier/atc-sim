@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import type { World } from "../sim/world";
+import { CloudModel } from "./clouds";
+import type { LightPeriod } from "./lighting";
 import { fogRange, skyAt, type Sky } from "./sky";
 
 const DROPS = 1500, BOX = 90, HEIGHT = 60, FALL_MS = 26;
@@ -10,8 +12,11 @@ export class WeatherModel {
   private dome: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
   private rain: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
   private fogColor: THREE.Color;
+  private clouds: CloudModel;
+  private night: boolean;
 
-  constructor(fogColor: number, private night: boolean) {
+  constructor(fogColor: number, period: LightPeriod, sun: THREE.Vector3) {
+    const night = this.night = period === "night"; this.clouds = new CloudModel(period, sun);
     this.fogColor = new THREE.Color(fogColor);
     // Fog does not cover the background, so a dome hides the sky, most of all near the horizon.
     const canvas = document.createElement("canvas"); canvas.width = 1; canvas.height = 128;
@@ -28,16 +33,17 @@ export class WeatherModel {
     const geometry = new THREE.BufferGeometry(); geometry.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
     this.rain = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: night ? 0x9fb4c6 : 0xe4edf0, transparent: true, opacity: 0, depthWrite: false, fog: false }));
     this.rain.frustumCulled = false; this.rain.name = "rain"; this.rain.visible = false;
-    this.root.add(this.dome, this.rain);
+    this.root.add(this.dome, this.rain, this.clouds.root);
   }
 
-  update(world: World, camera: THREE.PerspectiveCamera, fog: THREE.Fog): Sky {
+  update(world: World, camera: THREE.PerspectiveCamera, fog: THREE.Fog): Sky & { overcast: number } {
     const sky = skyAt(world.level, world.time), height = camera.position.y, range = fogRange(sky.visibilityM, height);
     fog.near = range.near; fog.far = range.far;
+    const overcast = this.clouds.update(world, camera, sky, fog);
     // Rain clouds are darker than mist.
     fog.color.copy(this.fogColor).multiplyScalar(1 - sky.rain * (this.night ? .1 : .22));
     this.dome.position.copy(camera.position); this.dome.material.color.copy(fog.color);
-    this.dome.material.opacity = Math.min(1, sky.murk * 1.25 + sky.rain * .35); this.dome.visible = this.dome.material.opacity > .01;
+    this.dome.material.opacity = Math.min(1, Math.max(sky.murk * 1.25 + sky.rain * .35, overcast * .6)); this.dome.visible = this.dome.material.opacity > .01;
     // High above there is nothing but cloud tops.
     const visible = sky.rain * Math.min(1, Math.max(0, (1100 - height) / 400));
     this.rain.visible = visible > .02;
@@ -49,6 +55,8 @@ export class WeatherModel {
       this.rain.position.set(camera.position.x, camera.position.y - HEIGHT / 2 - world.time * FALL_MS % HEIGHT, camera.position.z);
       this.rain.rotation.set(-Math.cos(from) * lean, 0, Math.sin(from) * lean);
     }
-    return sky;
+    return { ...sky, overcast };
   }
+
+  dispose(): void { this.clouds.dispose(); }
 }

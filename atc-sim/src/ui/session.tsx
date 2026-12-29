@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { CLASSIC, REAL_AIRPORTS, getAirport, type AirportId } from "../data/airports";
 import { LEVELS } from "../data/levels";
 import { fmtClock, realMinutes } from "../format";
@@ -10,12 +11,14 @@ import type { AirportSize, ControlMode, LevelDef, SimState } from "../sim/types"
 import { saveKey, type Saves, type StoredShift } from "./saves";
 import type { World } from "../sim/world";
 import { Metric } from "./panels";
-import { AirportPreview, DataSource, Debrief, ShiftGoals } from "./experience";
+import { AirportPreview, DataSource, WeatherSource, fmtMeasured, Debrief, ShiftGoals } from "./experience";
 import { OperationReview } from "./operations";
 import { Credits, type Screen } from "./menu";
 import { withKeys } from "./key-text";
 import { DownloadSave } from "./savegame";
 import { T, language } from "../i18n";
+import { weatherAccess } from "../data/weather-services";
+import { loadLiveWeather, nextAskAt, stationOf } from "./live-weather";
 
 export interface BestRecord { grade: string; points: number; movements: number; violations: number; delaySec?: number }
 export type Records = Record<string, BestRecord>;
@@ -39,19 +42,43 @@ export const levelsOn = (screen: Screen, airport: string): string[] => {
 /** The first shift that is ready to play */
 export const firstOn = (screen: Screen, airport: string): string => { const ids = levelsOn(screen, airport); return ids.find((id) => id !== SCENARIO_ID && !seedAirport(id)) ?? ids.find((id) => id !== SCENARIO_ID)!; };
 
+/** Real weather in the own scenario. It is only loaded when the player asks for it. */
+function LiveReadout({ config, busy, onReload }: { config: ScenarioConfig; busy: boolean; onReload: () => void }) {
+  const live = config.live!, { live: words } = T.scenario, access = weatherAccess(getAirport(config.airport))!, station = stationOf(config.airport, live), wait = nextAskAt(config.airport), [, wake] = useState(0);
+  useEffect(() => { if (wait === null) return; const timer = setTimeout(() => wake((count) => count + 1), Math.max(0, wait - Date.now()) + 50); return () => clearTimeout(timer); }, [wait]);
+  return <div className="live-weather"><dl>
+    <dt>{words.measured}</dt><dd>{words.at(fmtMeasured(live.measuredAt))}{station && <small>{words.station(station.station, station.distanceKm)}</small>}</dd>
+    <dt>{T.status.wind}</dt><dd>{words.wind(live.dirDeg, live.windKt, live.gustKt)}</dd>
+    <dt>{T.scenario.sight}</dt><dd>{words.sight(live.visibilityM)}</dd>
+    <dt>{words.sky}</dt><dd>{[words.clouds(live.clouds), words.rain(live.rain)].filter(Boolean).join(", ")}</dd></dl>
+    <button onClick={onReload} disabled={busy || wait !== null}>↻ {words.reload}</button>
+    <p>{wait !== null && <>{words.next(new Date(wait).toLocaleTimeString(language(), { timeStyle: "short" }))} </>}<WeatherSource service={access.service} /></p></div>;
+}
+
 /** Time, traffic, wind and visibility. Only mixes that can be played are on offer. */
 function ScenarioBuilder({ config, level, onChange }: { config: ScenarioConfig; level: LevelDef; onChange: (config: ScenarioConfig) => void }) {
-  const { airport } = config, winds = WIND_SPEEDS.filter((speed) => runwayFor(airport, config.windDirDeg, speed));
+  const { airport, live } = config, access = weatherAccess(getAirport(airport)), [busy, setBusy] = useState(false), [problem, setProblem] = useState<string | null>(null), current = useRef({ config, onChange }); current.current = { config, onChange };
+  useEffect(() => { setProblem(null); setBusy(false); }, [airport]);
+  const load = async () => {
+    setBusy(true); setProblem(null); const result = await loadLiveWeather(airport), now = current.current; if (now.config.airport !== airport) return;
+    setBusy(false); if (result.ok) now.onChange(playable({ ...now.config, live: result.live }));
+    else { const wait = nextAskAt(airport); setProblem(T.scenario.live.problem[result.reason](result.live, wait === null ? null : new Date(wait).toLocaleTimeString(language(), { timeStyle: "short" }))); }
+  };
+  const winds = WIND_SPEEDS.filter((speed) => runwayFor(airport, config.windDirDeg, speed));
   const field = (id: string, label: string, value: string | number, options: { value: string | number; label: string; disabled?: boolean }[], pick: (value: string) => void) => <label htmlFor={`scenario-${id}`}><span>{label}</span><select id={`scenario-${id}`} value={value} onChange={(event) => pick(event.target.value)}>{options.map((item) => <option key={item.value} value={item.value} disabled={item.disabled}>{item.label}</option>)}</select></label>;
   const change = (next: Partial<ScenarioConfig>) => onChange(playable({ ...config, ...next }));
-  const notes = [winds.length < WIND_SPEEDS.length && T.scenario.windLimit(level.runwayId), !sightPossible(airport, "fog") && config.sight === "clearing" && T.scenario.fogLimit, level.ppr && T.scenario.hours].filter(Boolean);
+  const notes = [!live && winds.length < WIND_SPEEDS.length && T.scenario.windLimit(level.runwayId), !live && !sightPossible(airport, "fog") && config.sight === "clearing" && T.scenario.fogLimit, level.ppr && T.scenario.hours].filter(Boolean);
   return <div className="scenario-builder"><div className="scenario-fields">
     {field("time", T.scenario.time, config.startClockMin, startTimes(airport).map((clock) => ({ value: clock, label: T.scenario.clock(fmtClock(clock)) })), (value) => change({ startClockMin: Number(value) }))}
     {field("traffic", T.scenario.traffic, config.traffic, TRAFFIC.map((id) => ({ value: id, label: T.scenario.trafficName[id] })), (value) => change({ traffic: value as Traffic }))}
+    <label htmlFor="scenario-weather" className="weather-choice"><span>{T.scenario.weather}</span><select id="scenario-weather" value={live ? "live" : "own"} disabled={busy} onChange={(event) => { if (event.target.value === "live") void load(); else { setProblem(null); change({ live: undefined }); } }}><option value="own">{T.scenario.weatherOwn}</option><option value="live" disabled={!access}>{T.scenario.weatherLive}</option></select></label>
+    <button onClick={() => change({ variant: config.variant % 9999 + 1 })}>↻ {T.scenario.fresh}</button>
+    {live ? <LiveReadout config={config} busy={busy} onReload={() => void load()} /> : <>
     {field("direction", T.scenario.windFrom, config.windDirDeg, WIND_DIRECTIONS.map((dir) => ({ value: dir, label: T.scenario.direction[dir]! })), (value) => change({ windDirDeg: Number(value) }))}
     {field("wind", T.scenario.windSpeed, config.windKt, WIND_SPEEDS.map((speed) => ({ value: speed, label: T.scenario.knots(T.scenario.speedName[speed]!, speed), disabled: !winds.includes(speed) })), (value) => change({ windKt: Number(value) }))}
-    {field("sight", T.scenario.sight, config.sight, SIGHTS.map((id) => ({ value: id, label: T.scenario.sightName[id], disabled: !sightPossible(airport, id) })), (value) => change({ sight: value as Sight }))}
-    <button onClick={() => change({ variant: config.variant % 9999 + 1 })}>↻ {T.scenario.fresh}</button></div>
+    {field("sight", T.scenario.sight, config.sight, SIGHTS.map((id) => ({ value: id, label: T.scenario.sightName[id], disabled: !sightPossible(airport, id) })), (value) => change({ sight: value as Sight }))}</>}
+    </div>
+    <p className="scenario-hint weather-status" role="status">{busy ? T.scenario.live.loading : problem ?? (!live && access ? T.scenario.live.privacy : "")}</p>
     <p className="scenario-summary">{T.scenario.summary(level.flights.length, level.runwayId)}</p>
     {notes.map((note) => <p key={String(note)} className="scenario-hint">{note}</p>)}</div>;
 }
@@ -63,7 +90,7 @@ export function StartScreen({ screen, onBack, onOptions, scenario, onScenario, l
   const radioOf = (level: LevelDef) => radioChoice(level, radio), airport = getAirport(selected.airportId), infoOnly = airport.radio?.service === "info";
   const save = saves[saveKey(levelId, selected.seed, radioOf(selected))];
   const minutes = (level: LevelDef) => realMinutes(level.typicalMin ?? level.durationMin);
-  const changeAirport = (id: AirportId) => { if (id === selected.airportId) return; onScenario(playable({ ...scenario, airport: id })); if (seedAirport(levelId)) onPick(seedLevelId(id)); else if (levelId !== SCENARIO_ID) onPick(firstOn("sector", id)); };
+  const changeAirport = (id: AirportId) => { if (id === selected.airportId) return; onScenario(playable({ ...scenario, airport: id, live: undefined })); if (seedAirport(levelId)) onPick(seedLevelId(id)); else if (levelId !== SCENARIO_ID) onPick(firstOn("sector", id)); };
   return <main className="overlay menu-overlay"><div className="modal start-modal"><div className="menu-head"><button className="ghost menu-back" onClick={onBack}>‹ {T.main.back}</button><h1>{screen === "sector" ? T.main.sector : T.main.classic}</h1><button className="ghost" aria-label={T.main.options} onClick={onOptions}>⚙<span className="wide"> {T.main.options}</span></button></div>
     {screen === "sector" && <div className="airport-picker" role="group" aria-label={T.main.airport}>{REAL_AIRPORTS.map((id) => <button key={id} data-airport={id} className={id === selected.airportId ? "on" : ""} aria-pressed={id === selected.airportId} onClick={() => changeAirport(id)}><b>{getAirport(id).name} <small>{getAirport(id).icao}</small></b><span>{T.main.airportInfo[id]}</span></button>)}</div>}
     <div className="menu-layout"><div className="cards">{levelsOn(screen, selected.airportId).map((id, i) => {
@@ -78,7 +105,7 @@ export function StartScreen({ screen, onBack, onOptions, scenario, onScenario, l
       {selected.operations && <div className="scenario-operations">{selected.operations.map((event) => <div key={event.id}><b>{fmtClock(selected.startClockMin + event.atMin)}</b><span>{event.name}</span><em>{Math.round(event.durationSec / 60 * 10) / 10}′</em></div>)}<p>{T.menu.operationsNote}</p></div>}
       {seedAirport(levelId) && <div className="seed-picker"><label htmlFor="challenge-seed">{T.menu.seed} <small>{T.menu.seedNote}</small></label><div><input id="challenge-seed" value={seed} maxLength={40} onChange={(event) => onSeed(event.target.value)} onBlur={onNormalizeSeed} spellCheck={false} /><button onClick={onNewSeed}>{T.menu.newSeed}</button></div><p>{levelId === CHALLENGE_ID ? T.menu.seedInfo(fmtClock(selected.startClockMin)) : T.level.fieldSeed.info(fmtClock(selected.startClockMin), selected.wind.dirDeg, selected.wind.speedKt)}</p></div>}
     </div></div>
-    {save ? <><p className="save-info">{T.menu.saveInfo(fmtClock(save.record.level.startClockMin + save.record.endedAt / 60), `${save.movements}/${selected.targetMovements}`, save.record.mode === "standard" ? T.menu.standard : T.menu.assisted, new Date(save.savedAt).toLocaleString(language(), { dateStyle: "short", timeStyle: "short" }))}</p>
+    {save ? <><p className="save-info">{T.menu.saveInfo(fmtClock(save.record.level.startClockMin + save.record.endedAt / 60), `${save.movements}/${selected.flights.length}`, save.record.mode === "standard" ? T.menu.standard : T.menu.assisted, new Date(save.savedAt).toLocaleString(language(), { dateStyle: "short", timeStyle: "short" }))}</p>
       <div className="save-actions"><button className="primary" onClick={() => onResume(save)}>{T.menu.resume} <span>→</span></button><button className="ghost restart-shift" onClick={onStart}>{T.menu.restart}</button></div></> :
     <button className="primary" onClick={onStart}>{T.menu.start} <span>→</span></button>}<div className="help menu-keys">{withKeys(T.menu.keys)}</div><Credits>{airport.source && <span className="data-credit"><DataSource airport={airport} full /></span>}</Credits>
   </div></main>;
@@ -89,7 +116,7 @@ export function Result({ world, snap, onRestart, onMenu, onNext, onReplay, onExp
   const grade = rateShift(snap.score, world.level, world.mode, world.idx.radio.service);
   const averageDelay = movements ? Math.round(snap.score.totalDelaySec / movements / 60) : 0;
   return <div className="overlay"><div className="modal result" role="dialog" aria-modal="true" aria-labelledby="result-title"><div className="result-heading"><div className="grade">{snap.status === "failed" ? "×" : grade.grade}</div><div><h2 id="result-title">{snap.status === "failed" ? T.result.failed : world.level.lesson ? T.result.lesson : T.result.title}</h2><div className="sub">{snap.failureReason ?? grade.note} · {world.mode === "standard" ? T.result.standard : T.result.assisted}</div></div></div>
-    <div className="result-grid"><Metric label={T.result.movements} value={`${movements}/${snap.movementsTarget}`} /><Metric label={T.result.parked} value={String(snap.score.serviced)} /><Metric label={T.result.incidents} value={String(snap.score.violations)} /><Metric label={T.result.goArounds} value={String(snap.score.goArounds)} /><Metric label={T.result.points} value={String(snap.score.points)} /><Metric label={T.result.delay} value={`${averageDelay}′`} /></div>
+    <div className="result-grid"><Metric label={T.result.movements} value={`${movements}/${snap.movementsTotal}`} /><Metric label={T.result.parked} value={String(snap.score.serviced)} /><Metric label={T.result.incidents} value={String(snap.score.violations)} /><Metric label={T.result.goArounds} value={String(snap.score.goArounds)} /><Metric label={T.result.points} value={String(snap.score.points)} /><Metric label={T.result.delay} value={`${averageDelay}′`} /></div>
     <p className="result-note">{T.result.note}</p>
     <ShiftGoals snap={snap} world={world} />
     <Debrief snap={snap} world={world} onReplay={onReplay} onExport={onExport} />

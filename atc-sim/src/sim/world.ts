@@ -102,7 +102,7 @@ export class World implements SimEnv {
     }
     this.windDirDeg = level.wind.dirDeg;
     this.windKt = level.wind.speedKt;
-    this.windGustKt = level.wind.speedKt;
+    this.windGustKt = level.wind.gustKt ?? level.wind.speedKt;
     this.operations = new OperationsManager(level);
     this.gliders = level.gliders?.length ? new GliderField(this.idx, level) : null;
     checkRules(this.idx.def); checkFlights(this.idx.def, level);

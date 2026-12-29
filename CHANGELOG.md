@@ -2,6 +2,23 @@
 
 Versionen folgen dem Muster Major.Minor.Patch. Nach 0.3.0 erhöht jede neue Version wieder nur den Patch. Die Nummer steht in `atc-sim/package.json`.
 
+## 0.3.3 (2026-12-29)
+
+- Neu im eigenen Szenario: „Aktuelles Wetter“ übernimmt die letzte Messung nahe dem Platz mit Wind, Böen, Sicht, Regen und Bewölkung und wählt die passende Piste. Messzeit und Station stehen daneben. Schwarze Heide nutzt den Deutschen Wetterdienst über Bright Sky, Kestrel Airpark den US National Weather Service. Kestrel Klassik bleibt ohne echtes Wetter.
+- Das geladene Wetter gehört zur Schicht und steht in ihrem Code. Spielstand, Wiederholung und Code funktionieren ohne Netz.
+- Antwortet der Dienst nicht, kommt nach höchstens 10 Sekunden eine Meldung und die eigene Einstellung bleibt. Zu starker Wind, Sicht unter 1500 m, lückenhafte und über drei Stunden alte Messungen werden mit Grund abgelehnt.
+- Höchstens eine Abfrage je Platz in 10 Minuten, und nur, wenn der Spieler sie auslöst. Die Quelle steht im Menü und über der 3D-Ansicht, der Hinweis auf die IP-Adresse im Menü.
+- Wolken in allen Schichten: von unten eine Wolkendecke mit wandernden Schatten, beim Durchfliegen kurz leichter Dunst, von oben ein durchscheinender Schleier mit Lücken. Sie ziehen mit dem Wind. Reine Optik, das Radar bleibt unberührt.
+- Neu im Hauptmenü: „Credits“ nennt CAMASS und starlake4G, alle genutzten Dienste, Daten und Bibliotheken mit ihren Lizenzen und Verweisen.
+- Behoben: Die Tafel am Flugzeug wackelte und sprang, weil sie den zehn Rechenschritten je Sekunde folgte statt dem gezeichneten Flugzeug. Bei dichtem Verkehr wechselt sie nicht mehr hin und her.
+- Behoben: Keine Linie mehr zwischen Flugzeug und Wegpunkt, weder im Radar noch in „Von oben“ und „Überblick“. Die Rollroute am Boden bleibt.
+- Behoben: Positionslichter leuchten jetzt in reinem Rot links, reinem Grün rechts und Weiß am Heck und sitzen genau an den Flügelenden. Bisher wirkten sie rosa und türkis und verblassten am Tag. Rot oder grün lackierte Flügelspitzen gibt es nicht mehr, sie sahen wie falsche Lichter aus.
+- Das Windenseil liegt schon sichtbar am Segelflugzeug, sobald es startbereit steht, nicht erst wenn die Winde zieht. Es bleibt auch im Start genau am Flugzeug.
+- Behoben: Auch Auswertung, Zielleiste und Speicherhinweis zählen jetzt alle Flüge der Schicht, zum Beispiel 15/15 statt 15/12. Das Ziel steht in der Zielleiste daneben.
+- Behoben: Kennzeichen am Kestrel Airpark beginnen nicht mehr mit einer Null, sondern sehen aus wie echte, zum Beispiel N426YT. Sie sind ausgewürfelt und können deshalb zufällig einem echten Flugzeug gehören.
+- Laufende Schichten am Kestrel Airpark aus 0.3.2 lassen sich nicht fortsetzen, weil sich die Kennzeichen geändert haben. Verkehr, Codes und Bestwerte bleiben.
+- Neue Prüfungen: `weather:test` (Teil von `accept`), `weather:ui:test` im Browser, beide mit gespeicherten Antworten.
+
 ## 0.3.2 (2026-12-29)
 
 - Behoben: Kleinflugzeuge wurden beim Herausziehen quer über den Rollweg geschoben und drehten sich auf der Stelle. Jetzt geht es gerade zurück, mit einer Vierteldrehung auf den Rollweg und vorwärts los, auf Kestrel Airpark und auf Schwarze Heide.

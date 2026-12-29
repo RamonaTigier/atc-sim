@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Aircraft } from "../sim/types";
 import type { World } from "../sim/world";
 
 const standard = (color: number, roughness = .5, metalness = .05) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -62,14 +63,16 @@ export class GliderModel {
     const back = { x: gliders.launchPoint.x - gliders.winch.x, y: gliders.launchPoint.y - gliders.winch.y }, length = Math.hypot(back.x, back.y); cart.position.set(gliders.launchPoint.x + back.x / length * 13, 0, -(gliders.launchPoint.y + back.y / length * 13)); cart.rotation.y = facing; this.root.add(cart);
   }
 
-  update(world: World): void {
+  update(world: World, drawn: (ac: Aircraft) => { x: number; y: number; alt: number }): void {
     const field = world.gliders; if (!field) return;
     this.glow.visible = field.lightOn && Math.floor(world.time * 2) % 2 === 0;
     const cable = field.cable(world.time); this.cable.visible = this.chute.visible = !!cable; if (!cable) return;
-    this.drum.rotation.z = world.time * 14;
+    if (!cable.lying) this.drum.rotation.z = world.time * 14;
+    // Hooked to the drawn aircraft, which glides between the steps of the simulation
+    const pose = cable.glider && drawn(cable.glider), to = pose ?? cable.to, heightM = pose && !cable.lying ? Math.max(.4, pose.alt - world.idx.def.elevationM) : cable.heightM;
     const line = this.cable.geometry.getAttribute("position") as THREE.BufferAttribute, count = line.count;
-    for (let i = 0; i < count; i++) { const t = i / (count - 1), sag = Math.sin(t * Math.PI) * cable.heightM * .1; line.setXYZ(i, cable.from.x + (cable.to.x - cable.from.x) * t, Math.max(.3, 1.6 * (1 - t) + cable.heightM * t - sag), -(cable.from.y + (cable.to.y - cable.from.y) * t)); }
+    for (let i = 0; i < count; i++) { const t = i / (count - 1), sag = Math.sin(t * Math.PI) * heightM * .1; line.setXYZ(i, cable.from.x + (to.x - cable.from.x) * t, cable.lying ? i ? .3 : 1.6 : Math.max(.3, 1.6 * (1 - t) + heightM * t - sag), -(cable.from.y + (to.y - cable.from.y) * t)); }
     line.needsUpdate = true;
-    this.chute.position.set(cable.to.x, Math.max(.5, cable.heightM - .5), -cable.to.y); this.chute.visible = !field.gliders.some((ac) => ac.glider!.stage === "launch");
+    this.chute.position.set(to.x, Math.max(.5, heightM - .5), -to.y); this.chute.visible = !cable.lying && !field.gliders.some((ac) => ac.glider!.stage === "launch");
   }
 }

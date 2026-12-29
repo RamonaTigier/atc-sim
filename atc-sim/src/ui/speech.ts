@@ -45,7 +45,7 @@ export function spokenText(text: string): string {
     .replace(/[()]/g, "")
     // Aircraft registrations are spelled out: D-EKLM.
     .replace(/(?<![\p{L}\d])([A-Z])-([A-Z]{4})(?![\p{L}\d])/gu, (_, country: string, rest: string) => spell(country + rest))
-    // American registrations: N042KX.
+    // American registrations: N142KX.
     .replace(/(?<![\p{L}\d])N(\d{1,5})([A-Z]{1,2})(?![\p{L}\d])/gu, (_, number: string, rest: string) => `${spell("N")} ${digits(number)} ${spell(rest)}`)
     // Gliders carry digits: D-4718.
     .replace(/(?<![\p{L}\d])([A-Z])-(\d{4})(?!\d)/gu, (_, country: string, number: string) => `${spell(country)} ${digits(number)}`)

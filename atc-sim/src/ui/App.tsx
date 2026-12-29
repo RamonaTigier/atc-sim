@@ -16,13 +16,15 @@ import { GroundMap, Radar, RouteEditor, selectedAircraft } from "./maps";
 import { CommandStrip, FlightList, Operations, RadioLog, TopBar } from "./panels";
 import { Backdrop, MainMenu, type Screen } from "./menu";
 import { Options, type Quality } from "./options";
+import { weatherAccess } from "../data/weather-services";
 import { downloadSurroundings, mayAutoLoad, storedSurroundings } from "./surroundings";
 import { Help, Result, StartScreen, firstOn, levelsOn, readRecords, recordKey, writeRecords } from "./session";
 import { WorkspaceWindow, clearLayout } from "./window";
 import { RunwayPlan, type PlanAction } from "./planning";
 import { advanceToDecision, decisionFlights, recommendedCommand } from "../sim/flow";
 import { ReplayPlayer } from "../sim/replay";
-import { DataSource, ReplayTransport, ShiftGoals, fmtDuration } from "./experience";
+import { CreditsScreen } from "./credits";
+import { DataSource, WeatherSource, fmtMeasured, ReplayTransport, ShiftGoals, fmtDuration } from "./experience";
 import { RadioAudio, readSound, writeSound, type SoundSettings } from "./audio";
 import { downloadText } from "./savefile";
 import { RULING_KEYS, keyLabel, withKeys } from "./key-text";
@@ -37,7 +39,7 @@ const AUTOSAVE_MS = 10_000;
 /** The original airport and the real ones share the settings of the own scenario, but never each other's airport. */
 function forScreen(screen: Screen, config: ScenarioConfig): ScenarioConfig {
   const fits = screen === "classic" ? config.airport === CLASSIC : REAL_AIRPORTS.includes(config.airport);
-  return fits ? config : playable({ ...config, airport: screen === "classic" ? CLASSIC : REAL_AIRPORTS[0]! });
+  return fits ? config : playable({ ...config, live: undefined, airport: screen === "classic" ? CLASSIC : REAL_AIRPORTS[0]! });
 }
 /** Keeps the chosen shift if the screen offers it, otherwise takes its first one. */
 function fitting(screen: Screen, id: string): string {
@@ -58,7 +60,7 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>(MENU_SCREEN ?? "main");
   const [fileLoaded] = useState(justLoaded);
   const [splash, setSplash] = useState(() => !fileLoaded && MENU === null && !new URLSearchParams(location.search).get("level"));
-  const [optionsOpen, setOptionsOpen] = useState(MENU === "options"), [savegameFirst, setSavegameFirst] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(MENU === "options"), [creditsOpen, setCreditsOpen] = useState(MENU === "credits"), [savegameFirst, setSavegameFirst] = useState(false);
   const [scenario, setScenario] = useState(() => { const config = parseScenario(initialSave?.levelId === SCENARIO_ID ? initialSave.record.level.seed : null) ?? readScenario(); return MENU_SCREEN ? forScreen(MENU_SCREEN, config) : config; });
   const [mapRevision, setMapRevision] = useState(0);
   const [levelId, setLevelId] = useState(() => { const id = initialSave?.levelId ?? DEFAULT_LEVEL_ID; return MENU_SCREEN ? fitting(MENU_SCREEN, id) : id; });
@@ -243,9 +245,9 @@ export default function App() {
 
   useEffect(() => {
     if (session || splash) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key !== "Escape") return; if (optionsOpen) setOptionsOpen(false); else setScreen("main"); };
+    const onKey = (event: KeyboardEvent) => { if (event.key !== "Escape") return; if (optionsOpen) setOptionsOpen(false); else if (creditsOpen) setCreditsOpen(false); else setScreen("main"); };
     window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey);
-  }, [session, splash, optionsOpen]);
+  }, [session, splash, optionsOpen, creditsOpen]);
   useEffect(() => {
     if (!session) return;
     const onKey = (event: KeyboardEvent) => {
@@ -407,7 +409,7 @@ export default function App() {
   return <div ref={appRef} className={`app ${session ? "in-session" : "in-menu"} ${review ? "review-mode" : ""} ${selected || review ? "has-selection" : ""} ${focused ? "focus-mode" : ""} focus-${focusPane ?? "none"} compact-${compactPane ?? "none"}`}><DialogFocus /><div className="stage" ref={stageRef} role="img" aria-label={T.access.scene} /><div className="labels" ref={labelsRef} aria-hidden="true" />
     {session && snap && world && <main className="session-main">
       <TopBar hasTower={!!world.idx.def.tower} readOnly={!!review} onSafety={() => { const nextMode: SafetyMode = world.safetyMode === "guarded" ? "consequence" : "guarded"; if (world.setSafetyMode(nextMode).ok) { if (!world.level.lesson) { setSafetyMode(nextMode); try { localStorage.setItem("final-vector.safety", nextMode); } catch {} } setSnap(world.snapshot()); } }} snap={snap} paused={review ? !reviewPlaying : paused} speed={speed} view={view} onPause={() => review ? setReviewPlaying((value) => !value) : setPaused((value) => !value)} onSpeed={setSpeed} onView={(value) => { setView(value); sceneRef.current?.setView(value); }} onBack={backToMenu} onHelp={openHelp} onOptions={openOptions} editing={layoutEditing} onLayout={() => { setFocused(false); setFocusPane(null); setLayoutEditing((value) => !value); }} onReset={() => { setLayoutEditing(false); setLayoutReset((value) => value + 1); }} onAdvance={advance} canAdvance={!review && snap.status === "running" && decisionFlights(world).length === 0} sound={soundControl} quality={quality} onQuality={() => changeQuality()} focused={focused} onFocus={() => { setFocused((value) => !value); setFocusPane(null); setLayoutEditing(false); }} />
-      <div className="scene-caption"><span className="live-dot" />{review ? T.app.replay : T.app.live} / {view === "follow" && !selected ? T.app.chooseToFollow : T.app.caption[view === "tower" && !world.idx.def.tower ? "overview" : view]}<span><span className="caption-name">{world.idx.def.icao} · {world.level.name}{world.idx.def.source && " · "}</span><DataSource airport={world.idx.def} /></span></div>
+      <div className="scene-caption"><span className="live-dot" />{review ? T.app.replay : T.app.live} / {view === "follow" && !selected ? T.app.chooseToFollow : T.app.caption[view === "tower" && !world.idx.def.tower ? "overview" : view]}<span><span className="caption-name">{world.idx.def.icao} · {world.level.name}{world.idx.def.source && " · "}</span><DataSource airport={world.idx.def} />{world.level.measuredAt !== undefined && weatherAccess(world.idx.def) && <span className="weather-credit"> · <WeatherSource service={weatherAccess(world.idx.def)!.service} /> {fmtMeasured(world.level.measuredAt)}</span>}</span></div>
       {focused && <div className="scene-tools" aria-label={T.app.tools}>{[["ground", T.app.ground], ["radar", T.app.radar], ["radio", T.app.radio]].map(([id, label]) => <button key={id} className={focusPane === id ? "on" : ""} aria-expanded={focusPane === id} onClick={() => setFocusPane((value) => value === id ? null : id!)}>{label}</button>)}<span>{withKeys(T.app.restoreWorkspace)}</span></div>}
       <Operations world={world} snap={snap} onPick={pick} onPlan={review ? () => {} : openPlan} onInspect={startInspection} readOnly={!!review} focusToken={operationFocus} /><WorkspaceWindow id="flights" editing={layoutEditing} resetToken={layoutReset}><FlightList world={world} snap={snap} onPick={pick} /></WorkspaceWindow>
       <div className={`workbench ${selected || review ? "with-selection" : ""}`}>
@@ -425,7 +427,7 @@ export default function App() {
       {review && <ReplayTransport record={review.record} start={session.world.startedAt} time={snap.time} playing={reviewPlaying} onPlay={() => { if (review.ended) seekReview(session.world.startedAt); setReviewPlaying((value) => !value); }} onSeek={seekReview} onClose={closeReview} />}
       {!review && snap.status !== "running" && <Result world={session.world} snap={snap} onRestart={() => start(levelId)} onMenu={backToMenu} onNext={next && snap.status !== "failed" ? () => start(next.id) : undefined} onReplay={beginReview} onExport={exportReview} />}
     </main>}
-    {!session && <><Backdrop splash={splash} onDone={() => setSplash(false)} />{splash || optionsOpen ? null : screen === "main" ? <MainMenu save={latestSave(saves)} onResume={resume} onScreen={openScreen} onOptions={() => { setSavegameFirst(false); setOptionsOpen(true); }} onSaveGame={() => { setSavegameFirst(true); setOptionsOpen(true); }} />
+    {!session && <><Backdrop splash={splash} onDone={() => setSplash(false)} />{splash || optionsOpen ? null : creditsOpen ? <CreditsScreen onClose={() => setCreditsOpen(false)} /> : screen === "main" ? <MainMenu save={latestSave(saves)} onResume={resume} onScreen={openScreen} onOptions={() => { setSavegameFirst(false); setOptionsOpen(true); }} onCredits={() => setCreditsOpen(true)} onSaveGame={() => { setSavegameFirst(true); setOptionsOpen(true); }} />
       : <StartScreen screen={screen} onBack={() => setScreen("main")} onOptions={() => setOptionsOpen(true)} scenario={scenario} onScenario={changeScenario} levelId={levelId} mode={mode} records={records} saves={saves} onResume={resume} seed={challengeSeed} onSeed={setChallengeSeed} onNewSeed={() => setChallengeSeed(`${getAirport(seedAirport(levelId) ?? CLASSIC).icao}-${crypto.getRandomValues(new Uint32Array(1))[0]!.toString(36).toUpperCase()}`)} onNormalizeSeed={() => setChallengeSeed(normalizeChallengeSeed(challengeSeed))} onPick={setLevelId} onMode={setMode} onStart={() => start(levelId)} radio={radio} onRadio={changeRadio} />}</>}
     {optionsOpen && <Options playing={!!session} savegameFirst={savegameFirst} onBeforeDownload={() => autosave()} onClose={session ? closeOverlay : () => setOptionsOpen(false)} onLanguage={(next) => { audio.clear(); chooseLanguage(next); setLanguage(next); }} sound={sound} audio={audio} onSound={(next) => void changeSound(next)} quality={quality} onQuality={changeQuality} safety={safetyMode} onSafety={changeSafety} onKeysChanged={() => setKeyRevision((value) => value + 1)}
       onMapChanged={() => setMapRevision((value) => value + 1)} onResetLayout={() => { clearLayout(); setLayoutReset((value) => value + 1); }} onResetRecords={() => { writeRecords({}); setRecords({}); }} />}

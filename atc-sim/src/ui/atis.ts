@@ -8,7 +8,7 @@ export interface Atis { /** A to Z, changes with every noticeable change of the 
 /** Wind from the shift data, because the recording has to be the same after loading or in a replay. */
 function windAt(level: LevelDef, time: number) {
   const event = level.operations?.find((item) => item.kind === "weather" && time >= item.atMin * 60 && time < item.atMin * 60 + item.durationSec);
-  return event?.kind === "weather" ? event.wind : { ...level.wind, gustKt: undefined };
+  return event?.kind === "weather" ? event.wind : level.wind;
 }
 function observe(level: LevelDef, time: number): Omit<Atis, "letter" | "issuedAt"> {
   const wind = windAt(level, time), sky = skyAt(level, time);

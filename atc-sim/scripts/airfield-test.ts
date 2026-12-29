@@ -115,7 +115,7 @@ test("Echter Kestrel: beide Richtungen, Höhe über Meer, Quelle und Hommage", (
   const covers = (p: { x: number; y: number }, edge: number) => { const x = p.x - pos.x, y = p.y - pos.y; return Math.abs(x * up.x + y * up.y) < high / 2 + edge && Math.abs(x * up.y - y * up.x) < widthM / 2 + edge; };
   for (let along = 0; along <= 918; along += 5) assert(!covers({ x: east.runway.threshold.x + east.dir.x * along, y: east.runway.threshold.y + east.dir.y * along }, 6));
   for (const way of kestrel.scenery!.taxiways) way.slice(1).forEach((b, i) => { for (let t = 0; t <= 1; t += .02) assert(!covers({ x: way[i]!.x + (b.x - way[i]!.x) * t, y: way[i]!.y + (b.y - way[i]!.y) * t }, 3.7)); });
-  assert.equal(spokenText("N042KX"), "November null vier zwo Kilo X-Ray");
+  assert.equal(spokenText("N142KX"), "November eins vier zwo Kilo X-Ray");
   for (const file of ["../src/data/airports/k1t7.json", "./airports/k1t7.profile.json"]) assert.doesNotMatch(read(file), /GmbH|LLC|"(name|operator|phone|website)":\s*"[^"]*(www|@)|@/, file);
 });
 console.log(`\nTests zu Schwarze Heide bestanden: ${passed}`);

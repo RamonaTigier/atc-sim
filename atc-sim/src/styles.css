@@ -50,7 +50,6 @@ button.on,button.ghost.on { border-color:var(--accent); background:color-mix(in 
 .radar-axis { stroke:var(--radar-grid); stroke-width:.7; stroke-dasharray:3 4; }
 .radar-runway { stroke:var(--radar-rwy); stroke-width:2; }
 .radar-fix { fill:var(--radar-fix); font:calc(7px*min(var(--text-scale),1.15)) ui-monospace,monospace; }
-.radar-route { fill:none; stroke:var(--radar-route); stroke-width:.8; stroke-dasharray:4 4; }
 .radar-aircraft { fill:var(--radar-ac); cursor:pointer; font:calc(10px*min(var(--text-scale),1.15)) ui-monospace,Consolas,monospace; }
 .radar-aircraft .radar-alt { fill:var(--radar-tag); font-size:calc(8px*min(var(--text-scale),1.15)); }
 .radar-aircraft.selected { fill:var(--radar-active); }

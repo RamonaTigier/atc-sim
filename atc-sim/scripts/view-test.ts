@@ -3,6 +3,8 @@ import { AIRPORTS } from "../src/data/airports";
 import { LEVELS } from "../src/data/levels";
 import { createChallenge } from "../src/sim/challenge";
 import type { Aircraft } from "../src/sim/types";
+import { AIRCRAFT_TYPES } from "../src/data/aircraft-types";
+import { makeAircraftMesh } from "../src/views/aircraft-model";
 import { lampsFor } from "../src/views/aircraft-lights";
 import { gazeAt, runwayYaw } from "../src/views/scene3d";
 import { CLEAR_M, MIN_VISIBILITY_M, fogRange, skyAt } from "../src/views/sky";
@@ -55,6 +57,14 @@ test("Lichter: am Stand aus, Landescheinwerfer im Anflug, Blitze nur auf der Pis
   assert.equal(lamps("parked").length, 0);
   assert(lamps("approach").some((lamp) => lamp.beam && lamp.sizePx > 20)); assert(lamps("taxi_out").every((lamp) => lamp.sizePx < 20));
   assert(lamps("takeoff").length > lamps("takeoff", .6).length); assert(!lamps("taxi_out").some((lamp) => lamp.sizePx === 15));
+});
+
+test("Positionslichter: links rot, rechts grün, hinten weiß, bei jedem Flugzeugtyp am Flügelende", () => {
+  const steady = lampsFor({ phase: "departure", lengthM: 8, takeoffPending: false }, 300, .6, 0).filter((lamp) => lamp.mount), color = (mount: string) => steady.find((lamp) => lamp.mount === mount)!;
+  assert(color("left").at[1] < 0 && color("right").at[1] > 0); const [r, g, b] = color("left").color as [number, number, number], [r2, g2, b2] = color("right").color as [number, number, number]; assert(r > .9 && g < .1 && b < .1); assert(g2 > .8 && r2 < .1 && b2 < .4); assert(color("tail").color.every((part) => part > .85));
+  // Gliders fly by day and carry none.
+  const lit = Object.keys(AIRCRAFT_TYPES).filter((type) => makeAircraftMesh(type, "Test").userData.nav); assert(lit.length >= 8, lit.join());
+  for (const type of lit) { const { left, right, tail } = makeAircraftMesh(type, "Test").userData.nav; assert(left.z < 0 && right.z > 0 && left.z === -right.z, type); assert(tail.x < left.x && tail.z === 0, type); }
 });
 
 console.log(`\nTests zu Ansicht und Wetter bestanden: ${passed}`);

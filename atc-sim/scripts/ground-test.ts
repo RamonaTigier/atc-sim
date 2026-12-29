@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { shiftObjectives } from "../src/sim/debrief";
 import { AIRPORTS, REAL_AIRPORTS, getAirport } from "../src/data/airports";
 import { R, T, setLanguage, tuneRadio } from "../src/i18n";
 import { botTick } from "../src/sim/bot";
@@ -69,6 +70,6 @@ test("In den USA wird Englisch gefunkt, auch wenn das Spiel deutsch ist", () => 
   const voice = (name: string, lang: string) => ({ voiceURI: name, name, lang, localService: true }); assert.deepEqual(languageVoices([voice("Hazel", "en-GB"), voice("Zira", "en-US")], "en", true, "US").map(shortName), ["Zira", "Hazel"]);
 });
 test("Oben steht die Zahl aller Flüge, nicht das Ziel", () => {
-  for (const id of REAL_AIRPORTS) { const level = createSeedShift(id, "a"), snap = play(new World(level, { mode: "standard", safetyMode: "guarded" })).snapshot(); assert.equal(snap.movementsTotal, 11); assert.equal(snap.movementsTarget, 9); assert(snap.score.landings + snap.score.takeoffs <= snap.movementsTotal); }
+  for (const id of REAL_AIRPORTS) { const level = createSeedShift(id, "a"), snap = play(new World(level, { mode: "standard", safetyMode: "guarded" })).snapshot(); assert.equal(snap.movementsTotal, 11); assert.equal(snap.movementsTarget, 9); assert(snap.score.landings + snap.score.takeoffs <= snap.movementsTotal); assert.match(shiftObjectives(snap, 6)[1]!.value, /^\d+ \/ 11 · Ziel 9$/); }
 });
 console.log(`\n${passed} Prüfungen zu gemeldeten Fehlern bestanden`);

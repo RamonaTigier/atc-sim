@@ -54,6 +54,7 @@ export class Scene3D {
   private aircraftLayer = new THREE.Group();
   private labels: HTMLDivElement;
   private labelEls = new Map<string, HTMLDivElement>();
+  private labelOffsets = new Map<string, number>();
   private meshes = new Map<string, THREE.Group>();
   private view: ViewMode = "tower";
   private followId: string | null = null;
@@ -143,7 +144,7 @@ export class Scene3D {
     this.scene.add(this.environment.root);
     if (world.idx.def.glider) { this.gliderField = new GliderModel(world); this.scene.add(this.gliderField.root); }
     if (world.idx.def.heliport || world.idx.def.dropZone) { this.visitorField = new VisitorModel(world); this.scene.add(this.visitorField.root); }
-    this.weather = new WeatherModel(LIGHT_LOOKS[this.period].fog, this.period === "night");
+    this.weather = new WeatherModel(LIGHT_LOOKS[this.period].fog, this.period, this.sunOffset);
     this.scene.add(this.weather.root, this.lights.points);
     this.scene.add(this.aircraftLayer);
     this.routeLine.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(256 * 3), 3)); this.routeLine.geometry.setDrawRange(0, 0); this.routeLine.frustumCulled = false;
@@ -381,12 +382,12 @@ export class Scene3D {
   }
   /** Where an aircraft is drawn at the moment */
   private shown(ac: Aircraft): Pose { return this.tracks.get(ac.id)?.shown ?? { time: 0, x: ac.pos.x, y: ac.pos.y, alt: ac.altM, hdg: ac.hdg }; }
-  /** The planned way of the selected flight. On the ground everywhere, in the air only where the view shows more than the aircraft itself. */
-  private showsRoute(ac: Aircraft): boolean { return ac.altM - this.world.idx.def.elevationM < 5 || this.view === "top" || this.view === "overview"; }
+  /** The taxi route of the selected flight. In the air nothing connects an aircraft with its next waypoint. */
+  private showsRoute(ac: Aircraft): boolean { return ac.altM - this.world.idx.def.elevationM < 5; }
 
   update(world: World, dtReal: number, view: ViewMode, selected: string | null, follow: string | null, ahead = 1): void {
     this.world = world;
-    this.environment.update(world); this.gliderField?.update(world); this.visitorField?.update(world, this.camera);
+    this.environment.update(world); this.visitorField?.update(world, this.camera);
     this.followId = follow ?? selected;
 
     const alive = new Set<string>();
@@ -487,8 +488,9 @@ export class Scene3D {
       if (selected !== this.gazedSelection) { this.gazedSelection = selected; this.gazeId = selected; }
       if (this.gazeId) this.gaze(1 - Math.exp(-dtReal * 5));
     }
+    this.gliderField?.update(world, (ac) => this.shown(ac));
     const sky = this.weather.update(world, this.camera, this.scene.fog as THREE.Fog), look = LIGHT_LOOKS[this.period];
-    if (this.sun) this.sun.intensity = look.sunlight * (1 - .72 * Math.min(1, sky.murk + sky.rain * .5));
+    if (this.sun) this.sun.intensity = look.sunlight * (1 - .72 * Math.min(1, Math.max(sky.murk + sky.rain * .5, sky.overcast * .75)));
     if (this.hemisphere) this.hemisphere.intensity = look.skyLight * (1 + .25 * sky.murk - .15 * sky.rain);
     if (this.halos) { this.halos.opacity = Math.max(this.period === "night" ? .9 : this.period === "dusk" ? .35 : 0, Math.min(.6, sky.murk * .9)); this.halos.visible = this.halos.opacity > .02; }
     this.camera.updateMatrixWorld();
@@ -520,7 +522,8 @@ export class Scene3D {
         this.labels.appendChild(el);
         this.labelEls.set(ac.id, el);
       }
-      this.tmp.set(wx(ac.pos.x), Math.max(0, ac.altM - world.idx.def.elevationM) + (ac.lengthM > 60 ? 18 : ac.lengthM < 15 ? 5 : 12), wz(ac.pos.y));
+      // Tied to the drawn aircraft. The simulated one moves in ten steps a second, which would make the label shake.
+      const pose = this.shown(ac); this.tmp.set(wx(pose.x), Math.max(0, pose.alt - world.idx.def.elevationM) + (ac.lengthM > 60 ? 18 : ac.lengthM < 15 ? 5 : 12), wz(pose.y));
       this.tmp.project(this.camera);
       if (this.tmp.z > 1 || this.tmp.z < -1 || this.tmp.x < -0.98 || this.tmp.x > 0.98 || this.tmp.y < -0.98 || this.tmp.y > 0.98) {
         el.style.display = "none";
@@ -532,8 +535,10 @@ export class Scene3D {
       for (const offset of [0, 28, 56]) {
         const candidate = anchorY - offset;
         if (candidate < 22 || candidate > h - 4) continue;
-        if (occupied.some((box) => Math.abs(box.x - x) < (box.width + width) / 2 + 6 && Math.abs(box.y - candidate) < 26)) continue;
-        y = candidate; found = true; break;
+        // It only moves back down once there is clearly room, otherwise it would jump to and fro.
+        const spare = offset < (this.labelOffsets.get(ac.id) ?? 0) ? 14 : 0;
+        if (occupied.some((box) => Math.abs(box.x - x) < (box.width + width) / 2 + 6 + spare && Math.abs(box.y - candidate) < 26 + spare)) continue;
+        y = candidate; found = true; this.labelOffsets.set(ac.id, offset); break;
       }
       if (!found && !important) { el.style.display = "none"; continue; }
       occupied.push({ x, y, width });
@@ -550,7 +555,7 @@ export class Scene3D {
 
     for (const [id, el] of this.labelEls) {
       if (!seen.has(id)) {
-        el.remove();
+        el.remove(); this.labelOffsets.delete(id);
         this.labelEls.delete(id);
       }
     }
@@ -577,7 +582,7 @@ export class Scene3D {
     });
     geometries.forEach((g) => g.dispose());
     textures.forEach((t) => t.dispose());
-    this.skyMap?.dispose(); this.reflection?.dispose();
+    this.skyMap?.dispose(); this.reflection?.dispose(); this.weather.dispose();
     materials.forEach((m) => m.dispose());
     this.labelEls.forEach((el) => el.remove());
     this.labelEls.clear();

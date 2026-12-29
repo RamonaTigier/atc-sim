@@ -40,6 +40,16 @@ If you change and pass on these files, keep this notice and offer them under
 the ODbL again. Details: atc-sim/src/data/airports/LICENSE.md
 
 --------------------------------------------------------------------------------
+Weather data (loaded while playing, not part of this repository)
+
+  Germany: Deutscher Wetterdienst, https://www.dwd.de/copyright,
+  through Bright Sky, https://brightsky.dev/ - values converted and rounded
+  USA: National Weather Service, https://www.weather.gov/
+
+If you publish your own version, keep naming these sources wherever the game
+shows their data.
+
+--------------------------------------------------------------------------------
 Own content (not covered by the MIT License above)
 
 Copyright (c) 2026 CAMASS. All rights reserved.

@@ -52,6 +52,8 @@ npm run airport:fetch -- --icao edld # Daten eines Flugplatzes aus dem Internet 
 npm run airport:import # OpenStreetMap-Export in Flughafendaten umwandeln, siehe ../docs/CONTENT-GUIDE.md §1.8
 npm run surroundings:test # Umgebungsdaten: Abfrage, Umwandlung, keine Namen
 npm run scenario:test # Eigene Szenarien und Seeds: Codes, Grenzen, 117 Schichten mit dem Bot
+npm run weather:test # Aktuelles Wetter: Umrechnung, Code, Spielstand, 120 Schichten mit dem Bot, ohne Netz
+npm run weather:ui:test # Laden, Ablehnen und Ausfall des Wetterdienstes im Browser, ohne Netz
 npm run menu:ui:test # Splashscreen, Hauptmenü, Offener Sektor, Optionen, Umgebung im Browser
 npm run savefile:test # Spielstanddatei: Prüfung, Schlüsselwechsel, Ersetzen, ZIP
 npm run savefile:ui:test # Herunterladen, Laden in einem anderen Browser, Fehlermeldungen
@@ -130,8 +132,10 @@ Deutsch ist voreingestellt, in den Optionen lässt sich Englisch wählen. Die Wa
 - **Zeitreserve zum Anflug**: Am Rollhalt siehst du den maßgeblichen Anflug und die Reserve des ganzen Startfensters: Aufrollen/Startlauf, Steigflug, 2 NM und 5 Sekunden Puffer. Es zählt der kleinste Wert aller Flüge im Endanflug, die Rechnung lässt sich aufklappen. Auch bei positiver Reserve können Belegung, Wirbelschleppen, Wind, Kontrolle, Plan oder Zuständigkeit im Weg stehen; ob das zur Ablehnung führt, bestimmt der Schutz. Ohne Anflug wird das klar gesagt und kein unbegrenztes Fenster angezeigt.
 - Eine Landefreigabe reserviert die Piste. „Landefreigabe zurücknehmen“ gibt sie frei. Vor dem Erreichen des Leitstrahls ist keine Landefreigabe möglich. Ob belegte Pisten und andere Risiken warnen oder ablehnen, hängt am Schutz; Gründe stehen im Tooltip.
 - Entfernte Flugzeuge wählst du links im Radar, am Boden auf der Bodenkarte. Unten steht der nächste Schritt zur aktuellen Phase.
-- **Hauptmenü**: Karriere (kommt später), Offener Sektor (echte Plätze), Kestrel Klassik (Übungen und Schichten des erfundenen Flughafens) und Optionen. `?menu=sector`, `?menu=classic`, `?menu=options` und `?menu=main` öffnen einen Bildschirm direkt und überspringen den Splashscreen.
+- **Hauptmenü**: Karriere (kommt später), Offener Sektor (echte Plätze), Kestrel Klassik (Übungen und Schichten des erfundenen Flughafens) und Optionen. `?menu=sector`, `?menu=classic`, `?menu=options`, `?menu=credits` und `?menu=main` öffnen einen Bildschirm direkt und überspringen den Splashscreen.
 - **Eigenes Szenario** (`src/sim/scenario.ts`): Aus Flugplatz, Beginn, Verkehr, Wind, Sicht und einer laufenden Nummer entsteht immer derselbe Flugplan. Der Code steht in der Auswertung, `?level=own-scenario&seed=<Code>` öffnet ihn. Kestrel Klassik arbeitet nur mit Piste 27, deshalb ist starker Wind aus Osten nicht wählbar.
+- **Aktuelles Wetter** (`src/data/weather-services.ts`, `src/ui/live-weather.ts`): Wind, Böen, Sicht, Regen und Bewölkung der letzten Messung, als Teil des Szenario-Codes. Höchstens eine Abfrage je Platz in 10 Minuten. Abgelehnt wird Wetter, in dem kein Flugzeugtyp eine Piste benutzen dürfte. Schnee erscheint als Regen, Gewitter und Wolkenhöhe kennt das Spiel nicht. Die Schicht beginnt zur gewählten Uhrzeit, nicht zur Messzeit.
+- **Wolken** (`src/views/clouds.ts`): eine Schicht in 1250 m Höhe, reine Optik.
 - **Seed-Modus auf echten Plätzen**: `?level=seed-k1t7&seed=<Text>` und `?level=seed-edld&seed=<Text>`. Elf Flüge zu den Betriebszeiten, ohne Nebel. Der Seed-Modus von Kestrel Klassik heißt weiter `seed-challenge`.
 - **Umgebung** (`src/data/surroundings.ts`, `src/ui/surroundings.ts`, `src/views/surroundings-model.ts`): Karte im Umkreis von 5 km, Häuser im Umkreis von 3 km, gespeichert in IndexedDB. Reine Optik. Häuserhöhen sind meist geschätzt, das Gelände ist flach.
 - Die 18 Schichten: In Kestrel Klassik einzelne Landung, Abflug am Boden, Kreuzungsverkehr, Kurzschicht, Morgenverkehr, Nebelbank, dichte Welle, schwere Jets in der Dämmerung, Seed-Modus und Betriebslage. Auf Schwarze Heide „Info geben“, „Wochenende“, „Ostwind“, „Segelflug“, „Frühe Gäste“, „Mittagsruhe“, „Nachtflug“ und „Nebel“. Sind alle Flüge abgewickelt, endet die Schicht früher.

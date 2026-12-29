@@ -1,0 +1,47 @@
+import type { AirportDef } from "./types";
+import { CLEAR_M, MIN_VISIBILITY_M, VFR_M } from "./sky";
+
+/** A real measurement in the units of the game. It belongs to the shift, so saves and replays need no network. */
+export interface LiveWeather {
+  /** Minutes since 1970, UTC */
+  measuredAt: number;
+  dirDeg: number; windKt: number; gustKt?: number;
+  visibilityM: number;
+  /** 0 to 1 in tenths */
+  rain: number;
+  /** Eighths of the sky, 0 to 8 */
+  clouds: number;
+}
+const EPOCH_MIN = Date.UTC(2026, 0, 1) / 60_000;
+/** Sizes of the packed fields: gusts in knots (0 = none), visibility in 100 m, rain in tenths, cloud in eighths */
+const GUST = 100, SIGHT = CLEAR_M / 100 + 1, RAIN = 11, CLOUD = 9;
+
+/** Everything except mean wind, short enough for the code of a scenario */
+export function packLive(live: LiveWeather): string {
+  return ((((live.measuredAt - EPOCH_MIN) * CLOUD + live.clouds) * RAIN + Math.round(live.rain * 10)) * SIGHT + live.visibilityM / 100).toString(36) + (live.gustKt ?? 0).toString(36).padStart(2, "0");
+}
+export function unpackLive(text: string, dirDeg: number, windKt: number): LiveWeather | null {
+  if (!/^[0-9a-z]{3,10}$/.test(text)) return null;
+  let rest = parseInt(text.slice(0, -2), 36); const gustKt = parseInt(text.slice(-2), 36);
+  const take = (size: number) => { const value = rest % size; rest = Math.floor(rest / size); return value; };
+  const visibilityM = take(SIGHT) * 100, rain = take(RAIN) / 10, clouds = take(CLOUD), measuredAt = rest + EPOCH_MIN;
+  if (!Number.isInteger(dirDeg) || dirDeg < 0 || dirDeg >= 360 || !Number.isInteger(windKt) || windKt < 0 || gustKt >= GUST || gustKt && gustKt <= windKt || visibilityM < MIN_VISIBILITY_M) return null;
+  return { measuredAt, dirDeg, windKt, ...(gustKt && { gustKt }), visibilityM, rain, clouds };
+}
+
+/** Raw values as the weather services give them; anything may be missing. */
+export interface Measurement { time: string; dirDeg: number | null; windKmh: number | null; gustKmh: number | null; visibilityM: number | null; rain: number; cloudShare: number }
+const KMH_PER_KT = 1.852;
+/** Null if the station did not report enough for a shift */
+export function liveFrom(raw: Measurement): LiveWeather | null {
+  const at = Date.parse(raw.time); if (!Number.isFinite(at) || at / 60_000 < EPOCH_MIN || raw.windKmh === null || raw.visibilityM === null) return null;
+  const windKt = Math.min(99, Math.max(0, Math.round(raw.windKmh / KMH_PER_KT)));
+  // Light and variable winds come without a direction. In a stronger wind it is a gap in the data.
+  if (raw.dirDeg === null && windKt > 6) return null;
+  const gustKt = Math.min(99, Math.round((raw.gustKmh ?? 0) / KMH_PER_KT));
+  return { measuredAt: Math.floor(at / 60_000), dirDeg: (Math.round(raw.dirDeg ?? 0) % 360 + 360) % 360, windKt, ...(gustKt >= windKt + 5 && { gustKt }),
+    visibilityM: Math.round(Math.min(CLEAR_M, Math.max(MIN_VISIBILITY_M, raw.visibilityM)) / 100) * 100, rain: Math.round(Math.min(1, Math.max(0, raw.rain)) * 10) / 10, clouds: Math.round(Math.min(1, Math.max(0, raw.cloudShare)) * 8) };
+}
+/** Pilots at these airfields fly by sight. Below their limit nobody would come all shift long. */
+export const LIVE_SIGHT_M = VFR_M;
+export const hasLiveSight = (airport: AirportDef, live: LiveWeather): boolean => airport.radio?.service !== "info" || live.visibilityM >= LIVE_SIGHT_M;

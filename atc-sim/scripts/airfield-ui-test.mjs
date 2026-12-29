@@ -45,10 +45,22 @@ try {
 
   // Winch launch: request, light on by the player, picture, cable, light off
   await page.goto(`${base}/?level=heide-gliders&mode=standard&fast=100&bot=0&lite=1&view=overview`); await page.waitForSelector(".topbar"); await watch(); await page.waitForFunction(() => window.scene);
-  const glider = () => page.evaluate(() => { const { world, scene } = window.scene, lights = scene.getObjectByName("warning-lights"), ac = world.gliders.gliders[0]; return { on: world.gliders.lightOn, stage: ac.glider.stage, wants: ac.glider.wants, lamps: lights.geometry.attributes.position.count, cable: scene.getObjectByName("winch-cable").visible, winch: !!scene.getObjectByName("winch"), meshes: window.scene.meshes.size }; });
-  const before = await glider(); assert.deepEqual([before.on, before.stage, before.wants, before.lamps, before.winch], [false, "ready", "light", 2, true]);
+  await page.goto(`${base}/?level=heide-weekend&mode=standard&fast=200&bot=1&lite=1&view=follow`); await page.waitForSelector(".topbar"); await watch(); await page.waitForFunction(() => window.scene); await page.evaluate(() => [...document.querySelectorAll(".row")].find((row) => row.textContent.includes("D-EXWN")).click()); await page.waitForSelector(".ac-label.sel");
+  // Label and drawn aircraft have to move together, frame by frame.
+  const shake = await page.evaluate(async () => {
+    const { Vector3 } = await import("/node_modules/.vite/deps/three.js"), id = window.scene.world.aircraftList().find((ac) => ac.callsign === "D-EXWN").id, gaps = [];
+    for (let i = 0; i < 45; i++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve)); const at = window.scene.meshes.get(id).position, point = new Vector3(at.x, at.y + 5, at.z).project(window.scene.camera), stage = document.querySelector(".stage"), [x, y] = document.querySelector(".ac-label.sel").style.transform.match(/translate\(([\d.]+)px, ([\d.]+)px/).slice(1).map(Number);
+      gaps.push([x - (point.x + 1) / 2 * stage.clientWidth, y - (1 - point.y) / 2 * stage.clientHeight]);
+    }
+    const spread = (axis) => Math.max(...gaps.map((gap) => gap[axis])) - Math.min(...gaps.map((gap) => gap[axis])); return [spread(0), spread(1)];
+  });
+  assert(shake.every((px) => px < 1.5), `Tafel wackelt: ${shake}`); assert.equal(await page.evaluate(() => window.scene.routeLine.geometry.drawRange.count), 0); assert.equal(await page.$(".radar polyline"), null); console.log("✓ Die Tafel bleibt ruhig am Flugzeug, keine Linie zum nächsten Wegpunkt");
+  await page.goto(`${base}/?level=heide-gliders&mode=standard&fast=100&bot=0&lite=1&view=overview`); await page.waitForSelector(".topbar"); await watch(); await page.waitForFunction(() => window.scene);
+  const glider = () => page.evaluate(() => { const { world, scene } = window.scene, lights = scene.getObjectByName("warning-lights"), ac = world.gliders.gliders[0]; return { on: world.gliders.lightOn, stage: ac.glider.stage, wants: ac.glider.wants, lamps: lights.geometry.attributes.position.count, cable: scene.getObjectByName("winch-cable").visible, winch: !!scene.getObjectByName("winch"), meshes: window.scene.meshes.size, lying: !!world.gliders.cable(world.time)?.lying }; });
+  const before = await glider(); assert.deepEqual([before.on, before.stage, before.wants, before.lamps, before.winch, before.cable, before.lying], [false, "ready", "light", 2, true, true, true]);
   await page.evaluate(() => [...document.querySelectorAll(".row")].find((row) => row.textContent.includes("D-4718")).click()); await page.waitForSelector(".recommended-command"); assert.match(await text(".recommended-command"), /Warnlicht einschalten/); assert.match(await text(".strip"), /sperrt alle Motorstarts/); await page.screenshot({ path: ".tmp/glider-request.png" });
-  await page.keyboard.press("4"); await page.keyboard.press("e"); await page.waitForSelector(".warning-light", { timeout: 20000 }); await page.waitForFunction(() => window.scene.scene.getObjectByName("winch-cable").visible, { timeout: 40000 }); await page.screenshot({ path: ".tmp/glider-launch.png" });
+  await page.keyboard.press("4"); await page.keyboard.press("e"); await page.waitForSelector(".warning-light", { timeout: 20000 }); await page.waitForFunction(() => window.scene.scene.getObjectByName("winch-cable").visible && window.scene.world.gliders.gliders[0].glider.stage === "launch", { timeout: 40000 }); await page.screenshot({ path: ".tmp/glider-launch.png" });
   await page.waitForFunction(() => /Warnlicht ausschalten/.test(document.querySelector(".recommended-command")?.textContent ?? ""), { timeout: 60000 }); assert.equal((await glider()).cable, false); await page.keyboard.press("e"); await page.waitForFunction(() => !document.querySelector(".warning-light"), { timeout: 20000 }); assert.equal((await glider()).stage, "soaring");
   console.log("✓ Windenstart: Bitte, Warnlicht an, Seil im Bild, Warnlicht aus");
 

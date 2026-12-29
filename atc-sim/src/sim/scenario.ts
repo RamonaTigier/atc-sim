@@ -1,9 +1,11 @@
 import { AIRPORTS, CLASSIC, REAL_AIRPORTS, getAirport, type AirportId } from "../data/airports";
 import { T } from "../i18n";
 import { AIRLINES, ARRIVAL_ENTRIES, CHALLENGE_ID, CHALLENGE_VERSION, challengeSeedHash, createChallenge, normalizeChallengeSeed } from "./challenge";
+import { hasLiveSight, packLive, unpackLive, type LiveWeather } from "./live-weather";
 import { windRestriction } from "./operations";
 import { Rng } from "./rng";
 import { fieldStatus, isUnattended } from "./rules";
+import { CLEAR_M, REDUCED_M } from "./sky";
 import type { FlightPlanDef, LevelDef, SkyFrame } from "./types";
 
 /**
@@ -25,7 +27,7 @@ export const HALF_HOUR = 30;
 /** Longest shift. An airfield has to be open until the end. */
 const DURATION_MIN = 60;
 
-export interface ScenarioConfig { airport: AirportId; startClockMin: number; traffic: Traffic; windDirDeg: number; windKt: number; sight: Sight; variant: number }
+export interface ScenarioConfig { airport: AirportId; startClockMin: number; traffic: Traffic; windDirDeg: number; windKt: number; sight: Sight; variant: number; /** A real measurement. It replaces wind and visibility, which then hold the nearest steps. */ live?: LiveWeather }
 export const DEFAULT_SCENARIO: ScenarioConfig = { airport: REAL_AIRPORTS[0]!, startClockMin: 9 * 60, traffic: "normal", windDirDeg: 270, windKt: 8, sight: "clear", variant: 1 };
 
 /** Types that have to cope with the wind. Light aircraft bear less of it. */
@@ -39,15 +41,15 @@ const FIELDS: Partial<Record<AirportId, FieldTraffic>> = {
   // W2 stays empty, because its only way out leads past W1.
   edld: { stands: ["P1", "P2", "P3", "P4", "P5", "W1"], registration: (rng, typeId) => `D-${typeId === "UL" ? "M" : typeId === "MEP" ? "G" : "E"}${letters(rng, 3)}`,
     runways: { 26: { main: "DINSLAKEN", side: "BOTTROP", straightIn: "GLADBECK", final: "F26" }, "08": { main: "GLADBECK", side: "BOTTROP", straightIn: "DINSLAKEN", final: "F08" } } },
-  // Real American registrations never start with a zero, so these belong to nobody.
-  k1t7: { stands: ["W1", "W2", "W3", "W4", "W5", "W6"], registration: (rng) => `N0${rng.int(10, 99)}${letters(rng, 2)}`,
+  // As in America: never a zero in front, at most five characters after the N.
+  k1t7: { stands: ["W1", "W2", "W3", "W4", "W5", "W6"], registration: (rng) => `N${rng.int(100, 999)}${letters(rng, 2)}`,
     runways: { 13: { main: "CANYON", side: "WIMBERLEY", straightIn: "SISTERDALE", final: "F13" }, 31: { main: "BLANCO", side: "WIMBERLEY", straightIn: "BRACKEN", final: "F31" } } },
 };
 
 /** The runway most into the wind that every type may use, or nothing if there is none. */
-export function runwayFor(airport: AirportId, dirDeg: number, speedKt: number): string | undefined {
+export function runwayFor(airport: AirportId, dirDeg: number, speedKt: number, gustKt?: number): string | undefined {
   const runways = RUNWAYS[airport].map((id) => getAirport(airport).runways.find((runway) => runway.id === id)!), head = (hdg: number) => Math.cos((dirDeg - hdg) * Math.PI / 180);
-  return runways.filter((runway) => TYPES[airport].every((type) => !windRestriction({ dirDeg, speedKt }, runway.hdg, type))).sort((a, b) => head(b.hdg) - head(a.hdg))[0]?.id;
+  return runways.filter((runway) => TYPES[airport].every((type) => !windRestriction({ dirDeg, speedKt, gustKt }, runway.hdg, type))).sort((a, b) => head(b.hdg) - head(a.hdg))[0]?.id;
 }
 /** Small aircraft fly by sight, so fog that never lifts would leave nothing to do. */
 export const sightPossible = (airport: AirportId, sight: Sight): boolean => airport === CLASSIC || sight !== "fog";
@@ -57,20 +59,34 @@ export function timePossible(airport: AirportId, clockMin: number): boolean {
 }
 export const startTimes = (airport: AirportId): number[] => Array.from({ length: 48 }, (_, i) => i * HALF_HOUR).filter((clock) => timePossible(airport, clock));
 
-/** Nearest playable mix, for example after changing the airport. */
-export function playable(config: ScenarioConfig): ScenarioConfig {
-  const { airport, windDirDeg } = config, speeds = [...WIND_SPEEDS].filter((speed) => runwayFor(airport, windDirDeg, speed)), times = startTimes(airport);
-  return { ...config, sight: sightPossible(airport, config.sight) ? config.sight : "clearing",
-    windKt: speeds.filter((speed) => speed <= config.windKt).at(-1) ?? speeds[0]!,
-    startClockMin: [...times].sort((a, b) => Math.abs(a - config.startClockMin) - Math.abs(b - config.startClockMin))[0]! };
+/** Why nobody could fly in this weather, or nothing */
+export function liveProblem(airport: AirportId, live: LiveWeather): "wind" | "sight" | undefined {
+  return !runwayFor(airport, live.dirDeg, live.windKt, live.gustKt) ? "wind" : !hasLiveSight(getAirport(airport), live) ? "sight" : undefined;
+}
+/** The steps closest to a measurement. They space the traffic and are where the player continues by hand. */
+function stepsOf(live: LiveWeather): Pick<ScenarioConfig, "windDirDeg" | "windKt" | "sight"> {
+  return { windDirDeg: Math.round(live.dirDeg / 45) % 8 * 45, windKt: [...WIND_SPEEDS].sort((a, b) => Math.abs(a - live.windKt) - Math.abs(b - live.windKt))[0]!, sight: live.visibilityM < REDUCED_M ? "haze" : live.rain > 0 ? "rain" : "clear" };
 }
 
-/** Short code that holds the whole mix. It stays below the 40 characters a seed may have. Example: "EDLD-0930-N-225-08-CLEAR-0001". */
-export const scenarioCode = (c: ScenarioConfig): string => [c.airport, `${String(Math.floor(c.startClockMin / 60)).padStart(2, "0")}${String(c.startClockMin % 60).padStart(2, "0")}`, c.traffic[0], String(c.windDirDeg).padStart(3, "0"), String(c.windKt).padStart(2, "0"), c.sight, String(c.variant).padStart(4, "0")].join("-").toUpperCase();
+/** Nearest playable mix, for example after changing the airport. */
+export function playable(config: ScenarioConfig): ScenarioConfig {
+  const { airport, windDirDeg, live } = config, speeds = [...WIND_SPEEDS].filter((speed) => runwayFor(airport, windDirDeg, speed)), times = startTimes(airport);
+  const startClockMin = [...times].sort((a, b) => Math.abs(a - config.startClockMin) - Math.abs(b - config.startClockMin))[0]!;
+  if (live && !liveProblem(airport, live)) return { ...config, ...stepsOf(live), startClockMin };
+  const { live: _live, ...own } = config;
+  return { ...own, sight: sightPossible(airport, config.sight) ? config.sight : "clearing", windKt: speeds.filter((speed) => speed <= config.windKt).at(-1) ?? speeds[0]!, startClockMin };
+}
+
+/** Short code that holds the whole mix. It stays below the 40 characters a seed may have. Example: "EDLD-0930-N-225-08-CLEAR-0001". Real weather has its own wind and an L with the rest of the measurement: "EDLD-0930-N-230-10-L2K9QZ1MCH-0001". */
+export const scenarioCode = (c: ScenarioConfig): string => [c.airport, `${String(Math.floor(c.startClockMin / 60)).padStart(2, "0")}${String(c.startClockMin % 60).padStart(2, "0")}`, c.traffic[0], String(c.live?.dirDeg ?? c.windDirDeg).padStart(3, "0"), String(c.live?.windKt ?? c.windKt).padStart(2, "0"), c.live ? `l${packLive(c.live)}` : c.sight, String(c.variant).padStart(4, "0")].join("-").toUpperCase();
 export function parseScenario(code: string | null | undefined): ScenarioConfig | null {
   const parts = (code ?? "").trim().toLowerCase().split("-"); if (parts.length !== 7) return null;
   const [airport, clock, traffic, dir, speed, sight, variant] = parts as [string, string, string, string, string, string, string];
   const config = { airport: airport as AirportId, startClockMin: Number(clock.slice(0, 2)) * 60 + Number(clock.slice(2)), traffic: TRAFFIC.find((item) => item[0] === traffic)!, windDirDeg: Number(dir), windKt: Number(speed), sight: sight as Sight, variant: Number(variant) };
+  if (sight.startsWith("l")) {
+    const live = Object.hasOwn(AIRPORTS, airport) && config.traffic && /^\d{4}$/.test(variant) && startTimes(config.airport).includes(config.startClockMin) ? unpackLive(sight.slice(1), config.windDirDeg, config.windKt) : null;
+    return live && !liveProblem(config.airport, live) ? playable({ ...config, live }) : null;
+  }
   return Object.hasOwn(AIRPORTS, airport) && config.traffic && SIGHTS.includes(config.sight) && WIND_DIRECTIONS.includes(config.windDirDeg as 0) && WIND_SPEEDS.includes(config.windKt as 3)
     && /^\d{4}$/.test(variant) && startTimes(config.airport).includes(config.startClockMin) && sightPossible(config.airport, config.sight) && runwayFor(config.airport, config.windDirDeg, config.windKt) ? config : null;
 }
@@ -155,14 +171,14 @@ export function createSeedShift(airport: AirportId, value: string | number | nul
 }
 
 function compose(config: ScenarioConfig, rng: Rng): Omit<LevelDef, "id" | "name" | "description"> {
-  const runwayId = runwayFor(config.airport, config.windDirDeg, config.windKt)!;
+  const { live } = config, runwayId = live ? runwayFor(config.airport, live.dirDeg, live.windKt, live.gustKt)! : runwayFor(config.airport, config.windDirDeg, config.windKt)!;
   const flights = (config.airport === CLASSIC ? airliners(config, rng) : smallAircraft(config, runwayId, rng)).sort((a, b) => a.atMin - b.atMin || a.callsign.localeCompare(b.callsign)), { rules } = getAirport(config.airport);
   // Outside regular hours most guests have registered. The others have to be turned away, so they do not count towards the goal.
   const outside = flights.filter((flight) => flight.kind === "arr" && fieldStatus(rules, config.startClockMin + flight.atMin) === "ppr" || flight.kind === "arr" && fieldStatus(rules, config.startClockMin + flight.atMin + 10) === "ppr");
-  const uninvited = outside.filter((_, i) => i % 4 === 2), ppr = outside.filter((flight) => !uninvited.includes(flight)).map((flight) => flight.callsign), sky = skyOf(config.sight, rng);
+  const uninvited = outside.filter((_, i) => i % 4 === 2), ppr = outside.filter((flight) => !uninvited.includes(flight)).map((flight) => flight.callsign), sky = live ? live.visibilityM < CLEAR_M || live.rain ? [{ atMin: 0, visibilityM: live.visibilityM, rain: live.rain }] : [] : skyOf(config.sight, rng);
   return {
     airportId: config.airport, startClockMin: config.startClockMin, durationMin: DURATION_MIN, typicalMin: Math.round(flights.at(-1)!.atMin + 13), runwayId,
-    wind: { dirDeg: config.windDirDeg, speedKt: config.windKt }, maxAircraft: 12, targetMovements: Math.max(1, Math.floor((flights.length - uninvited.length) * .9)),
+    wind: live ? { dirDeg: live.dirDeg, speedKt: live.windKt, ...(live.gustKt && { gustKt: live.gustKt }) } : { dirDeg: config.windDirDeg, speedKt: config.windKt }, ...(live && { clouds: live.clouds, measuredAt: live.measuredAt }), maxAircraft: 12, targetMovements: Math.max(1, Math.floor((flights.length - uninvited.length) * .9)),
     ...(sky.length && { sky }), ...(ppr.length && { ppr }), flights,
   };
 }

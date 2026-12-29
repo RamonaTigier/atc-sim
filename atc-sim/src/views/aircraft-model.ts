@@ -106,9 +106,9 @@ export function makeAircraftMesh(typeId: string, airline: string): THREE.Group {
       }
       root.add(rotor); (root.userData.rotors ??= []).push(rotor);
     }
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(.22, 6, 4), new THREE.MeshBasicMaterial({ color: side < 0 ? 0xf54c4c : 0x63e9b8 }));
-    lamp.position.set(-length * .15, main.position.y + span * .0175, side * span / 2); root.add(lamp);
+    addNavLight(root, .32, side, -length * .15, main.position.y + span * .0175, side * span / 2);
   }
+  addNavLight(root, .25, 0, -length * .5 - .1, bodyY + radius * .35, 0);
   const finHeight = wide ? 9.8 : prop ? 5.3 : 6.5;
   const finShape = new THREE.Shape([new THREE.Vector2(-length * .13, 0), new THREE.Vector2(-length * .08, finHeight), new THREE.Vector2(-length * .025, finHeight * .94), new THREE.Vector2(length * .065, 0)]);
   const fin = new THREE.Mesh(new THREE.ExtrudeGeometry(finShape, { depth: .3, bevelEnabled: true, bevelSize: .08, bevelThickness: .08, bevelSegments: 1 }), accent);
@@ -161,6 +161,14 @@ export function makeAircraftMesh(typeId: string, airline: string): THREE.Group {
   return root;
 }
 
+/** Position lights as in reality: red on the left wing, green on the right, white at the tail. */
+export const NAV_COLORS = { left: 0xff1414, right: 0x00d948, tail: 0xffffff };
+function addNavLight(root: THREE.Group, radius: number, side: number, x: number, y: number, z: number): void {
+  // Without tone mapping, which would turn the pure colours into pink and mint.
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(radius, 8, 6), new THREE.MeshBasicMaterial({ color: side < 0 ? NAV_COLORS.left : side > 0 ? NAV_COLORS.right : NAV_COLORS.tail, toneMapped: false }));
+  lamp.position.set(x, y, z); root.add(lamp); (root.userData.nav ??= {})[side < 0 ? "left" : side > 0 ? "right" : "tail"] = lamp.position.clone();
+}
+
 /** Small propeller aircraft with fixed gear. Same axes and animated parts as the large ones. */
 function makeLightMesh(type: AircraftTypeDef, livery: string): THREE.Group {
   const { wing: layout, engines, spanM: span } = type.light!, length = type.lengthM, root = new THREE.Group();
@@ -168,6 +176,8 @@ function makeLightMesh(type: AircraftTypeDef, livery: string): THREE.Group {
   const color = [0x2459a5, 0xb8322f, 0x1f7a58, 0xd99a1c, 0x3d4654][hash % 5]!, yellow = hash % 7 === 3;
   const standard = (options: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(options);
   const paint = standard({ color: yellow ? 0xf0c62c : 0xf3f4f2, roughness: .35, metalness: .05 }), accent = standard({ color: yellow ? 0x2b2f33 : color, roughness: .4 }), glass = standard({ color: 0x1b3444, roughness: .15, metalness: .3 });
+  // Red or green paint on both wing tips would look like wrong position lights.
+  const tips = !yellow && (color === 0xb8322f || color === 0x1f7a58) ? paint : accent;
   const metal = standard({ color: 0x9aa3a6, roughness: .4, metalness: .6 }), rubber = standard({ color: 0x202327, roughness: .92 });
   const put = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = root) => { const mesh = new THREE.Mesh(geometry, material); mesh.position.set(x, y, z); parent.add(mesh); return mesh; };
   const radius = type.id === "UL" ? .56 : engines === 2 ? .68 : .63, high = layout === "high", bodyY = high ? 1.32 : engines === 2 ? 1.22 : 1.12, nose = length * .42;
@@ -183,8 +193,8 @@ function makeLightMesh(type: AircraftTypeDef, livery: string): THREE.Group {
     const shape = new THREE.Shape([[0, 0], [-chord * .06, side * span * .5], [-chord * (high ? .8 : .72), side * span * .5], [-chord, 0]].map(([x, z]) => new THREE.Vector2(x, z)));
     const geometry = new THREE.ExtrudeGeometry(shape, { depth: .13, bevelEnabled: true, bevelSize: .03, bevelThickness: .03, bevelSegments: 1 }); geometry.rotateX(Math.PI / 2);
     const main = put(geometry, paint, wingX, wingY, 0); main.rotation.x = -side * (high ? .025 : .1);
-    const tipY = wingY + span / 2 * Math.sin(high ? .025 : .1); put(new THREE.BoxGeometry(chord * .8, .15, .45), accent, wingX - chord * .42, tipY - .05, side * (span / 2 - .18));
-    put(new THREE.SphereGeometry(.09, 6, 4), new THREE.MeshBasicMaterial({ color: side < 0 ? 0xf54c4c : 0x63e9b8 }), wingX - chord * .15, tipY, side * span / 2);
+    const tipY = wingY + span / 2 * Math.sin(high ? .025 : .1); put(new THREE.BoxGeometry(chord * .8, .15, .45), tips, wingX - chord * .42, tipY - .05, side * (span / 2 - .18));
+    addNavLight(root, .12, side, wingX - chord * .15, tipY, side * span / 2);
     if (high) { const from = new THREE.Vector3(wingX - chord * .4, bodyY - radius * .7, side * radius * .8), to = new THREE.Vector3(wingX - chord * .4, wingY - .1, side * span * .27), strut = put(new THREE.CylinderGeometry(.045, .045, from.distanceTo(to), 6), paint, 0, 0, 0); strut.position.copy(from).add(to).multiplyScalar(.5); strut.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.sub(from).normalize()); }
   }
   put(new THREE.BoxGeometry(length * .11, .07, span * .3), paint, nose - length * .94, bodyY + radius * .25, 0);
@@ -205,6 +215,7 @@ function makeLightMesh(type: AircraftTypeDef, livery: string): THREE.Group {
     const tire = put(new THREE.CylinderGeometry(.2, .2, .14, 14), rubber, x, .2, z, gear); tire.rotation.x = Math.PI / 2;
     if (!high) { const fairing = put(new THREE.SphereGeometry(1, 10, 6), paint, x - .05, .27, z, gear); fairing.scale.set(.42, .2, .13); }
   }
+  addNavLight(root, .08, 0, nose - length - .04, bodyY + radius * .2, 0);
   root.userData.gear = gear; root.userData.fixedGear = true; root.add(gear);
   const beacon = put(new THREE.SphereGeometry(.07, 6, 4), new THREE.MeshBasicMaterial({ color: 0xff5449, transparent: true }), nose - length * .97, bodyY + 1.5, 0); root.userData.beacons = [beacon];
   batchStaticParts(gear); for (const rotor of root.userData.rotors) batchStaticParts(rotor); batchStaticParts(root, new Set([beacon]));

@@ -37,7 +37,7 @@ Reports are handled as time permits. There are no guaranteed response times and 
 - **Cheating in your own saved game.** The game runs entirely in the browser, so the key that scrambles saved game files can be read from the shipped game. It prevents accidental edits, not deliberate ones.
 - The public test key in the source code. It is public on purpose.
 - Losing saved games because browser data was cleared
-- Outages or vulnerabilities of third-party services such as the OpenStreetMap servers, GitHub or itch.io
+- Outages or vulnerabilities of third-party services such as the OpenStreetMap servers, the weather services, GitHub or itch.io
 - Scanner reports without a way to exploit the finding
 
 Bugs without a security impact belong in the public issues.

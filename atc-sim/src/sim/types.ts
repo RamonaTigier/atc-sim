@@ -252,7 +252,7 @@ export interface LevelDef {
   /** Active runway (AirportDef.runways[].id) */
   runwayId: string;
   /** Wind: direction it blows from, and speed */
-  wind: { dirDeg: number; speedKt: number };
+  wind: WeatherDef;
   /** Maximum number of aircraft at the same time */
   maxAircraft: number;
   /** Movements needed to pass (used for grading) */
@@ -261,6 +261,10 @@ export interface LevelDef {
   description?: string;
   /** Weather over time, interpolated. Visibility is part of the rules (src/sim/sky.ts), rain only of picture and sound. */
   sky?: SkyFrame[];
+  /** Eighths of the sky, only for the picture. Without a value they follow from the sky. */
+  clouds?: number;
+  /** Real weather: time of the measurement in minutes since 1970, UTC */
+  measuredAt?: number;
   lesson?: boolean;
   /** The same seed yields the same traffic; records are kept per seed. */
   seed?: string;

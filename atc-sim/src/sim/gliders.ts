@@ -23,7 +23,7 @@ const ROLL_SEC = 4, ROLL_ACCEL = 6.5, CLIMB_SEC = 34, CABLE_FALL_SEC = 18, CABLE
 const SPEED = 25, FINAL_SPEED = 23, THERMAL_R = 130, TURN_RATE = 14;
 const DOWNWIND_M = 450, BASE_M = 450, GLIDE = .11;
 
-export interface CableState { from: Vec2; to: Vec2; heightM: number }
+export interface CableState { from: Vec2; to: Vec2; heightM: number; /** On the grass, hooked to a glider that waits for its launch */ lying?: boolean; /** Glider at its end */ glider?: Aircraft }
 
 export class GliderField {
   readonly gliders: Aircraft[];
@@ -98,10 +98,14 @@ export class GliderField {
     return { ok: true, seat: "INFO", radio: cmd.kind === "winch" ? R.radio.lightOn : R.radio.lightOff };
   }
 
-  /** What to draw between winch and glider, or while the cable falls after the release */
+  /** What to draw between winch and glider: lying ready, during the launch, and while the cable falls after the release */
   cable(time: number): CableState | null {
-    const flying = this.gliders.find((ac) => ac.glider!.stage === "launch"); if (flying) return { from: this.winch, to: flying.pos, heightM: Math.max(.4, flying.altM - this.idx.def.elevationM) };
-    if (!this.releasedAt || this.cableDownAt === null || time >= this.cableDownAt) return null;
+    const flying = this.gliders.find((ac) => ac.glider!.stage === "launch"); if (flying) return { from: this.winch, to: flying.pos, heightM: Math.max(.4, flying.altM - this.idx.def.elevationM), glider: flying };
+    if (!this.releasedAt || this.cableDownAt === null || time >= this.cableDownAt) {
+      // Back at the start, the cable is hooked on at once and lies there until the winch pulls.
+      const next = this.queue()[0]; if (!next || next.glider!.stage === "queued" && (time < this.winchReadyAt || dist(next.pos, this.launchPoint) > .5)) return null;
+      return { from: this.winch, to: next.pos, heightM: .4, lying: true, glider: next };
+    }
     const left = clamp((this.cableDownAt - time) / CABLE_FALL_SEC, 0, 1), { pos, heightM } = this.releasedAt;
     return { from: this.winch, to: { x: this.winch.x + (pos.x - this.winch.x) * left, y: this.winch.y + (pos.y - this.winch.y) * left }, heightM: heightM * left };
   }

@@ -38,6 +38,8 @@ The original MIT License and copyright notices are retained.
 - **Operational events**: runway inspections and gusts are announced. Inspections can be moved into a traffic gap. Crosswind limits depend on runway direction and aircraft type.
 - **Two real airfields**: Kestrel Airpark in Texas (K1T7), a residential airpark with hangars along the taxiway, and Schwarze Heide (EDLD) with its buildings, operations on 08 and 26, a traffic circuit, light aircraft, winch-launched gliders, helicopters and parachutists. Opening hours, prior permission and noise abatement matter.
 - **Your own scenario**: in the open sector you set airport, time, traffic, wind and visibility yourself. The same code gives the same schedule.
+- **Credits**: the main menu lists all people, services and licenses.
+- **Current weather**: Your own scenario can use the latest measurement near the airfield. The game asks the weather service for it, which sees your IP address like any website.
 - **Kestrel Classic**: the fictional airport of the original game has its own menu entry with its lessons and shifts.
 - **18 shifts and seeded challenges on every airfield**: from a first landing and a dense 14-minute short shift to traffic waves and three arrival streams. The same seed gives the same schedule, best results are stored per seed and rules version.
 - **Accessibility**: dark, light and high contrast colours, text up to 150 %, less motion, keyboard operation, radio for screen readers. [Status and limits](docs/BARRIEREFREIHEIT.md) (German).
@@ -134,5 +136,6 @@ The code is under the [MIT License](LICENSE). The title picture, the name and lo
 - Original project [atc-sim](https://github.com/starlake4G/atc-sim): © 2026 starlake4G
 - Further development as Final Vector: © 2026 CAMASS
 - Map data of the airfield Schwarze Heide: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), see [airport data license](atc-sim/src/data/airports/LICENSE.md) (German)
+- Current weather: source [Deutscher Wetterdienst](https://www.dwd.de/copyright), loaded through [Bright Sky](https://brightsky.dev/), values converted and rounded. For the USA the [National Weather Service](https://www.weather.gov/). Measurements are loaded while playing and are not part of the repository.
 
 All notices and the license text must be kept in every copy. A build therefore includes them as `LICENSE.txt`, and the library licenses as `THIRD-PARTY-LICENSES.md`.

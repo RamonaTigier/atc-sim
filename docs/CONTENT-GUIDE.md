@@ -204,7 +204,7 @@ Die Schicht bestimmt mit `gliders: [{ callsign, launchesMin, flightMin }]`, wer 
 
 ### 1.11 Seed-Modus und Schriftzug
 
-- Jeder Platz aus `REAL_AIRPORTS` bekommt Seed-Modus und eigenes Szenario von selbst. Dafür braucht er in `src/sim/scenario.ts` einen Eintrag in `FIELDS`: Parkpositionen für Abflüge, erfundene Kennzeichen und je Betriebsrichtung die Einflugpunkte.
+- Jeder Platz aus `REAL_AIRPORTS` bekommt Seed-Modus und eigenes Szenario von selbst. Dafür braucht er in `src/sim/scenario.ts` einen Eintrag in `FIELDS`: Parkpositionen für Abflüge, Kennzeichen und je Betriebsrichtung die Einflugpunkte. Für „Aktuelles Wetter“ genügt in Deutschland `geo`, in den USA braucht der Platz eine Messstation in `STATIONS` (`src/data/weather-services.ts`).
 - Parkpositionen am Rollweg brauchen etwa 24 m Abstand untereinander und 25 m zur Rollspur, sonst blockieren sich rollende Flugzeuge.
 - `tribute?` im Profil legt einen anklickbaren Schriftzug ins Gras: `text`, `note`, `url`, `pos`, `hdg` (Leserichtung), `widthM`. Er darf Piste und Rollwege nicht berühren, `airfield:test` prüft das. Der Überblick blickt dann von der lesbaren Seite.
 

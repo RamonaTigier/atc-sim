@@ -25,7 +25,16 @@
 .scenario-fields label span { display:block; margin-bottom:4px; color:var(--accent); font-size:calc(11px*var(--text-scale)); }
 .scenario-fields select { width:100%; padding:7px 8px; font:inherit; font-size:calc(12px*var(--text-scale)); color:var(--text); background:var(--sidebar); border:1px solid var(--border); border-radius:5px; }.scenario-fields option { background:var(--sidebar); }.scenario-fields option:disabled { color:var(--muted); }
 .scenario-fields button { padding:8px; }.scenario-detail .scenario-summary { margin:10px 0 0; color:var(--text); font-size:calc(12px*var(--text-scale)); }.scenario-detail .scenario-hint { margin:4px 0 0; font-size:calc(11px*var(--text-scale)); line-height:1.5; }
+.live-weather { grid-column:1/-1; display:grid; grid-template-columns:1fr auto; gap:6px 14px; align-items:end; padding:10px 12px; background:var(--sidebar); border:1px solid var(--border); border-radius:6px; }
+.live-weather dl { display:grid; grid-template-columns:auto 1fr; gap:3px 14px; margin:0; font-size:calc(12px*var(--text-scale)); }.live-weather dt { color:var(--accent); }.live-weather dd { margin:0; color:var(--text); }.live-weather dd small { margin-left:8px; color:var(--muted); font-size:calc(11px*var(--text-scale)); }
+.scenario-detail .live-weather p { grid-column:1/-1; margin:2px 0 0; font-size:calc(11px*var(--text-scale)); }
 .with-builder .airport-preview,.with-builder .scenario-stats,.with-builder .scenario-note { display:none; }
+
+@media(max-height:800px) and (min-width:761px) { .with-builder>.eyebrow,.with-builder>h2+p { display:none; }.with-builder>h2 { margin-top:0; }.scenario-detail .scenario-summary { margin-top:6px; } }
+
+.credit-list { list-style:none; margin:0; padding:0; display:grid; gap:14px; }.credit-list li { display:grid; grid-template-columns:1fr auto; gap:2px 16px; align-items:baseline; }.credit-list b { font-size:calc(13px*var(--text-scale)); font-weight:550; color:var(--text); }.credit-list em { font-style:normal; font-size:calc(12px*var(--text-scale)); color:var(--muted); }
+.credit-list em a { color:var(--text); }.option .credit-list p { grid-column:1/-1; margin:0; color:var(--text); }.credits-modal .credits-note { margin:16px 0 0; color:var(--muted); font-size:calc(12px*var(--text-scale)); line-height:1.6; }
+@media(max-width:760px) { .credit-list li { grid-template-columns:1fr; } }
 
 .options-overlay { z-index:40; }.in-menu .options-overlay { background:color-mix(in srgb,var(--window) 62%,transparent); }
 .options-modal { width:min(760px,calc(100vw - 32px)); padding:0 28px 20px; background:var(--panel); border-color:var(--border); }
