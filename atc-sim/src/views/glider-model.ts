@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { TowCrew } from "./tow-crew";
 import type { Aircraft } from "../sim/types";
 import type { World } from "../sim/world";
 
@@ -77,20 +78,7 @@ export class ChuteModel {
 /** Metres of rope between the glider and the lines of the parachute */
 const LEADER_M = 9, OPENS_SEC = 1.4, UP = new THREE.Vector3(0, 1, 0);
 
-const TOW_ROPE_M = 7.5, TRACTOR_SPEED = 9;
-/** Small field tractor that fetches landed gliders. The bonnet points along +x. */
-function makeTractor(): THREE.Group {
-  const root = new THREE.Group(), paint = standard(0x6d7f8c, .45), dark = standard(0x202427, .85), glass = standard(0x2a4757, .15, .2), rim = standard(0xc9cdcf, .6);
-  const box = (w: number, h: number, d: number, material: THREE.Material, x: number, y: number) => { const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material); mesh.position.set(x, y, 0); root.add(mesh); };
-  box(1.35, .55, .7, paint, .75, .95); box(.06, .4, .55, dark, 1.44, .95); box(1.1, .3, .9, dark, -.35, .7); box(.95, .85, .95, glass, -.4, 1.45); box(1.15, .08, 1.12, paint, -.4, 1.93); box(.07, .7, .07, dark, .95, 1.5); box(.5, .1, .1, dark, -1.15, .45);
-  for (const side of [-1, 1]) {
-    for (const [x, r, w] of [[-.55, .62, .34], [1.05, .36, .24]] as const) { const tyre = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 18), dark), hub = new THREE.Mesh(new THREE.CylinderGeometry(r * .5, r * .5, w + .03, 12), rim); for (const mesh of [tyre, hub]) { mesh.rotation.x = Math.PI / 2; mesh.position.set(x, r, side * .72); root.add(mesh); } }
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(1.1, .07, .36), paint); guard.position.set(-.55, 1.28, side * .7); root.add(guard);
-  }
-  root.traverse((object) => { if (object instanceof THREE.Mesh) object.castShadow = object.receiveShadow = true; }); root.name = "glider-tractor"; return root;
-}
-
-/** Winch, launch cart, cable and the two yellow warning lights. */
+/** Winch, launch crew, cable and the two yellow warning lights. */
 export class GliderModel {
   readonly root = new THREE.Group();
   private readonly cable: THREE.Line;
@@ -98,10 +86,7 @@ export class GliderModel {
   private releasedAt: number | null = null;
   private readonly glow: THREE.Points;
   private readonly drum = new THREE.Group();
-  private readonly tractor = makeTractor();
-  private readonly rope: THREE.Line;
-  private readonly parked = new THREE.Vector3();
-  private drivenAt: number | null = null;
+  private readonly crew: TowCrew | null = null;
 
   constructor(world: World) {
     const { gliders } = world, lights = world.idx.def.glider?.lights ?? [], positions: number[] = [];
@@ -114,7 +99,6 @@ export class GliderModel {
     this.glow = new THREE.Points(lamps, new THREE.PointsMaterial({ size: 26, sizeAttenuation: false, map: lampTexture(), transparent: true, depthWrite: false, fog: false })); this.glow.visible = false; this.glow.name = "warning-lights"; this.glow.frustumCulled = false;
     this.cable = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x2b2f31, transparent: true, opacity: .75 })); this.cable.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(25 * 3), 3)); this.cable.frustumCulled = false; this.cable.visible = false; this.cable.name = "winch-cable";
     this.chute.root.visible = false;
-    this.rope = new THREE.Line(new THREE.BufferGeometry(), this.cable.material); this.rope.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3)); this.rope.frustumCulled = false; this.rope.visible = false;
     this.root.add(this.glow, this.cable, this.chute.root);
     if (!gliders) return;
     const facing = Math.atan2(gliders.launchPoint.y - gliders.winch.y, gliders.launchPoint.x - gliders.winch.x), winch = new THREE.Group();
@@ -122,30 +106,17 @@ export class GliderModel {
     for (const x of [-1.7, 1.7]) for (const z of [-1.05, 1.05]) { const wheel = new THREE.Mesh(new THREE.CylinderGeometry(.48, .48, .3, 14), dark); wheel.rotation.x = Math.PI / 2; wheel.position.set(x, .48, z); winch.add(wheel); }
     for (const z of [-.5, .5]) { const reel = new THREE.Mesh(new THREE.CylinderGeometry(.62, .62, .5, 12), steel); reel.rotation.x = Math.PI / 2; reel.position.z = z; this.drum.add(reel); } this.drum.position.set(1.4, 1.65, 0); winch.add(this.drum);
     winch.position.set(gliders.winch.x, 0, -gliders.winch.y); winch.rotation.y = facing; winch.name = "winch"; this.root.add(winch);
-    // The launch crew's cart, behind the queue
-    const cart = new THREE.Group(); box(3, 1.7, 1.9, standard(0xf2f2ec, .8), 0, 1.35, 0, cart); box(3.02, .35, 1.92, standard(0xc9372c, .8), 0, 1.1, 0, cart); box(1, .6, .05, standard(0x2a4757, .2), .3, 1.75, .96, cart);
-    const back = { x: gliders.launchPoint.x - gliders.winch.x, y: gliders.launchPoint.y - gliders.winch.y }, length = Math.hypot(back.x, back.y); cart.position.set(gliders.launchPoint.x + back.x / length * 13, 0, -(gliders.launchPoint.y + back.y / length * 13)); cart.rotation.y = facing; this.root.add(cart);
-    const beside = { x: -back.y / length * 6, y: back.x / length * 6 }; this.parked.set(gliders.launchPoint.x + back.x / length * 13 + beside.x, 0, -(gliders.launchPoint.y + back.y / length * 13 + beside.y)); this.tractor.rotation.y = facing; this.root.add(this.tractor, this.rope);
-  }
-
-  /** The tractor drives up to a landed glider, pulls it back and returns to its place beside the cart. */
-  private drive(world: World, hookOf: (ac: Aircraft) => THREE.Vector3 | null): void {
-    const job = world.gliders!.gliders.find((ac) => ac.route && ["towed", "queued"].includes(ac.glider!.stage)) ?? world.gliders!.gliders.find((ac) => ac.glider!.stage === "landing" && ac.gs === 0), hook = job && hookOf(job), angle = job ? (90 - job.hdg) * Math.PI / 180 : 0;
-    const goal = hook ? new THREE.Vector3(hook.x + Math.cos(angle) * TOW_ROPE_M, 0, hook.z - Math.sin(angle) * TOW_ROPE_M) : this.parked, at = this.tractor.position, way = goal.clone().sub(at), left = Math.hypot(way.x, way.z), pulls = !!hook && !!job!.route && left < 6;
-    const passed = this.drivenAt === null || world.time < this.drivenAt ? Infinity : world.time - this.drivenAt, step = pulls || passed > 5 ? left : Math.min(left, TRACTOR_SPEED * passed); this.drivenAt = world.time;
-    if (left > .001) at.addScaledVector(way, step / left); if (pulls) this.tractor.rotation.y = angle; else if (left > .5) this.tractor.rotation.y = Math.atan2(-way.z, way.x);
-    this.rope.visible = pulls; if (!pulls) return;
-    const line = this.rope.geometry.getAttribute("position") as THREE.BufferAttribute; line.setXYZ(0, hook!.x, hook!.y, hook!.z); line.setXYZ(1, at.x - Math.cos(angle) * 1.4, .45, at.z + Math.sin(angle) * 1.4); line.needsUpdate = true;
+    this.crew = new TowCrew(gliders, this.cable.material as THREE.Material); this.root.add(this.crew.root);
   }
 
   update(world: World, hookOf: (ac: Aircraft) => THREE.Vector3 | null): void {
     const field = world.gliders; if (!field) return;
-    this.drive(world, hookOf);
+    this.crew!.update(world, hookOf);
     this.glow.visible = field.lightOn && Math.floor(world.time * 2) % 2 === 0;
     const cable = field.cable(world.time); this.cable.visible = this.chute.root.visible = !!cable; if (!cable) { this.releasedAt = null; return; }
     if (!cable.lying) this.drum.rotation.z = world.time * 14;
     // Hooked to the drawn aircraft, which glides between the steps of the simulation
-    const hook = cable.glider && hookOf(cable.glider), to = hook ? { x: hook.x, y: -hook.z } : cable.to, heightM = hook ? hook.y : cable.heightM;
+    const hook = cable.glider && (cable.hooking === undefined ? hookOf(cable.glider) : this.crew!.cableEnd(cable.glider, cable.hooking, hookOf)), to = hook ? { x: hook.x, y: -hook.z } : cable.to, heightM = hook ? hook.y : cable.heightM;
     const line = this.cable.geometry.getAttribute("position") as THREE.BufferAttribute, count = line.count, length = Math.hypot(to.x - cable.from.x, to.y - cable.from.y) || 1;
     for (let i = 0; i < count; i++) {
       // At rest the cable lies in the grass and only rises to the hook over the last three metres.

@@ -24,11 +24,15 @@ const ROLL_SEC = 4, ROLL_ACCEL = 6.5, CLIMB_SEC = 34, CABLE_FALL_SEC = 18, CABLE
 /** A glider comes to the start only when its launch is near. Until then it stands aside, without a cable. */
 const LINE_UP_SEC = 180;
 /** Time until the tractor has driven up to a landed glider, and how it pulls */
-const FETCH_SEC = 45, TOW_SPEED = 4, TOW_TURN = 45;
+const FETCH_SEC = 45, COUPLE_SEC = 12, TOW_SPEED = 4, TOW_TURN = 45, TOW_ACCEL = .8;
+/** Carrying the cable end to the glider and hooking it on */
+export const HOOK_SEC = 12;
+/** The row of waiting gliders behind the start, and the lanes the tractor uses. All seen from the start: along the launch direction, and away from the runway. */
+const ROW_M = -62, ROW_SIDE_M = 14, ROW_GAP_M = 19, BEHIND_ROW_M = -82, RETURN_LANE_M = -45;
 const SPEED = 25, FINAL_SPEED = 23, THERMAL_R = 130, TURN_RATE = 14;
 const DOWNWIND_M = 450, BASE_M = 450, GLIDE = .11;
 
-export interface CableState { from: Vec2; to: Vec2; heightM: number; /** On the grass, hooked to a glider that waits for its launch */ lying?: boolean; /** Glider at its end */ glider?: Aircraft }
+export interface CableState { from: Vec2; to: Vec2; heightM: number; /** On the grass, hooked to a glider that waits for its launch */ lying?: boolean; /** 0 to 1 while somebody carries the end to the glider */ hooking?: number; /** Glider at its end */ glider?: Aircraft }
 
 export class GliderField {
   readonly gliders: Aircraft[];
@@ -37,13 +41,13 @@ export class GliderField {
   switchedAt = 0;
   /** Direction of launch and landing */
   private readonly hdg: number;
-  private readonly dir: Vec2;
+  readonly dir: Vec2;
   /** Away from the runway */
-  private readonly out: Vec2;
+  readonly out: Vec2;
   readonly launchPoint: Vec2;
   readonly winch: Vec2;
   private readonly touchdown: Vec2;
-  private winchReadyAt = 0;
+  private winchReadyAt = -HOOK_SEC;
   private cableDownAt: number | null = null;
   private releasedAt: { pos: Vec2; heightM: number; at: number } | null = null;
 
@@ -55,7 +59,7 @@ export class GliderField {
     this.out = { x: idx.normal.x * side, y: idx.normal.y * side };
     this.launchPoint = this.move(near, 30, 0); this.winch = far; this.touchdown = this.move(start, 60, 0);
     this.gliders = (level.gliders ?? []).map((plan, i) => this.create(level, plan.callsign, `gl${i + 1}`, { stage: "queued", since: 0, launchesMin: [...plan.launchesMin].sort((a, b) => a - b), flightMin: plan.flightMin, wants: null, askedAt: 0, thermal: i }));
-    this.queue().forEach((ac, i) => { ac.pos = i === 0 && this.due(ac, 0) ? { ...this.launchPoint } : this.place(ac); ac.lastPos = { ...ac.pos }; });
+    this.queue().forEach((ac, i) => { ac.glider!.since = -HOOK_SEC; ac.pos = i === 0 && this.due(ac, 0) ? { ...this.launchPoint } : this.place(ac); ac.lastPos = { ...ac.pos }; });
   }
 
   private create(level: LevelDef, callsign: string, id: string, glider: GliderState): Aircraft {
@@ -66,8 +70,11 @@ export class GliderField {
       lastPos: { x: 0, y: 0 }, spawnedAt: 0, removeAt: null, scored: { landed: false, departed: false } };
   }
   private move(p: Vec2, along: number, side: number): Vec2 { return { x: p.x + this.dir.x * along + this.out.x * side, y: p.y + this.dir.y * along + this.out.y * side }; }
-  /** Where a glider stands while it has nothing to do, in a row beside the start */
-  private place(ac: Aircraft): Vec2 { return this.move(this.launchPoint, -14, (this.gliders.indexOf(ac) + 1) * 19); }
+  /** A point seen from the start: along the launch direction, and away from the runway */
+  fromStart(along: number, side: number): Vec2 { return this.move(this.launchPoint, along, side); }
+  /** Where a glider stands while it has nothing to do, in a row behind the start. There is room for three inside the fence. */
+  private side(ac: Aircraft): number { return ROW_SIDE_M - this.gliders.indexOf(ac) * ROW_GAP_M; }
+  private place(ac: Aircraft): Vec2 { return this.fromStart(ROW_M, this.side(ac)); }
   private due(ac: Aircraft, time: number): boolean { return (ac.glider!.launchesMin[0] ?? Infinity) * 60 - time < LINE_UP_SEC; }
   /** At the start, or on the way to it */
   private atStart(ac: Aircraft): boolean { return dist(ac.route?.points.at(-1) ?? ac.pos, this.launchPoint) < .5; }
@@ -116,7 +123,8 @@ export class GliderField {
     if (!this.releasedAt || this.cableDownAt === null || time >= this.cableDownAt) {
       // Back at the start, the cable is hooked on at once and lies there until the winch pulls.
       const next = this.next(); if (!next || next.glider!.stage === "queued" && (time < this.winchReadyAt || next.route || !this.atStart(next))) return null;
-      return { from: this.winch, to: next.pos, heightM: .4, lying: true, glider: next };
+      const hooking = next.glider!.stage === "queued" ? (time - Math.max(next.glider!.since, this.winchReadyAt)) / HOOK_SEC : 1;
+      return { from: this.winch, to: next.pos, heightM: .4, lying: true, glider: next, ...(hooking < 1 && { hooking }) };
     }
     const left = clamp((this.cableDownAt - time) / CABLE_FALL_SEC, 0, 1), { pos, heightM } = this.releasedAt;
     return { from: this.winch, to: { x: this.winch.x + (pos.x - this.winch.x) * left, y: this.winch.y + (pos.y - this.winch.y) * left }, heightM: heightM * left };
@@ -143,7 +151,7 @@ export class GliderField {
       if (wants === "light") this.clear(ac, env); else { ac.glider!.wants = null; this.switchLight(false, env); }
     }
     const first = this.next(), launch = first?.glider!.launchesMin[0];
-    if (!first || launch === undefined || first.glider!.stage !== "queued" || env.time < launch * 60 || env.time < this.winchReadyAt || first.route || !this.atStart(first)) return;
+    if (!first || launch === undefined || first.glider!.stage !== "queued" || env.time < launch * 60 || env.time < this.winchReadyAt || first.route || !this.atStart(first) || env.time - Math.max(first.glider!.since, this.winchReadyAt) < HOOK_SEC) return;
     if (this.gliders.some((ac) => ["ready", "cleared", "launch"].includes(ac.glider!.stage))) return;
     this.enter(first, "ready", env.time); first.glider!.wants = "light"; first.glider!.askedAt = env.time;
     env.say("INFO", R.radio.winchName, R.radio.requestLight(first.callsign));
@@ -152,7 +160,7 @@ export class GliderField {
   /** The tractor pulls a glider by the nose along its route. True when it stands at the end, facing the launch direction. */
   private tow(ac: Aircraft, dt: number): boolean {
     const route = ac.route!, goal = route.points.at(-1)!, left = dist(ac.pos, goal), from = { ...ac.pos }, turn = (to: number) => { ac.hdg = norm360(ac.hdg + clamp(angleDiff(norm360(to), ac.hdg), -TOW_TURN * dt, TOW_TURN * dt)); };
-    if (left > 1.5) { turn(bearing(ac.pos, route.follow(ac.pos, 6).target)); const step = fromBearing(ac.hdg, (left < 12 ? TOW_SPEED / 2 : TOW_SPEED) * dt); ac.pos = { x: ac.pos.x + step.x, y: ac.pos.y + step.y }; }
+    if (left > 1.5) { turn(bearing(ac.pos, route.follow(ac.pos, 6).target)); const speed = Math.min(TOW_SPEED, ac.gs + TOW_ACCEL * dt, .5 + Math.sqrt(TOW_ACCEL * left)), step = fromBearing(ac.hdg, speed * dt); ac.pos = { x: ac.pos.x + step.x, y: ac.pos.y + step.y }; }
     else { turn(this.hdg); const step = Math.min(1, TOW_SPEED / 4 * dt / Math.max(left, .001)); ac.pos = { x: ac.pos.x + (goal.x - ac.pos.x) * step, y: ac.pos.y + (goal.y - ac.pos.y) * step }; }
     ac.gs = dist(from, ac.pos) / dt;
     if (left > .01 || Math.abs(angleDiff(this.hdg, ac.hdg)) > .5) return false;
@@ -163,11 +171,12 @@ export class GliderField {
     const state = ac.glider!, ground = this.idx.def.elevationM, dt = env.dt, t = env.time - state.since;
     switch (state.stage) {
       case "queued": case "ready": {
-        ac.phase = "parked"; if (ac.route) { this.tow(ac, dt); return; }
+        ac.phase = "parked"; if (ac.route) { if (t < COUPLE_SEC) ac.gs = 0; else if (this.tow(ac, dt)) state.since = env.time; return; }
         ac.gs = 0; ac.hdg = this.hdg;
         // Only one tractor, and it keeps clear of a cable in the air.
         if (state.stage === "ready" || this.atStart(ac) || this.next() !== ac || !this.due(ac, env.time) || this.releasedAt || this.gliders.some((other) => ["towed", "ready", "cleared", "launch"].includes(other.glider!.stage))) return;
-        ac.route = makeRoute([ac.pos, this.move(ac.pos, 14, 0), this.launchPoint]); return;
+        // Straight out of the row, then onto the line of the cable, so it arrives facing the winch.
+        ac.route = makeRoute([ac.pos, this.fromStart(ROW_M + 15, this.side(ac)), this.fromStart(-30, 0), this.fromStart(-12, 0), this.launchPoint]); state.since = env.time; return;
       }
       case "towed": {
         if (this.tow(ac, dt)) this.enter(ac, "queued", env.time); return;
@@ -207,11 +216,10 @@ export class GliderField {
         ac.gs = Math.max(0, ac.gs - 2.2 * dt); ac.pos = { x: ac.pos.x + this.dir.x * ac.gs * dt, y: ac.pos.y + this.dir.y * ac.gs * dt };
         if (ac.gs > 0) { state.since = env.time; return; }
         if (t < FETCH_SEC || this.gliders.some((other) => other.id !== ac.id && !!other.route && ["towed", "queued"].includes(other.glider!.stage))) return;
-        // Back between the two strips and around behind the start, so it never crosses the cable.
-        const along = (p: Vec2) => (p.x - this.launchPoint.x) * this.dir.x + (p.y - this.launchPoint.y) * this.dir.y, side = (p: Vec2) => (p.x - this.launchPoint.x) * this.out.x + (p.y - this.launchPoint.y) * this.out.y;
-        const lane = side(ac.pos) / 2, place = this.place(ac), from = along(ac.pos), behind = -26;
+        // Back between the two strips and around the row, so it never crosses the cable and rolls forward into its place.
+        const from = (ac.pos.x - this.launchPoint.x) * this.dir.x + (ac.pos.y - this.launchPoint.y) * this.dir.y, side = this.side(ac);
         ac.phase = "parked"; ac.scheduledMovementAt = (state.launchesMin[0] ?? 0) * 60;
-        ac.route = makeRoute([ac.pos, this.move(this.launchPoint, from - 25, lane), this.move(this.launchPoint, behind, lane), this.move(this.launchPoint, behind, side(place)), place]); this.enter(ac, "towed", env.time);
+        ac.route = makeRoute([ac.pos, this.fromStart(from - 25, RETURN_LANE_M), this.fromStart(BEHIND_ROW_M, RETURN_LANE_M), this.fromStart(BEHIND_ROW_M, side), this.place(ac)]); this.enter(ac, "towed", env.time);
       }
     }
   }

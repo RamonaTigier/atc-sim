@@ -105,6 +105,7 @@
 
 ## Konventionen
 
+- Vor jeder neuen Umsetzung die offenen [GitHub-Issues](https://github.com/RamonaTigier/atc-sim/issues) lesen und passende mit umsetzen. Nach jedem Release Issues und Meilenstein (Versionsnummer) schließen.
 - Kommentare im Code auf Englisch. Dokumente, Testnamen und Testausgaben auf Deutsch. Commit-Nachrichten seit 0.3.0 auf Englisch: übliches Präfix (`feat:` / `fix:` / `docs:` / `chore:` / `polish:`) + englische Zusammenfassung, oder die englische Release Note der Version aus dem Projektdokument unverändert.
 - Farben nur als Rollen aus `src/ui/themes.css` verwenden, Schriftgrößen immer mit `--text-scale`, Zustände nie nur durch Farbe zeigen. Regeln und Grenzen: `docs/BARRIEREFREIHEIT.md`. `npm run access:test` prüft Kontraste und Schriftgrößen.
 - Höhen für Kleinflugzeuge gelten über dem Platz: `lightAltM` in `src/sim/airport.ts` rechnet sie an hoch gelegenen Plätzen um.

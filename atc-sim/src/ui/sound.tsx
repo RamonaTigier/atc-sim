@@ -32,6 +32,9 @@ export function Volumes({ settings, audio, onChange, hint = true }: Props & { hi
   </div>;
 }
 
+/** Two eighth notes joined by a beam, for the volumes and voices */
+const Notes = () => <svg className="notes" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.6 3.6 13.4 2v2.9L5.6 6.5z" /><path d="M5.6 4v8M13.4 3v7.6" /><ellipse cx="3.9" cy="12.3" rx="2.1" ry="1.6" transform="rotate(-18 3.9 12.3)" /><ellipse cx="11.7" cy="10.9" rx="2.1" ry="1.6" transform="rotate(-18 11.7 10.9)" /></svg>;
+
 /** On/off button with a panel for volumes in the top bar */
 export function SoundControl({ settings, audio, onChange }: Props) {
   const [open, setOpen] = useState(false);
@@ -46,7 +49,7 @@ export function SoundControl({ settings, audio, onChange }: Props) {
   }, [open]);
   return <div className="sound-control" ref={root}>
     <button className={`ghost sound-button ${settings.enabled ? "on" : ""}`} aria-pressed={settings.enabled} onClick={() => onChange({ ...settings, enabled: !settings.enabled })}>{T.top.sound(settings.enabled)}</button>
-    <button className={`ghost sound-more ${open ? "on" : ""}`} aria-expanded={open} aria-label={T.sound.title} title={T.sound.title} onClick={() => setOpen((value) => !value)}>▾</button>
+    <button className={`ghost sound-more ${open ? "on" : ""}`} aria-expanded={open} aria-label={T.sound.title} title={T.sound.title} onClick={() => setOpen((value) => !value)}><Notes /></button>
     {open && <div className="sound-panel" role="group" aria-label={T.sound.title}>
       <Volumes settings={settings} audio={audio} onChange={onChange} />
     </div>}

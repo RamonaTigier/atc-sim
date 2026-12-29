@@ -50,7 +50,7 @@ Die ursprüngliche MIT-Lizenz und alle Urheberrechtsvermerke bleiben erhalten.
 - **Funk zum Hören**: Lotse und Crews sprechen auf Deutsch oder Englisch, mit Knacken und Rauschen. Deine eigene Stimme wählst du in den Optionen, jedes Flugzeug behält seine.
 - **Funkbetrieb nach Flughafengröße**: Info-Platz ohne Freigaben, kleiner Turm auf einer Frequenz, regional oder international mit Delivery, dazu ATIS. Die Frequenzen stehen in den Flughafendaten.
 - **Klang des Flughafens**: Triebwerke je nach Typ, Schub und Entfernung, dazu Vögel, Vorfeld, Grillen und Wind passend zur Kamerahöhe. Alles entsteht im Browser, ohne Tondateien.
-- **Blick aus dem Turm und Wetter**: Der Blick folgt dem gewählten Flugzeug. Umschauen und Zoomen wie mit einem Fernglas, Dunst, Nebel und Regen. Schlechte Sicht wirkt auch auf das Spiel: Sie bestimmt, wer landen darf und wie früh du freigeben musst.
+- **Blick aus dem Turm und Wetter**: Der Blick folgt dem gewählten Flugzeug, beim Verfolgen dreht die Kamera auf Wunsch mit. Umschauen und Zoomen wie mit einem Fernglas, Dunst, Nebel und Regen. Schlechte Sicht wirkt auch auf das Spiel: Sie bestimmt, wer landen darf und wie früh du freigeben musst.
 - **Zwei Sprachen**: Deutsch ist voreingestellt, Englisch lässt sich in den Optionen wählen.
 - **Inhalte als Daten**: Flughäfen und Schichten sind reine Datendateien, siehe [Anleitung für Inhalte](docs/CONTENT-GUIDE.md).
 - **Echte Flugplätze importieren**: Ein Befehl holt Pisten, Rollwege, Gebäude, Frequenzen und Funkfeuer eines Platzes aus freien Quellen, siehe [Flugplatz importieren](#flugplatz-importieren).
@@ -106,6 +106,7 @@ Das Profil enthält, was keine Karte weiß: Rollrichtungen, Parkpositionen, An- 
 | E / N | Hervorgehobene Freigabe erteilen / nächste offene Anfrage auswählen |
 | Leertaste · 1 / 2 / 4 | Pause / Zeitraffer |
 | A / S / D / F | Turm / Verfolgen / Von oben / Überblick |
+| G | Beim Verfolgen: Kamera dreht mit oder nicht |
 | H | Hilfe |
 | Optionen → Tastatur | Alle Tasten ändern, QWERTZ, QWERTY oder AZERTY wählen |
 | V | Fokus-Ansicht (größeres 3D-Bild, Anfragen und Freigaben bleiben sichtbar) |

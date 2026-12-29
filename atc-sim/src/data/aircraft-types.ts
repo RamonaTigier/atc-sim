@@ -45,25 +45,25 @@ export const AIRCRAFT_TYPES: Record<string, AircraftTypeDef> = {
   UL: {
     id: "UL", get name() { return T.aircraft.UL; }, wake: "L",
     vappKt: 50, rotationKt: 42, takeoffRollM: 200, landingRollM: 170, climbFpm: 800, descentFpm: 600,
-    accelKt: 1.5, decelKt: 1.5, lengthM: 6.6, shape: "light", light: { cruiseKt: 85, massKg: 600, wing: "high", engines: 1, spanM: 9.4 },
+    accelKt: 1.5, decelKt: 1.5, lengthM: 6.6, shape: "light", light: { cruiseKt: 85, vxKt: 47, vyKt: 57, massKg: 600, wing: "high", engines: 1, spanM: 9.4 },
     load: { emptyKg: 405, maxKg: 600, seats: 1, fuelKg: [25, 65] },
   },
   SEP: {
     id: "SEP", get name() { return T.aircraft.SEP; }, wake: "L",
     vappKt: 62, rotationKt: 55, takeoffRollM: 390, landingRollM: 280, climbFpm: 700, descentFpm: 700,
-    accelKt: 1.5, decelKt: 1.5, lengthM: 8.3, shape: "light", light: { cruiseKt: 100, massKg: 1150, wing: "high", engines: 1, spanM: 11 },
+    accelKt: 1.5, decelKt: 1.5, lengthM: 8.3, shape: "light", light: { cruiseKt: 100, vxKt: 62, vyKt: 74, massKg: 1150, wing: "high", engines: 1, spanM: 11 },
     load: { emptyKg: 855, maxKg: 1_150, seats: 3, fuelKg: [60, 145] },
   },
   SEPL: {
     id: "SEPL", get name() { return T.aircraft.SEPL; }, wake: "L",
     vappKt: 66, rotationKt: 60, takeoffRollM: 410, landingRollM: 310, climbFpm: 750, descentFpm: 700,
-    accelKt: 1.5, decelKt: 1.5, lengthM: 7.4, shape: "light", light: { cruiseKt: 108, massKg: 1100, wing: "low", engines: 1, spanM: 10.2 },
+    accelKt: 1.5, decelKt: 1.5, lengthM: 7.4, shape: "light", light: { cruiseKt: 108, vxKt: 65, vyKt: 78, massKg: 1100, wing: "low", engines: 1, spanM: 10.2 },
     load: { emptyKg: 800, maxKg: 1_100, seats: 3, fuelKg: [55, 135] },
   },
   MEP: {
     id: "MEP", get name() { return T.aircraft.MEP; }, wake: "L",
     vappKt: 82, rotationKt: 74, takeoffRollM: 570, landingRollM: 450, climbFpm: 1100, descentFpm: 900,
-    accelKt: 1.6, decelKt: 1.4, lengthM: 8.8, shape: "light", light: { cruiseKt: 130, massKg: 2100, wing: "low", engines: 2, spanM: 11.9 },
+    accelKt: 1.6, decelKt: 1.4, lengthM: 8.8, shape: "light", light: { cruiseKt: 130, vxKt: 78, vyKt: 89, massKg: 2100, wing: "low", engines: 2, spanM: 11.9 },
     load: { emptyKg: 1_510, maxKg: 2_100, seats: 5, fuelKg: [120, 330], freightKg: 120 },
   },
   HELI: {

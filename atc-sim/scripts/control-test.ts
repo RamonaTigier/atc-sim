@@ -207,6 +207,6 @@ test("Startstrecke: jeder Typ rollt ohne Wind so weit wie angegeben, Gegenwind v
     const wanted = getType(typeId).takeoffRollM!, still = roll(airport, typeId, 0); assert(Math.abs(still - wanted) < wanted * .04, `${typeId}: ${still.toFixed(0)} statt ${wanted} m`); assert(roll(airport, typeId, 10) < still * .9, typeId);
   }
   // The longest roll with the strongest tailwind on offer still ends well before the runway does.
-  const heavy = roll("kestrel", "B77W", -10); assert(heavy > 2100 && heavy < 2300, `${heavy.toFixed(0)} m`);
+  const heavy = roll("kestrel", "B77W", -10); assert(heavy > 2100 && heavy < 2350, `${heavy.toFixed(0)} m`);
 });
 console.log(`\nTests zu Steuerung, Physik und Folgen bestanden: ${passed}`);

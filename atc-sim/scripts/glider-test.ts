@@ -4,6 +4,7 @@ import { getLevel, LEVELS } from "../src/data/levels";
 import { setLanguage, T } from "../src/i18n";
 import * as THREE from "three";
 import { phaseLabel } from "../src/format";
+import { TowCrew } from "../src/views/tow-crew";
 import { GliderModel, HOOK, makeGliderMesh } from "../src/views/glider-model";
 import { isAirborne } from "../src/sim/aircraft";
 import { botTick } from "../src/sim/bot";
@@ -118,6 +119,23 @@ test("Nach der Landung zieht der Schlepper den Segler an der Nase zurück, nur w
       for (const ac of field.gliders) if (ac.phase === "parked" && ac.gs > 1.1) { towed++; const way = Math.atan2(ac.pos.x - ac.lastPos.x, ac.pos.y - ac.lastPos.y) * 180 / Math.PI; assert(Math.abs(((way - ac.hdg) % 360 + 540) % 360 - 180) < 5, `${ac.callsign} rutscht quer`); assert(ac.gs <= 4.1); }
     }
     assert(towed > 100 && hooked > 100, `${id}: ${towed} ${hooked}`);
+  }
+});
+
+test("Schlepper und Helfer: fahren und gehen ohne Sprung, nie durch einen Segler oder über das Seil", () => {
+  for (const [id, runwayId] of [["heide-gliders", "26"], ["heide-weekend", "26"], ["heide-gliders", "08"]] as const) {
+    const base = getLevel(id)!, world = new World(runwayId === base.runwayId ? base : { ...level, id: "ost", runwayId, wind: { dirDeg: 85, speedKt: 5 }, flights: level.flights.filter((flight) => flight.kind === "dep").map((flight, n) => ({ ...flight, atMin: 2 + n * 5 })), durationMin: 60, gliders: base.gliders }), field = world.gliders!, crew = new TowCrew(field, new THREE.LineBasicMaterial());
+    const tractor = crew.root.getObjectByName("glider-tractor")!, helper = crew.root.getObjectByName("glider-helper")!, hook = (ac: Aircraft) => { const a = ac.hdg * Math.PI / 180; return new THREE.Vector3(ac.pos.x + Math.sin(a) * HOOK.x, HOOK.y, -(ac.pos.y + Math.cos(a) * HOOK.x)); };
+    const seen = (object: THREE.Object3D) => { const x = object.position.x - field.launchPoint.x, y = -object.position.z - field.launchPoint.y; return { along: x * field.dir.x + y * field.dir.y, side: x * field.out.x + y * field.out.y }; };
+    let before = tractor.position.clone(), walked = helper.position.clone(), roped = 0, hooked = 0, last = seen(tractor), worst = 0;
+    for (let i = 0; i < 24_000 && world.time < 2_000; i++) {
+      world.step(); if (i % 20 === 0) botTick(world); crew.update(world, hook); const now = seen(tractor), at = `${id} ${runwayId} ${world.time.toFixed(1)} s`;
+      if (!i) { before = tractor.position.clone(); walked = helper.position.clone(); } assert(tractor.position.distanceTo(before) < 1.3, `${at}: Schlepper springt ${tractor.position.distanceTo(before)}`); assert(helper.position.distanceTo(walked) < .62, `${at}: Helfer springt ${helper.position.distanceTo(walked)}`); before = tractor.position.clone(); walked = helper.position.clone();
+      for (const ac of field.gliders) if (ac.altM - 65 < 3) { const a = ac.hdg * Math.PI / 180, x = tractor.position.x - ac.pos.x, y = -tractor.position.z - ac.pos.y, ahead = x * Math.sin(a) + y * Math.cos(a), beside = Math.abs(x * Math.cos(a) - y * Math.sin(a)); assert(!(ahead > -5 && ahead < 3.6 && beside < 1.4 || ahead > -1.8 && ahead < 2.4 && beside < 8.2), `${at}: Schlepper in ${ac.callsign} (${ahead.toFixed(1)}, ${beside.toFixed(1)})`); }
+      const cable = field.cable(world.time); if (cable && last.along > 2 && now.along > 2 && last.side * now.side < 0) worst++; last = now;
+      if (crew.root.getObjectByName("tow-rope")!.visible) roped++; if (cable?.hooking !== undefined && cable.hooking > .45 && cable.hooking < .95) { const end = crew.cableEnd(cable.glider!, cable.hooking, hook)!; assert(Math.hypot(end.x - helper.position.x, end.z - helper.position.z) < 1.6 || world.time < 20, `${at}: niemand hält das Seil`); hooked++; }
+    }
+    assert.equal(worst, 0, "Schlepper quert das Seil"); assert(roped > 200, String(roped)); assert(hooked > 0);
   }
 });
 

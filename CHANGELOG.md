@@ -2,6 +2,22 @@
 
 Versionen folgen dem Muster Major.Minor.Patch. Nach 0.3.0 erhöht jede neue Version wieder nur den Patch. Die Nummer steht in `atc-sim/package.json`.
 
+## 0.3.6 (2026-12-29)
+
+- Neu: Beim Verfolgen dreht die Kamera weich mit dem Flugzeug mit. Das Kontrollkästchen „Mitdrehen“ oben im Bild oder die Taste G schaltet es ab, die Wahl bleibt gemerkt. Abstand und Blickwinkel, die du eingestellt hast, bleiben erhalten. Wer weniger Bewegung eingestellt hat, startet ohne Mitdrehen. Die Ansicht vom Turm bleibt, wie sie war.
+- Neu: Bodenbetrieb am Segelflugstart. Rund drei Minuten vor dem Start fährt der Schlepper zum nächsten Segler, zieht ihn von hinten gerade an den Start und fährt außen herum zurück. Ein Helfer in Warnweste geht an der Fläche mit, trägt das Seilende zum Segler, hängt es ein und hält beim Anziehen die Fläche.
+- Wartende Segler stehen jetzt in einer Reihe hinter dem Start. Bisher standen einzelne außerhalb des Zauns. Abgestellt legen sie eine Fläche ins Gras.
+- Der Schlepper hat Kabine, Rundumlicht, drehende Räder und lenkt in die Kurve. Er fährt gelandete Segler um die Flächenspitze herum an und quert nie das Seil.
+- Verlässt das verfolgte Fluggerät den Luftraum, wechselt die Ansicht zum Turm, an Plätzen ohne Turm zum Überblick.
+- Behoben: Kleinflugzeuge beschleunigten nach dem Abheben sofort auf Reisegeschwindigkeit. Die Einmotorige hebt jetzt mit 55 KIAS ab, steigt bis 50 ft mit 62 KIAS und danach mit 74 KIAS, erst ab 1000 ft wird sie schneller. Die anderen Kleinflugzeuge haben eigene, typische Werte.
+- Der Flugstreifen zeigt bei Kleinflugzeugen neben dem Tempo über Grund auch die angezeigte Fluggeschwindigkeit (KIAS). Bei Gegenwind ist das Tempo über Grund kleiner, das sah bisher nach zu langsamem Abheben aus.
+- Behoben: Beim Aufsetzen und Durchstarten blieb der Wind beim Abheben unberücksichtigt.
+- Behoben: PAX, Fracht, Post und PLD zählen beim Boarding hoch und beim Aussteigen herunter. Ein Kleinflugzeug ohne Gäste zeigt „(nur Pilot)“.
+- Behoben: Die Positionslichter des Hubschraubers schwebten neben ihm in der Luft. Sie sitzen jetzt an der Kabine und am Leitwerk.
+- Der Knopf für Lautstärken und Stimmen neben „Ton an/aus“ zeigt Noten statt eines Pfeils.
+- Neue Prüfungen für Schlepper, Helfer, Mitdrehen, Steiggeschwindigkeiten, Boarding, Hubschrauberlichter und den Wechsel zum Turm.
+- Laufende Schichten mit Kleinflugzeugen oder Segelflug aus 0.3.5 lassen sich nicht fortsetzen. Bestwerte bleiben.
+
 ## 0.3.5 (2026-12-29)
 
 - Neu: Beladung und Sitzplätze. Jeder Flug bekommt Passagiere, Treibstoff und je nach Typ Fracht und Post. Der Flugstreifen zeigt PAX, FRT, MAIL, PLD, Start- oder Landegewicht und die nötige Strecke. Überladen fliegt niemand: Passagiere passen auf die Sitze, das Gewicht mit Treibstoff bleibt unter dem Höchstgewicht. Post fliegt nur mit Verkehrsflugzeugen. Alles kommt aus dem Seed, derselbe Code ergibt dieselbe Beladung.

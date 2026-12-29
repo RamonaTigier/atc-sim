@@ -53,7 +53,8 @@ export interface AircraftTypeDef {
   /** Small aircraft: fly lower and slower and stay close to the field */
   /** Weights and what fits in. The empty weight includes the crew, seats are for passengers. Without a landing weight the maximum applies. */
   load?: { emptyKg: number; maxKg: number; landingKg?: number; seats: number; fuelKg: [least: number, most: number]; freightKg?: number; mailKg?: number };
-  light?: { cruiseKt: number; massKg: number; wing: "high" | "low"; engines: 1 | 2; spanM: number };
+  /** Climb speeds are airspeeds: vx for the steepest, vy for the fastest climb. */
+  light?: { cruiseKt: number; vxKt: number; vyKt: number; massKg: number; wing: "high" | "low"; engines: 1 | 2; spanM: number };
 }
 
 export type NodeKind = "taxi" | "stand" | "apron" | "exit" | "holding" | "lineup";

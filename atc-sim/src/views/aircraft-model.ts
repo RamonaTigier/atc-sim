@@ -163,7 +163,7 @@ export function makeAircraftMesh(typeId: string, airline: string): THREE.Group {
 
 /** Position lights as in reality: red on the left wing, green on the right, white at the tail. */
 export const NAV_COLORS = { left: 0xff1414, right: 0x00d948, tail: 0xffffff };
-function addNavLight(root: THREE.Group, radius: number, side: number, x: number, y: number, z: number): void {
+export function addNavLight(root: THREE.Group, radius: number, side: number, x: number, y: number, z: number): void {
   // Without tone mapping, which would turn the pure colours into pink and mint.
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(radius, 8, 6), new THREE.MeshBasicMaterial({ color: side < 0 ? NAV_COLORS.left : side > 0 ? NAV_COLORS.right : NAV_COLORS.tail, toneMapped: false }));
   lamp.position.set(x, y, z); root.add(lamp); (root.userData.nav ??= {})[side < 0 ? "left" : side > 0 ? "right" : "tail"] = lamp.position.clone();
@@ -248,7 +248,11 @@ export function updateAircraftModel(mesh: THREE.Group, ac: Aircraft, dt: number,
   if (airborne || ac.phase === "landing" && landingPitch > 0) {
     const blend = 1 - Math.exp(-dt * 5);
     mesh.rotation.x += (bank - mesh.rotation.x) * blend; mesh.rotation.z += (pitch - mesh.rotation.z) * blend;
-  } else { mesh.rotation.z = 0; mesh.rotation.x = ac.glider && ac.phase === "parked" && ac.glider.stage !== "cleared" ? .09 : 0; /* one wing on the grass */ }
+  } else {
+    // A glider at rest puts one wing on the grass. Somebody lifts it for towing and for the launch.
+    const low = ac.glider && ac.gs < .05 && ac.glider.stage !== "cleared" ? .09 : 0; mesh.rotation.z = 0;
+    mesh.rotation.x = ac.glider && previous ? mesh.rotation.x + (low - mesh.rotation.x) * (1 - Math.exp(-dt * 2.5)) : low;
+  }
   if (!previous || elapsed < 0 || elapsed > .001) mesh.userData.pose = { time, hdg: ac.hdg };
   for (const beacon of mesh.userData.beacons ?? []) beacon.material.opacity = ac.phase === "parked" ? .2 : Math.sin(time * 5) > .7 ? 1 : .12;
 }

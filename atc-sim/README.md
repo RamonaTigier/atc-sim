@@ -95,7 +95,7 @@ Deutsch ist voreingestellt, in den Optionen lässt sich Englisch wählen. Die Wa
 | Leertaste | Pause / weiter (auch der Funk hält an) |
 | Schutz | An: riskante Freigaben werden abgelehnt. Aus: Warnung, Freigabe möglich, echte Kollision oder Überschießen der Piste beendet die Schicht. Voreingestellt aus, die Wahl wird gespeichert |
 | 1 / 2 / 4 | Zeitraffer (1× = Echtzeit, 1 reale Sekunde = 1 Spielsekunde) |
-| A / S / D / F | Turm / Verfolgen / Von oben / Überblick (ganzer Flughafen). Der Turm blickt zum ausgewählten Flugzeug und bleibt an ihm, ohne Auswahl zur Piste. Ziehen dreht den Kopf und löst den Blick, A holt ihn zurück, das Mausrad zoomt wie ein Fernglas |
+| A / S / D / F | Turm / Verfolgen / Von oben / Überblick (ganzer Flughafen). Beim Verfolgen schaltet G oder das Kästchen „Mitdrehen“ oben im Bild um, ob die Kamera mit dem Flugzeug dreht. Der Turm blickt zum ausgewählten Flugzeug und bleibt an ihm, ohne Auswahl zur Piste. Ziehen dreht den Kopf und löst den Blick, A holt ihn zurück, das Mausrad zoomt wie ein Fernglas |
 | V / Fokus | Vergrößert am Desktop das Flughafenbild. Anfragen rechts und Freigaben unten bleiben, Boden/Radar/Funk öffnest du bei Bedarf; die Wahl wird gespeichert |
 | Tab | Flüge durchschalten |
 | Esc | Fenster schließen / Auswahl aufheben |

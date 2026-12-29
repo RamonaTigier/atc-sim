@@ -106,6 +106,7 @@ The profile holds what no map knows: taxi directions, stands, arrival and depart
 | E / N | Issue the highlighted clearance / select the next open request |
 | Space · 1 / 2 / 4 | Pause / time acceleration |
 | A / S / D / F | Tower / follow / top view / overview |
+| G | While following: camera turns along or not |
 | H | Help |
 | Options → Keyboard | Change every key, choose QWERTZ, QWERTY or AZERTY |
 | V | Focus view (larger 3D picture, requests and clearances stay visible) |

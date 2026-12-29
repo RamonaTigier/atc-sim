@@ -5,12 +5,13 @@ import { distanceToThreshold } from "../sim/airport";
 import { arrivalETA, attentionFor, predictConflicts } from "../sim/awareness";
 import { improvesAt, landingMinimumM, LOW_M, PATIENCE_SEC, sightStage, VFR_M, weatherAt } from "../sim/sky";
 import { conditionsFor, departureWindowEstimates, sightRules, wakeRemaining } from "../sim/runway";
-import { payloadKg } from "../sim/load";
+import { onBoard, payloadKg } from "../sim/load";
 import { isWet, landingRollM, takeoffRollM } from "../sim/performance";
 import type { Aircraft, Command, CommandOption, SimState } from "../sim/types";
 import { unseenTraffic } from "../sim/commands";
 import { landingRule, trainingRule } from "../sim/rules";
 import { dropSec } from "../sim/visitors";
+import { airspeed } from "../sim/aircraft";
 import { getType } from "../data/aircraft-types";
 import type { RadioAudio } from "./audio";
 import { atisAt, atisText } from "./atis";
@@ -165,14 +166,14 @@ const fmtMass = (kg: number, light: boolean) => light ? `${kg} kg` : `${T.common
 /** What is on board and what it does to the ground roll */
 function LoadLine({ ac, world }: { ac: Aircraft; world: World }) {
   const { load } = ac; if (!load) return null;
-  const type = getType(ac.typeId), small = !type.load?.landingKg, conditions = conditionsFor(world, ac), wet = isWet(conditions.rain), arriving = ac.kind === "arr", rolls = !!type.takeoffRollM && !ac.visitor;
+  const now = onBoard({ ...ac, load }, world.time), type = getType(ac.typeId), small = !type.load?.landingKg, conditions = conditionsFor(world, ac), wet = isWet(conditions.rain), arriving = ac.kind === "arr", rolls = !!type.takeoffRollM && !ac.visitor;
   const over = arriving ? ac.scored.landed : ac.scored.departed, rollM = rolls && !over ? Math.round((arriving ? landingRollM(ac.typeId, conditions) : takeoffRollM(ac.typeId, conditions)) / 10) * 10 : 0;
   const item = (label: string, title: string, value: string) => <span title={title}><i>{label}</i> <b>{value}</b></span>;
   return <div className="strip-load">
-    {item(T.strip.pax, T.strip.paxTitle, `${load.pax}/${load.seats}`)}
-    {!!type.load?.freightKg && item(T.strip.freight, T.strip.freightTitle, fmtMass(load.freightKg, small))}
-    {!!type.load?.mailKg && item(T.strip.mail, T.strip.mailTitle, fmtMass(load.mailKg, small))}
-    {item(T.strip.payload, T.strip.payloadTitle, fmtMass(payloadKg(load), small))}
+    {item(T.strip.pax, T.strip.paxTitle, `${now.pax}/${load.seats}${small && !load.pax ? ` ${T.strip.pilotOnly}` : ""}`)}
+    {!!type.load?.freightKg && item(T.strip.freight, T.strip.freightTitle, fmtMass(now.freightKg, small))}
+    {!!type.load?.mailKg && item(T.strip.mail, T.strip.mailTitle, fmtMass(now.mailKg, small))}
+    {item(T.strip.payload, T.strip.payloadTitle, fmtMass(payloadKg(now), small))}
     {item(!rolls ? T.strip.mass : arriving ? T.strip.massLanding : T.strip.massTakeoff, `${Math.round(load.massKg / type.load!.maxKg * 100)} %`, fmtMass(load.massKg, small))}
     {rollM > 0 && item(arriving ? T.strip.rollLanding : T.strip.rollTakeoff, T.strip.rollTitle(conditions.temperatureC, wet), `${rollM} m`)}
     {ac.turnaround && <em>{T.strip[ac.turnaround.stage](fmtDuration(Math.max(0, ac.turnaround.endsAt - world.time)))}</em>}
@@ -192,7 +193,7 @@ export function CommandStrip({ ac, world, options, onCmd, onPlanRoute }: { ac: A
   // Where nobody gives clearances there is nothing to weigh up, only traffic to know about.
   const atRunway = ac.kind === "dep" && ["hold_short", "lineup"].includes(ac.phase), info = world.idx.radio.service === "info", next = info && atRunway ? departureWindowEstimates(world, ac).sort((a, b) => a.arrivalInSec - b.arrivalInSec)[0] : undefined;
   const showOpportunity = !info && ac.kind === "dep" && (ac.phase === "hold_short" || ac.phase === "lineup");
-  return <div className="strip"><div className="strip-info"><div className="strip-head"><b>{ac.callsign}</b><span>{ac.typeId} · {ac.controller === "DEP" ? "DEP" : world.idx.radio.station(ac.controller, { standId: ac.standId })?.id ?? ac.controller}</span><span className="phase">{phaseLabel(ac)}</span></div><div className="strip-metrics"><Metric label={T.strip.altitude} value={fmtAlt(ac.altM)} /><Metric label={T.strip.speed} value={`${fmtSpd(ac.gs)}kt`} /><Metric label={T.strip.heading} value={fmtHdg(ac.hdg)} /><Metric label={T.strip.distance} value={fmtDist(distanceToThreshold(world.idx, ac.pos))} /></div></div><LoadLine ac={ac} world={world} />
+  return <div className="strip"><div className="strip-info"><div className="strip-head"><b>{ac.callsign}</b><span>{ac.typeId} · {ac.controller === "DEP" ? "DEP" : world.idx.radio.station(ac.controller, { standId: ac.standId })?.id ?? ac.controller}</span><span className="phase">{phaseLabel(ac)}</span></div><div className="strip-metrics"><Metric label={T.strip.altitude} value={fmtAlt(ac.altM)} /><Metric label={T.strip.speed} value={`${fmtSpd(ac.gs)}kt`} />{getType(ac.typeId).light && ["takeoff", "departure", "arrival", "approach", "landing"].includes(ac.phase) && <Metric label={T.strip.airspeed} value={fmtSpd(airspeed(ac, world))} />}<Metric label={T.strip.heading} value={fmtHdg(ac.hdg)} /><Metric label={T.strip.distance} value={fmtDist(distanceToThreshold(world.idx, ac.pos))} /></div></div><LoadLine ac={ac} world={world} />
     {!ac.glider && !ac.visitor && <div className="command-workflow"><FlightSteps ac={ac} world={world} /><span className={`flight-delay ${delay > 60 ? "late" : ""}`}>{ac.scored.departed || ac.scored.landed ? T.strip.done : delay > 0 ? T.strip.late(fmtDuration(delay)) : T.strip.target(fmtClock(world.level.startClockMin + ac.scheduledMovementAt / 60))}</span></div>}
     {pending ? <div className="clearance-progress" role="status"><b>{world.time < pending.startsAt ? T.strip.waitChannel : world.time < pending.readbackAt ? T.strip.controller : T.strip.readback} · {T.strip.confirmIn(Math.ceil(pending.commitAt - world.time))}</b><span>{T.strip.effective(pending.radio)}</span><progress max={pending.commitAt - pending.startsAt} value={Math.max(0, world.time - pending.startsAt)} /></div> : showOpportunity ? <DepartureOpportunity ac={ac} world={world} /> : <div className={`guidance ${blocked ? "blocked" : warning ? "warning" : ""}`}>{blocked?.disabledReason ?? (warning ? T.strip.risk(warning) : guidanceFor(ac, world))}{info && atRunway && <span className="next-landing"> {next ? T.window.nextLanding(next.callsign, fmtDuration(next.arrivalInSec)) : T.window.noLanding}</span>}</div>}
     {ac.pendingHandoff && <div className="handoff-pending" role="status">{T.strip.handoff(ac.pendingHandoff.controller)}</div>}

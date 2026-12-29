@@ -10,7 +10,7 @@ export type Layout = typeof LAYOUTS[number];
 export const ACTION_GROUPS = {
   flights: ["clearance", "nextRequest", "permit", "deny", "nextFlight"],
   time: ["pause", "speed1", "speed2", "speed4"],
-  view: ["viewTower", "viewFollow", "viewTop", "viewOverview", "focus"],
+  view: ["viewTower", "viewFollow", "viewTop", "viewOverview", "turnWith", "focus"],
   other: ["help"],
 } as const;
 export type ActionGroup = keyof typeof ACTION_GROUPS;
@@ -21,7 +21,7 @@ export type Bindings = Record<KeyAction, string>;
 export const DEFAULT_KEYS: Readonly<Bindings> = {
   clearance: "KeyE", nextRequest: "KeyN", permit: "KeyJ", deny: "KeyK", nextFlight: "Tab",
   pause: "Space", speed1: "Digit1", speed2: "Digit2", speed4: "Digit4",
-  viewTower: "KeyA", viewFollow: "KeyS", viewTop: "KeyD", viewOverview: "KeyF", focus: "KeyV", help: "KeyH",
+  viewTower: "KeyA", viewFollow: "KeyS", viewTop: "KeyD", viewOverview: "KeyF", turnWith: "KeyG", focus: "KeyV", help: "KeyH",
 };
 
 /** The writing part of the keyboard, row by row. ISO keyboards have all of these keys, US keyboards lack the last row's first. */

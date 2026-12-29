@@ -47,3 +47,9 @@
 .ac-label.arr .cs::before { content:"↙ "; color:var(--text); }.ac-label.glider .cs::before { content:"◇ "; color:var(--caution); }.ac-label.visitor .cs::before { content:"◈ "; color:var(--danger); }.ac-label.dep .cs::before { content:"↗ "; color:var(--caution); }
 .ac-label::after { border-left-color:color-mix(in srgb,var(--accent) 65%,transparent); }.ac-label.sel { border-color:var(--accent); }.ac-label.conflict { border-color:var(--caution); }
 @media(max-width:760px) { .ac-label { font-size:calc(10px*var(--text-scale)); } }
+
+/* Chase camera: turn with the aircraft or not */
+.scene-caption .camera-turn { pointer-events:auto; display:inline-flex; align-items:center; gap:6px; margin:-5px 0 -5px 12px; min-height:24px; cursor:pointer; color:var(--text); white-space:nowrap; }
+.scene-caption .camera-turn input { width:15px; height:15px; margin:0; accent-color:var(--accent); cursor:pointer; }
+
+.sound-more .notes { display:block; width:calc(15px*min(var(--text-scale),1.3)); height:calc(15px*min(var(--text-scale),1.3)); fill:currentColor; stroke:currentColor; stroke-width:1.1; stroke-linecap:round; }

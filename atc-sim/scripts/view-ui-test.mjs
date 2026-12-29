@@ -7,6 +7,7 @@ const executablePath = [process.env.CHROME_PATH, "C:/Program Files/Google/Chrome
 const browser = await puppeteer.launch({ executablePath, headless: true, args: ["--enable-unsafe-swiftshader", "--disable-gpu"], defaultViewport: { width: 1280, height: 720 } });
 const page = await browser.newPage(), errors = [];
 page.on("pageerror", (error) => errors.push(error.message)); page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const settle = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve)))));
 mkdirSync(".tmp", { recursive: true });
 /** Remembers the live scene by listening in on its update. */
@@ -49,6 +50,20 @@ try {
   for (const button of await page.$$(".camera-controls button")) if (await button.evaluate((el) => el.textContent) === "Turm") await button.click(); await onTarget();
   await page.keyboard.press("f"); await settle(); await page.keyboard.press("a"); await settle(); assert(await aim() < .06, "Turm zeigt sofort den gewählten Flug");
   console.log("✓ Turm folgt der Auswahl in der Flugliste, Ziehen löst den Blick, „Turm“ holt ihn zurück");
+
+  // Chase view: the checkbox decides whether the camera turns with the aircraft. The choice is remembered.
+  await page.goto(`${base}/?level=morning-rush&fast=1500&bot=1&lite=1&paused=1`); await page.waitForSelector(".topbar"); await watch(); await page.waitForFunction(() => window.scene); assert.equal(await page.$(".camera-turn"), null, "nur beim Verfolgen");
+  await row(0); await page.keyboard.press("s"); await page.waitForSelector(".camera-turn"); await settle(); assert(await page.$eval(".camera-turn input", (el) => el.checked)); await page.screenshot({ path: ".tmp/view-turning.png" });
+  const around = () => page.evaluate(() => { const s = window.scene, p = s.meshes.get(s.world.selectedId).position, c = s.camera.position; return [Math.atan2(c.x - p.x, c.z - p.z) * 180 / Math.PI, Math.hypot(c.x - p.x, c.z - p.z)]; });
+  const turnBy = async (degrees) => { const [from, far] = await around(); await page.evaluate((by) => { const track = window.scene.tracks.get(window.scene.world.selectedId); track.from = { ...track.from, hdg: track.from.hdg + by }; track.to = { ...track.to, hdg: track.to.hdg + by }; }, degrees); await sleep(6000); const [to, now] = await around(); assert(Math.abs(now - far) < 2, "Abstand bleibt"); return ((from - to) % 360 + 540) % 360 - 180; };
+  const swung = await turnBy(60); assert(Math.abs(swung - 60) < 6, `Kamera dreht ${swung}°`);
+  await page.click(".camera-turn input"); assert.equal(await page.evaluate(() => localStorage.getItem("final-vector.turn")), "off"); const still = await turnBy(60); assert(Math.abs(still) < 2, `Kamera dreht ${still}°`);
+  await page.click(".camera-turn input"); await settle(); assert(Math.abs(await turnBy(0)) < 2, "Einschalten holt nichts nach"); await page.click(".camera-turn input"); await page.reload(); await page.waitForSelector(".topbar"); await watch(); await page.waitForFunction(() => window.scene); await row(0); await page.keyboard.press("s"); await page.waitForSelector(".camera-turn"); assert.equal(await page.$eval(".camera-turn input", (el) => el.checked), false);
+  await page.keyboard.press("g"); await page.waitForFunction(() => document.querySelector(".camera-turn input").checked); assert.equal(await page.evaluate(() => localStorage.getItem("final-vector.turn")), "on"); await page.keyboard.press("g"); await page.waitForFunction(() => !document.querySelector(".camera-turn input").checked);
+  // Deselecting keeps the view. Only when the aircraft is gone does the tower take over.
+  await page.keyboard.press("Escape"); await settle(); assert.equal(await page.$eval(".camera-controls .on", (el) => el.textContent), "Verfolgen"); await row(0); await settle();
+  await page.evaluate(() => { const w = window.scene.world; w.finish(w.find(w.selectedId)); }); await page.waitForFunction(() => document.querySelector(".camera-controls .on")?.textContent === "Turm", { timeout: 10000 }); await settle(); assert((await camera()).seated); console.log("✓ Verlässt das verfolgte Flugzeug den Luftraum, übernimmt der Blick vom Turm");
+  console.log("✓ Verfolgen: Kamera dreht weich mit, das Kontrollkästchen schaltet es ab und bleibt gemerkt");
 
   await page.goto(`${base}/?level=peak-flow&fast=600&bot=1&lite=1&paused=1`); await page.waitForSelector(".topbar"); await watch(); await page.waitForFunction(() => window.scene); await settle();
   const wet = await camera(); assert(wet.rain && wet.fog < 8000); await page.screenshot({ path: ".tmp/view-rain.png" });

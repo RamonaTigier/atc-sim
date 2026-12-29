@@ -12,6 +12,7 @@ import type { AirportSize, Command, ControlMode, SafetyMode, SimState } from "..
 import { TIME_SCALE, TICK, World } from "../sim/world";
 import { findLevel, latestSave, loadShift, readSaves, removeSave, saveKey, storeShift, type StoredShift } from "./saves";
 import { Scene3D, type ViewMode } from "../views/scene3d";
+import { readTurning, writeTurning } from "./storage";
 import { GroundMap, Radar, RouteEditor, selectedAircraft } from "./maps";
 import { CommandStrip, FlightList, Operations, RadioLog, TopBar } from "./panels";
 import { Backdrop, MainMenu, type Screen } from "./menu";
@@ -89,6 +90,8 @@ export default function App() {
   const [compactPane, setCompactPane] = useState<string | null>("flights");
   const [operationFocus, setOperationFocus] = useState(0);
   const [focused, setFocused] = useState(() => { try { return new URLSearchParams(location.search).get("focus") === "1" || localStorage.getItem("final-vector.focus") === "true"; } catch { return false; } });
+  const [turning, setTurning] = useState(readTurning), turningRef = useRef(turning); turningRef.current = turning;
+  const changeTurning = (on: boolean) => { setTurning(on); writeTurning(on); };
   const [focusPane, setFocusPane] = useState<string | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const appRef = useRef<HTMLDivElement>(null);
@@ -199,7 +202,7 @@ export default function App() {
 
   useEffect(() => {
     if (!session) return;
-    let raf = 0, last = performance.now(), accumulator = 0, lastUi = 0;
+    let raf = 0, last = performance.now(), accumulator = 0, lastUi = 0, followed: string | null = null;
     const world = session.world;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
@@ -215,7 +218,11 @@ export default function App() {
         while (accumulator >= TICK && steps < 80) { world.step(); accumulator -= TICK; steps++; }
         if (steps === 80) accumulator = 0;
       }
-      sceneRef.current?.update(displayWorld, realDt, viewRef.current, displayWorld.selectedId, displayWorld.selectedId, player ? 1 : accumulator / TICK);
+      // Whoever is followed has left the airspace or the field: back to the tower, or to the overview without one.
+      if (viewRef.current !== "follow") followed = null;
+      else if (displayWorld.selectedId) followed = displayWorld.selectedId;
+      else if (followed) { const gone = !displayWorld.find(followed); followed = null; if (gone) { viewRef.current = "tower"; setView("tower"); sceneRef.current?.setView("tower"); } }
+      if (sceneRef.current) sceneRef.current.turning = turningRef.current; sceneRef.current?.update(displayWorld, realDt, viewRef.current, displayWorld.selectedId, displayWorld.selectedId, player ? 1 : accumulator / TICK);
       if (sceneRef.current) audio.scene(displayWorld, sceneRef.current.listener(), player ? reviewPlayingRef.current : !pausedRef.current && world.status === "running");
       if (now - lastUi > 100) { lastUi = now; setSnap(displayWorld.snapshot()); }
     };
@@ -267,6 +274,7 @@ export default function App() {
         if (!once) return; if (reviewRef.current) setReviewPlaying((value) => !value); else setPaused((value) => !value);
       } else if (action === "speed1" || action === "speed2" || action === "speed4") setSpeed(Number(action.slice(-1)));
       else if (action === "viewTower" || action === "viewFollow" || action === "viewTop" || action === "viewOverview") { const next = ({ viewTower: "tower", viewFollow: "follow", viewTop: "top", viewOverview: "overview" } as const)[action]; setView(next); sceneRef.current?.setView(next); }
+      else if (action === "turnWith") { if (once && viewRef.current === "follow") changeTurning(!turningRef.current); }
       else if (action === "help") { if (once) openHelp(); }
       else if (action === "nextRequest" && once) { const next = decisionFlights(world)[0]; if (next) pick(next.id); }
       else if (action === "focus" && once && innerWidth > 760) { setFocused((value) => !value); setLayoutEditing(false); setFocusPane(null); }
@@ -409,7 +417,7 @@ export default function App() {
   return <div ref={appRef} className={`app ${session ? "in-session" : "in-menu"} ${review ? "review-mode" : ""} ${selected || review ? "has-selection" : ""} ${focused ? "focus-mode" : ""} focus-${focusPane ?? "none"} compact-${compactPane ?? "none"}`}><DialogFocus /><div className="stage" ref={stageRef} role="img" aria-label={T.access.scene} /><div className="labels" ref={labelsRef} aria-hidden="true" />
     {session && snap && world && <main className="session-main">
       <TopBar hasTower={!!world.idx.def.tower} readOnly={!!review} onSafety={() => { const nextMode: SafetyMode = world.safetyMode === "guarded" ? "consequence" : "guarded"; if (world.setSafetyMode(nextMode).ok) { if (!world.level.lesson) { setSafetyMode(nextMode); try { localStorage.setItem("final-vector.safety", nextMode); } catch {} } setSnap(world.snapshot()); } }} snap={snap} paused={review ? !reviewPlaying : paused} speed={speed} view={view} onPause={() => review ? setReviewPlaying((value) => !value) : setPaused((value) => !value)} onSpeed={setSpeed} onView={(value) => { setView(value); sceneRef.current?.setView(value); }} onBack={backToMenu} onHelp={openHelp} onOptions={openOptions} editing={layoutEditing} onLayout={() => { setFocused(false); setFocusPane(null); setLayoutEditing((value) => !value); }} onReset={() => { setLayoutEditing(false); setLayoutReset((value) => value + 1); }} onAdvance={advance} canAdvance={!review && snap.status === "running" && decisionFlights(world).length === 0} sound={soundControl} quality={quality} onQuality={() => changeQuality()} focused={focused} onFocus={() => { setFocused((value) => !value); setFocusPane(null); setLayoutEditing(false); }} />
-      <div className="scene-caption"><span className="live-dot" />{review ? T.app.replay : T.app.live} / {view === "follow" && !selected ? T.app.chooseToFollow : T.app.caption[view === "tower" && !world.idx.def.tower ? "overview" : view]}<span><span className="caption-name">{world.idx.def.icao} · {world.level.name}{world.idx.def.source && " · "}</span><DataSource airport={world.idx.def} />{world.level.measuredAt !== undefined && weatherAccess(world.idx.def) && <span className="weather-credit"> · <WeatherSource service={weatherAccess(world.idx.def)!.service} /> {fmtMeasured(world.level.measuredAt)}</span>}</span></div>
+      <div className="scene-caption"><span className="live-dot" />{review ? T.app.replay : T.app.live} / {view === "follow" && !selected ? T.app.chooseToFollow : T.app.caption[view === "tower" && !world.idx.def.tower ? "overview" : view]}{view === "follow" && <label className="camera-turn" title={withKeys(T.app.turnWithTitle)}><input type="checkbox" checked={turning} onChange={(event) => { changeTurning(event.target.checked); event.target.blur(); }} />{T.app.turnWith}</label>}<span><span className="caption-name">{world.idx.def.icao} · {world.level.name}{world.idx.def.source && " · "}</span><DataSource airport={world.idx.def} />{world.level.measuredAt !== undefined && weatherAccess(world.idx.def) && <span className="weather-credit"> · <WeatherSource service={weatherAccess(world.idx.def)!.service} /> {fmtMeasured(world.level.measuredAt)}</span>}</span></div>
       {focused && <div className="scene-tools" aria-label={T.app.tools}>{[["ground", T.app.ground], ["radar", T.app.radar], ["radio", T.app.radio]].map(([id, label]) => <button key={id} className={focusPane === id ? "on" : ""} aria-expanded={focusPane === id} onClick={() => setFocusPane((value) => value === id ? null : id!)}>{label}</button>)}<span>{withKeys(T.app.restoreWorkspace)}</span></div>}
       <Operations world={world} snap={snap} onPick={pick} onPlan={review ? () => {} : openPlan} onInspect={startInspection} readOnly={!!review} focusToken={operationFocus} /><WorkspaceWindow id="flights" editing={layoutEditing} resetToken={layoutReset}><FlightList world={world} snap={snap} onPick={pick} /></WorkspaceWindow>
       <div className={`workbench ${selected || review ? "with-selection" : ""}`}>

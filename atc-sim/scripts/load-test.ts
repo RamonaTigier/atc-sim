@@ -5,7 +5,7 @@ import { LEVELS } from "../src/data/levels";
 import { setLanguage, T } from "../src/i18n";
 import { spawnDeparture } from "../src/sim/aircraft";
 import { botTick } from "../src/sim/bot";
-import { cargoKg, drawLoad, drawTurnaround, ON_TIME_SEC, payloadKg, temperatureOf } from "../src/sim/load";
+import { ON_TIME_SEC, cargoKg, drawLoad, drawTurnaround, onBoard, payloadKg, temperatureOf } from "../src/sim/load";
 import { landingFactor, landingRollM, takeoffAvailableM, takeoffFactor, takeoffRollM, usualMassKg, type Conditions } from "../src/sim/performance";
 import { conditionsFor } from "../src/sim/runway";
 import { restoreShift, saveShift } from "../src/sim/save";
@@ -83,4 +83,12 @@ test("Beladung und Boarding stehen nach dem Laden genauso da", () => {
   const back = restoreShift(JSON.parse(JSON.stringify(saveShift(world, level.id, 0))), level); assert(back.ok); const view = (item: World) => item.aircraftList().map((ac) => [ac.callsign, ac.load, ac.turnaround, ac.excused, ac.scheduledMovementAt]);
   assert.deepEqual(view(back.world), view(world)); assert.equal(back.world.temperatureC, world.temperatureC);
 });
+test("PAX und PLD zählen beim Boarding hoch und beim Aussteigen herunter", () => {
+  const load = { ...drawLoad(shift([]), { callsign: "SKY1", typeId: "A320", kind: "dep" })!, pax: 120, paxKg: 11_400, freightKg: 2_000, mailKg: 300 }, base = { kind: "dep" as const, phase: "parked" as const, scored: { landed: false, departed: false }, load };
+  const at = (stage: "boarding" | "unloading", time: number) => onBoard({ ...base, kind: stage === "boarding" ? "dep" : "arr", turnaround: { stage, startedAt: 100, endsAt: 300 } }, time), row = (item: typeof load) => [item.pax, item.freightKg, item.mailKg];
+  assert.deepEqual(row(at("boarding", 100)), [0, 0, 0]); assert.deepEqual(row(at("boarding", 300)), [120, 2_000, 300]); assert.deepEqual(row(at("unloading", 100)), [120, 2_000, 300]); assert.deepEqual(row(at("unloading", 300)), [0, 0, 0]);
+  let last = -1, gone = 121; for (let time = 100; time <= 300; time += 5) { const up = at("boarding", time), down = at("unloading", time); assert(up.pax >= last && down.pax <= gone); assert(payloadKg(up) <= payloadKg(load)); last = up.pax; gone = down.pax; } assert.equal(at("boarding", 200).freightKg, 1_000);
+  assert.deepEqual(row(onBoard({ ...base, turnaround: null }, 500)), [120, 2_000, 300]); assert.deepEqual(row(onBoard({ ...base, kind: "arr", scored: { landed: true, departed: false }, turnaround: null }, 500)), [0, 0, 0]);
+});
+
 console.log(`\n${passed} Prüfungen zu Beladung und Strecken bestanden`);

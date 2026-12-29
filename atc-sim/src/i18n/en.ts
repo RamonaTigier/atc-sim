@@ -640,6 +640,8 @@ export const en: Messages = {
 
   strip: {
     altitude: "Altitude",
+    airspeed: "KIAS",
+    pilotOnly: "(pilot only)",
     speed: "Speed",
     heading: "Heading",
     distance: "Distance",
@@ -1016,8 +1018,8 @@ export const en: Messages = {
     resetDone: "All keys are back to their defaults.",
     named: { Space: "Space", Tab: "Tab", Backspace: "Backspace", Delete: "Del", Insert: "Ins", Home: "Home", End: "End", PageUp: "PgUp", PageDown: "PgDn" },
     group: { flights: "Flights", time: "Time", view: "View", other: "Other" },
-    action: { clearance: "Issue clearance", nextRequest: "Next request", permit: "Allow", deny: "Refuse", nextFlight: "Next flight", pause: "Pause and resume", speed1: "Speed 1×", speed2: "Speed 2×", speed4: "Speed 4×", viewTower: "Tower", viewFollow: "Follow", viewTop: "From above", viewOverview: "Overview", focus: "Large airport view", help: "Help" },
-    short: { clearance: "Clear", nextRequest: "Request", permit: "Yes", deny: "No", nextFlight: "Flight", pause: "Pause", speed1: "1×", speed2: "2×", speed4: "4×", viewTower: "Tower", viewFollow: "Follow", viewTop: "Above", viewOverview: "All", focus: "Large", help: "Help" },
+    action: { clearance: "Issue clearance", nextRequest: "Next request", permit: "Allow", deny: "Refuse", nextFlight: "Next flight", pause: "Pause and resume", speed1: "Speed 1×", speed2: "Speed 2×", speed4: "Speed 4×", viewTower: "Tower", viewFollow: "Follow", viewTop: "From above", viewOverview: "Overview", turnWith: "Turn along while following on and off", focus: "Large airport view", help: "Help" },
+    short: { clearance: "Clear", nextRequest: "Request", permit: "Yes", deny: "No", nextFlight: "Flight", pause: "Pause", speed1: "1×", speed2: "2×", speed4: "4×", viewTower: "Tower", viewFollow: "Follow", viewTop: "Above", viewOverview: "All", turnWith: "Turn", focus: "Large", help: "Help" },
   },
 
   savegame: {
@@ -1143,6 +1145,8 @@ export const en: Messages = {
     inspectionStarted: "Inspection running. Hold flights on the ground and in the air, operations resume automatically.",
     soundUnavailable: "This browser cannot enable sound",
     chooseToFollow: "Select a flight to follow",
+    turnWith: "Turn along",
+    turnWithTitle: "While following, the camera turns with the aircraft. {turnWith}",
     caption: { tower: "Tower", overview: "Airport", follow: "Following flight", top: "Top view" },
     live: "LIVE",
     replay: "REPLAY",

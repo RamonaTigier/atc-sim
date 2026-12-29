@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { airspeed } from "../src/sim/aircraft";
+import { getLevel } from "../src/data/levels";
 import { shiftObjectives } from "../src/sim/debrief";
 import { AIRPORTS, REAL_AIRPORTS, getAirport } from "../src/data/airports";
 import { R, T, setLanguage, tuneRadio } from "../src/i18n";
@@ -114,4 +116,15 @@ test("Start- und Landestrecken passen zu den Mustern, Gegenwind verkürzt sie", 
     const calm = measure(typeId, 0), windy = measure(typeId, 14); assert(calm.roll > low && calm.roll < high, `${typeId}: Startrolle ${Math.round(calm.roll)} m`); assert(windy.roll < calm.roll * .93, `${typeId}: Gegenwind ${Math.round(windy.roll)} statt ${Math.round(calm.roll)} m`); assert(calm.stop > 100, `${typeId}: Landerolle ${Math.round(calm.stop)} m`);
   }
 });
+test("Einmotorige: hebt mit 55 KIAS ab, steigt mit 62 bis 50 ft und danach mit 74 KIAS, auch bei Wind", () => {
+  for (const speedKt of [0, 9]) {
+    const world = new World({ ...getLevel("heide-first"), startClockMin: 660, durationMin: 40, temperatureC: 15, runwayId: "26", wind: { dirDeg: 265, speedKt }, flights: [{ callsign: "D-EQQQ", airline: "x", typeId: "SEP", kind: "dep", atMin: 0, standId: "P1" }, { callsign: "D-EXXX", airline: "x", typeId: "SEP", kind: "dep", atMin: 25, standId: "P1" }] }); const seen: Record<string, number> = {};
+    for (let i = 0; i < 12_000 && !seen.high; i++) {
+      world.step(); if (i % 20 === 0) botTick(world); const ac = world.aircraftList()[0]; if (!ac) continue; const ias = airspeed(ac, world) * 3600 / 1852, feet = (ac.altM - world.idx.def.elevationM) / .3048;
+      if (ac.phase === "takeoff") assert(ac.altM === world.idx.def.elevationM); if (ac.phase !== "departure") continue; seen.rotate ??= ias; assert(ias < 74.5 || feet > 1000, `${ias} KIAS in ${feet} ft`); if (feet > 45 && feet < 50) seen.steep = ias; if (feet > 200) seen.best ??= ias; if (feet > 900) seen.high = ias;
+    }
+    assert(Math.abs(seen.rotate! - 55) < .3, `Abheben ${seen.rotate}`); assert(Math.abs(seen.steep! - 62) < 1, `Steilflug ${seen.steep}`); assert(Math.abs(seen.best! - 74) < 1, `Steigflug ${seen.best}`); assert(Math.abs(seen.high! - 74) < 1);
+  }
+});
+
 console.log(`\n${passed} Prüfungen zu gemeldeten Fehlern bestanden`);

@@ -9,7 +9,7 @@ import { angleDiff, ft, kt } from "./units";
 import { bearing, fromBearing } from "./vec";
 import { BASE_M, MAX_BASE_M, circuitLeg, circuitSpeed, descentM, extended, trackToThreshold } from "./circuit";
 import { makeLoopRoute } from "./route";
-import { divert, joinCircuit } from "./aircraft";
+import { divert, joinCircuit, climbLimit } from "./aircraft";
 import { isUnattended, landingNeedsRuling, mayLand, mayTrain } from "./rules";
 import { landingMinimumM, spottingM, worthWaiting } from "./sky";
 import { R, T } from "../i18n";
@@ -196,7 +196,7 @@ function keepClear(ac: Aircraft, env: SimEnv): void {
   ac.clearedAltM = free;
   if (ac.phase !== "departure") return;
   const ahead = near.filter((other) => other.phase === "departure" && Math.abs(angleDiff(bearing(ac.pos, other.pos), ac.hdg)) < 60);
-  ac.targetGs = Math.min(kt(light.cruiseKt), ...ahead.map((other) => other.targetGs));
+  ac.targetGs = Math.min(kt(light.cruiseKt), ...ahead.map((other) => Math.min(other.targetGs, climbLimit(other, env))));
 }
 
 function fly(ac: Aircraft, env: SimEnv): void {

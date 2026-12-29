@@ -2,7 +2,7 @@ import { getAirport } from "../data/airports";
 import { getType } from "../data/aircraft-types";
 import { landingRollM, takeoffAvailableM, takeoffRollM, type Conditions, type Surface } from "./performance";
 import { Rng } from "./rng";
-import type { LevelDef, Load, RunwayDef, Turnaround } from "./types";
+import type { Aircraft, LevelDef, Load, RunwayDef, Turnaround } from "./types";
 import { angleDiff, kt } from "./units";
 
 /** Average passenger with bags. In small aircraft bags are light. Estimated from usual standard weights. */
@@ -68,3 +68,13 @@ export function drawTurnaround(level: LevelDef, flight: { callsign: string; type
 export const PLANNED_OFF_SEC = 120;
 /** A flight that boarded late and still takes off no later than this after its original time earns extra points. */
 export const ON_TIME_SEC = 180, ON_TIME_POINTS = 10;
+
+/** Passengers are seated before the last bag is stowed, and leave before the hold is empty. */
+const SEATED_BY = .85;
+/** What is in the aircraft right now: it fills up while boarding and empties at the stand after an arrival. */
+export function onBoard(ac: Pick<Aircraft, "kind" | "phase" | "scored"> & Partial<Pick<Aircraft, "turnaround">> & { load: Load }, time: number): Load {
+  const { load, turnaround } = ac, done = turnaround ? Math.min(1, Math.max(0, (time - turnaround.startedAt) / Math.max(1, turnaround.endsAt - turnaround.startedAt))) : 0;
+  const people = Math.min(1, done / SEATED_BY), [paxShare, cargoShare] = turnaround ? turnaround.stage === "boarding" ? [people, done] : [1 - people, 1 - done] : ac.kind === "arr" && ac.phase === "parked" && ac.scored.landed ? [0, 0] : [1, 1];
+  const pax = turnaround?.stage === "unloading" ? Math.ceil(load.pax * paxShare) : Math.floor(load.pax * paxShare);
+  return { ...load, pax, paxKg: load.pax ? Math.round(load.paxKg * pax / load.pax) : 0, freightKg: Math.round(load.freightKg * cargoShare), mailKg: Math.round(load.mailKg * cargoShare) };
+}

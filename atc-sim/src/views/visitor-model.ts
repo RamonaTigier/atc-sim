@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { addNavLight } from "./aircraft-model";
 import type { World } from "../sim/world";
 import { batchStaticParts } from "./mesh-batch";
 
@@ -27,6 +28,8 @@ export function makeHelicopterMesh(callsign: string): THREE.Group {
   const tail = new THREE.Group(); tail.position.set(-5.75, 2.35, .2); for (const angle of [0, Math.PI / 2]) { const blade = put(new THREE.BoxGeometry(.1, 1.55, .03), dark, 0, 0, 0, tail); blade.rotation.z = angle; } root.add(tail);
   Object.assign(root.userData, { gear, fixedGear: true, mainRotor: rotor, tailRotor: tail, rotorDisc: disc });
   for (const part of [gear, tail]) batchStaticParts(part); batchStaticParts(rotor, new Set([disc])); batchStaticParts(root);
+  // Position lights sit on the cabin and at the top of the fin.
+  addNavLight(root, .055, -1, 1.1, 1.3, -.9); addNavLight(root, .055, 1, 1.1, 1.3, .9); addNavLight(root, .05, 0, -6.22, 3.02, 0);
   root.traverse((object) => { if (object instanceof THREE.Mesh && object !== disc) { object.castShadow = true; object.receiveShadow = true; } });
   return root;
 }

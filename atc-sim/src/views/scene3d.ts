@@ -32,6 +32,17 @@ export function gazeAt(eye: { x: number; y: number; z: number }, point: { x: num
   return { yaw: Math.atan2(-x, -z), pitch: Math.atan2(y, Math.hypot(x, z)) };
 }
 
+/** How fast the chase camera may swing around, in degrees per second */
+const SWING_DEG = 38, SWING_SEC = .9;
+/**
+ * Course the chase camera has taken over so far. It trails the aircraft softly, so small corrections while taxiing do not shake the picture.
+ * Without `turning` it keeps its direction.
+ */
+export function swing(course: number, hdg: number, seconds: number, turning: boolean): number {
+  const off = angleDiff(hdg, course); if (!turning || seconds <= 0) return course;
+  return course + Math.max(-SWING_DEG * seconds, Math.min(SWING_DEG * seconds, off * (1 - Math.exp(-seconds / SWING_SEC))));
+}
+
 /** Where the camera hears from: scene coordinates, height above the field, direction to its right. */
 export interface Listener { x: number; z: number; height: number; rightX: number; rightZ: number; followId: string | null }
 
@@ -61,6 +72,9 @@ export class Scene3D {
   private view: ViewMode = "tower";
   private followId: string | null = null;
   private lastFollowId: string | null = null;
+  /** Chase view turns with the aircraft */
+  turning = true;
+  private course = 0;
   private world: World;
   private disposed = false;
   private tmp = new THREE.Vector3();
@@ -275,7 +289,7 @@ export class Scene3D {
         p.y += 4;
         this.camera.position.copy(p).add(this.chaseOffset(ac.hdg, ac.lengthM));
         this.controls.target.copy(p);
-        this.lastFollowId = ac.id;
+        this.lastFollowId = ac.id; this.course = ac.hdg;
       }
     }
     this.controls.update();
@@ -450,7 +464,7 @@ export class Scene3D {
         p.y += 4;
         this.camera.position.copy(p).add(this.chaseOffset(ac.hdg, ac.lengthM));
         this.controls.target.copy(p);
-        this.lastFollowId = ac.id;
+        this.lastFollowId = ac.id; this.course = pose.hdg;
       }
       if (pose) {
         const p = new THREE.Vector3(wx(pose.x), Math.max(0, pose.alt - world.idx.def.elevationM), wz(pose.y));
@@ -458,6 +472,9 @@ export class Scene3D {
         const delta = p.clone().sub(this.controls.target);
         this.controls.target.copy(p);
         this.camera.position.add(delta);
+        // Swing around the aircraft by as much as it has turned. The angle and distance the player has chosen stay.
+        const course = swing(this.course, pose.hdg, Math.min(.1, dtReal), this.turning), turned = (this.course - course) * Math.PI / 180; this.course = this.turning ? course : pose.hdg;
+        if (turned) this.camera.position.sub(p).applyAxisAngle(new THREE.Vector3(0, 1, 0), turned).add(p);
       }
     } else if (view === "follow" && !this.followId && this.lastFollowId) {
       this.lastFollowId = null; this.setView("tower"); this.view = "follow";

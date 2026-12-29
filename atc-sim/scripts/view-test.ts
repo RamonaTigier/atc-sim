@@ -6,7 +6,7 @@ import type { Aircraft } from "../src/sim/types";
 import { AIRCRAFT_TYPES } from "../src/data/aircraft-types";
 import { makeAircraftMesh } from "../src/views/aircraft-model";
 import { lampsFor } from "../src/views/aircraft-lights";
-import { gazeAt, runwayYaw } from "../src/views/scene3d";
+import { gazeAt, runwayYaw, swing } from "../src/views/scene3d";
 import { CLEAR_M, MIN_VISIBILITY_M, fogRange, skyAt } from "../src/views/sky";
 
 let passed = 0;
@@ -65,6 +65,17 @@ test("Positionslichter: links rot, rechts grün, hinten weiß, bei jedem Flugzeu
   // Gliders fly by day and carry none.
   const lit = Object.keys(AIRCRAFT_TYPES).filter((type) => makeAircraftMesh(type, "Test").userData.nav); assert(lit.length >= 8, lit.join());
   for (const type of lit) { const { left, right, tail } = makeAircraftMesh(type, "Test").userData.nav; assert(left.z < 0 && right.z > 0 && left.z === -right.z, type); assert(tail.x < left.x && tail.z === 0, type); }
+});
+
+test("Mitdrehen: weich hinterher, auf kurzem Weg über Nord, abschaltbar, ruhig bei kleinen Korrekturen", () => {
+  const run = (from: number, to: number, seconds: number, turning = true) => { let course = from, fastest = 0; for (let i = 0; i < seconds * 60; i++) { const next = swing(course, to, 1 / 60, turning); fastest = Math.max(fastest, Math.abs(next - course) * 60); course = next; } return { course, fastest }; };
+  const turn = run(90, 180, 8); assert(Math.abs(turn.course - 180) < 1); assert(turn.fastest <= 38.01); const north = run(350, 10, 6); assert(Math.abs(north.course - 370) < 1, "kurzer Weg"); assert.equal(run(90, 180, 8, false).course, 90);
+  // Weaving by two degrees twice a second hardly shows.
+  let course = 90, low = 90, high = 90; for (let i = 0; i < 600; i++) { course = swing(course, 90 + 2 * Math.sin(i / 60 * Math.PI * 4), 1 / 60, true); low = Math.min(low, course); high = Math.max(high, course); } assert(high - low < .6, String(high - low));
+});
+
+test("Hubschrauber: Positionslichter sitzen an der Kabine und am Leitwerk, nicht in der Luft", () => {
+  const { left, right, tail } = makeAircraftMesh("HELI", "D-HNXA").userData.nav; assert(left.z < 0 && left.z > -1.1 && right.z === -left.z); assert(left.x > -1 && left.x < 3.2 && left.y > .8 && left.y < 2.6); assert(tail.x < -5.5 && tail.x > -6.6 && tail.z === 0);
 });
 
 console.log(`\nTests zu Ansicht und Wetter bestanden: ${passed}`);

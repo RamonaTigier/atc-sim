@@ -63,6 +63,16 @@ function windComponent(ac: Aircraft, env: SimEnv): number {
   return kt(env.windKt) * Math.cos((env.windDirDeg + 180 - ac.hdg) * DEG);
 }
 
+/** What the pilot reads off the airspeed indicator, close to the ground */
+export const airspeed = (ac: Aircraft, env: SimEnv): number => Math.max(0, ac.gs - windComponent(ac, env));
+/** Up to here the climb is as steep as possible, and up to there it goes on at the best rate */
+const STEEP_UP_TO_M = ft(50), CLIMB_OUT_TO_M = ft(1000);
+/** Small aircraft climb slowly: first over the obstacles, then at the best rate. They only speed up once they are high enough. */
+export function climbLimit(ac: Aircraft, env: SimEnv): number {
+  const { light } = getType(ac.typeId), height = ac.altM - env.idx.def.elevationM; if (!light || (ac.clearedAltM ?? Infinity) - ac.altM < 15 || height > CLIMB_OUT_TO_M) return Infinity;
+  return kt(height < STEEP_UP_TO_M ? light.vxKt : light.vyKt);
+}
+
 function integrate(ac: Aircraft, env: SimEnv, dt: number): void {
   const ground = isGroundPhase(ac);
   const v = ac.gs;
@@ -118,7 +128,7 @@ export function divert(ac: Aircraft, env: SimEnv): void {
 
 /** Touch-and-go: brakes briefly, accelerates and lifts off again. Falls back to a full stop if the runway gets short. */
 function rollThrough(ac: Aircraft, env: SimEnv, dt: number): boolean {
-  const pilot = ac.pilot!, { idx } = env, along = alongRunway(idx, ac.pos), rotate = kt(getType(ac.typeId).rotationKt), accelerateM = Math.max(0, rotate ** 2 - ac.gs ** 2) / (2 * takeoffAccel(env, ac)) + 100;
+  const pilot = ac.pilot!, { idx } = env, along = alongRunway(idx, ac.pos), rotate = kt(getType(ac.typeId).rotationKt) + windComponent(ac, env), accelerateM = Math.max(0, rotate ** 2 - ac.gs ** 2) / (2 * takeoffAccel(env, ac)) + 100;
   if (along > idx.runway.lengthM - (idx.runway.displacedM ?? 0) - accelerateM || runwayCollisionAhead(env, ac)) { pilot.touchAndGo = false; pilot.circuitsLeft = 0; env.countLanding(ac); return false; }
   ac.gs = Math.max(kt(25), ac.gs + (env.time - (ac.touchdownAt ?? env.time) < 3 ? -1.6 : takeoffAccel(env, ac)) * dt); turnTo(ac, idx.runway.hdg, dt); ac.altM = idx.def.elevationM;
   const lateral = lateralOffset(idx, ac.pos) * Math.exp(-dt / 2), next = along + ac.gs * dt;
@@ -230,7 +240,7 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
       ac.hdg = idx.runway.hdg;
       ac.altM = elev;
       integrate(ac, env, dt);
-      if (ac.gs >= rotationGroundSpeed - 0.5) {
+      if (ac.gs >= rotationGroundSpeed - 0.01) {
         ac.phase = "departure";
         env.countTakeoff(ac);
         startDepartureRoute(ac, env);
@@ -241,7 +251,7 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
     case "departure": {
       if (ac.clearedHdg !== null) turnTo(ac, ac.clearedHdg, dt);
       else followRoute(ac, 1800, dt);
-      speedTo(ac, ac.targetGs, dt, env);
+      speedTo(ac, Math.min(ac.targetGs, climbLimit(ac, env)), dt, env);
       verticalTo(ac, Math.min(ac.clearedAltM ?? ft(5000), getType(ac.typeId).light ? ceilingM(idx.def, ac.pos) : Infinity), dt);
       integrate(ac, env, dt);
       if (env.runwayOccupantId === ac.id && (ac.altM - elev > 100 || alongRunway(idx, ac.pos) < -1200)) {
@@ -259,7 +269,7 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
     case "arrival": {
       const r = followRoute(ac, 2200, dt);
       verticalTo(ac, Math.min(ac.clearedAltM ?? ac.altM, getType(ac.typeId).light ? ceilingM(idx.def, ac.pos) : Infinity), dt, true);
-      speedTo(ac, ac.targetGs, dt, env);
+      speedTo(ac, Math.min(ac.targetGs, climbLimit(ac, env)), dt, env);
       integrate(ac, env, dt);
       if (r && r.finished) {
         if (ac.airHolding && ac.route) { ac.route = makeRoute(ac.route.points.map((p) => ({ ...p }))); return; }

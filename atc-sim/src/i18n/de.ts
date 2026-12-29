@@ -651,6 +651,8 @@ export const de = {
 
   strip: {
     altitude: "Höhe",
+    airspeed: "KIAS",
+    pilotOnly: "(nur Pilot)",
     speed: "Tempo",
     heading: "Kurs",
     distance: "Distanz",
@@ -1027,8 +1029,8 @@ export const de = {
     resetDone: "Alle Tasten sind wieder wie am Anfang.",
     named: { Space: "Leertaste", Tab: "Tab", Backspace: "Rücktaste", Delete: "Entf", Insert: "Einfg", Home: "Pos1", End: "Ende", PageUp: "Bild ↑", PageDown: "Bild ↓" },
     group: { flights: "Flüge", time: "Zeit", view: "Ansicht", other: "Sonstiges" },
-    action: { clearance: "Freigabe erteilen", nextRequest: "Nächste Anfrage", permit: "Erlauben", deny: "Ablehnen", nextFlight: "Nächster Flug", pause: "Pause und weiter", speed1: "Tempo 1×", speed2: "Tempo 2×", speed4: "Tempo 4×", viewTower: "Turm", viewFollow: "Verfolgen", viewTop: "Von oben", viewOverview: "Überblick", focus: "Großes Flughafenbild", help: "Hilfe" },
-    short: { clearance: "Frei", nextRequest: "Anfrage", permit: "Ja", deny: "Nein", nextFlight: "Flug", pause: "Pause", speed1: "1×", speed2: "2×", speed4: "4×", viewTower: "Turm", viewFollow: "Folgen", viewTop: "Oben", viewOverview: "Alles", focus: "Groß", help: "Hilfe" },
+    action: { clearance: "Freigabe erteilen", nextRequest: "Nächste Anfrage", permit: "Erlauben", deny: "Ablehnen", nextFlight: "Nächster Flug", pause: "Pause und weiter", speed1: "Tempo 1×", speed2: "Tempo 2×", speed4: "Tempo 4×", viewTower: "Turm", viewFollow: "Verfolgen", viewTop: "Von oben", viewOverview: "Überblick", turnWith: "Mitdrehen beim Verfolgen an und aus", focus: "Großes Flughafenbild", help: "Hilfe" },
+    short: { clearance: "Frei", nextRequest: "Anfrage", permit: "Ja", deny: "Nein", nextFlight: "Flug", pause: "Pause", speed1: "1×", speed2: "2×", speed4: "4×", viewTower: "Turm", viewFollow: "Folgen", viewTop: "Oben", viewOverview: "Alles", turnWith: "Drehen", focus: "Groß", help: "Hilfe" },
   },
 
   savegame: {
@@ -1154,6 +1156,8 @@ export const de = {
     inspectionStarted: "Kontrolle läuft. Flüge am Boden und in der Luft warten lassen, danach geht es automatisch weiter.",
     soundUnavailable: "Dieser Browser kann den Ton nicht einschalten",
     chooseToFollow: "Flug zum Verfolgen wählen",
+    turnWith: "Mitdrehen",
+    turnWithTitle: "Die Kamera dreht beim Verfolgen mit dem Flugzeug mit. {turnWith}",
     caption: { tower: "Turm", overview: "Flughafen", follow: "Flug verfolgen", top: "Von oben" },
     live: "LIVE",
     replay: "WIEDERHOLUNG",
