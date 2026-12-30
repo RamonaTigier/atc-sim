@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { getType } from "../data/aircraft-types";
 import { T } from "../i18n";
 import { STRIP_STATES, type StripState } from "../sim/strip-state";
-import { AIRCRAFT_KINDS, type AircraftKind } from "../sim/types";
+import { AIRCRAFT_KINDS, type Aircraft, type AircraftKind } from "../sim/types";
 
 /** Signs of the flight strips. All of them are drawn here, in one colour, so that they follow every colour scheme. */
 const n = (value: number) => Math.round(value * 100) / 100;
@@ -91,9 +91,41 @@ export function NoiseSign({ has }: { has: boolean | undefined }) {
   return <span className={`noise-sign ${has ? "yes" : "no"}`} role="img" aria-label={text} title={text}><svg viewBox="0 0 26 16" aria-hidden="true"><path className="horn" d="M1 5.4H3.8L8 2V14L3.8 10.6H1Z" /><path className="wave" d="M10 5.4A3.6 3.6 0 0 1 10 10.6" /><path className="mark" d={has ? "M14.4 8.6L17.6 11.8L24 4.4" : "M15.4 4.2L23 11.8M23 4.2L15.4 11.8"} /></svg></span>;
 }
 
+/** What a flight is doing, as a small drawing in a square of 16 */
+export const PHASE_SIGNS = ["parked", "pushback", "taxi", "hold", "takeoff", "climb", "circle", "approach", "landing"] as const;
+export type PhaseSignId = typeof PHASE_SIGNS[number];
+const PHASES: Record<PhaseSignId, ReactNode> = {
+  parked: <><rect x="1.8" y="1.8" width="12.4" height="12.4" rx="2.4" {...line} strokeWidth="1.5" /><path d="M6.2 12V4.4H8.6A2.3 2.3 0 0 1 8.6 9H6.2" {...line} strokeWidth="1.7" /></>,
+  pushback: <><path d="M14 4V12" {...line} /><path d="M11 8H2.4M5.8 4.6L2.4 8L5.8 11.4" {...line} /></>,
+  taxi: <path d="M2.4 13.6V9A3.6 3.6 0 0 1 6 5.4H13.4M10.2 2.2L13.4 5.4L10.2 8.6" {...line} />,
+  hold: <><path d="M5.4 3V13M10.6 3V13" {...line} strokeWidth="2.6" /></>,
+  takeoff: <><path d="M1.6 14H14.4" {...line} /><path d="M2.4 10.4L13 3.6M8.6 2.8L13 3.6L12.2 8" {...line} /></>,
+  climb: <path d="M3 13L13 3M6.6 3H13V9.4" {...line} />,
+  circle: <path d="M13.4 8A5.4 5.4 0 1 1 11.2 3.6M11.6 .9V4.1H8.4" {...line} />,
+  approach: <path d="M3 3L13 13M13 6.6V13H6.6" {...line} />,
+  landing: <><path d="M1.6 14H14.4" {...line} /><path d="M3 2.8L13 10.4M12.6 6L13 10.4L8.6 10.8" {...line} /></>,
+};
+export function phaseSignOf(ac: Pick<Aircraft, "phase" | "kind" | "glider" | "visitor" | "airHolding" | "holding" | "blockedBy">): PhaseSignId {
+  if (ac.glider) return ({ soaring: "circle", circuit: "approach", landing: "landing", launch: "takeoff", cleared: "takeoff" } as Partial<Record<string, PhaseSignId>>)[ac.glider.stage] ?? "parked";
+  if (ac.visitor) return ({ inbound: "approach", cleared: "approach", approach: "landing", landed: "parked", leaving: "climb" } as Partial<Record<string, PhaseSignId>>)[ac.visitor.stage] ?? "circle";
+  if (ac.airHolding) return "circle";
+  switch (ac.phase) {
+    case "parked": case "done": return "parked";
+    case "pushback": return "pushback";
+    case "taxi_ready": case "hold_short": return "hold";
+    case "taxi_out": case "taxi_in": return ac.holding || ac.blockedBy ? "hold" : "taxi";
+    case "lineup": case "takeoff": return "takeoff";
+    case "departure": return "climb";
+    case "landing": return "landing";
+    default: return "approach";
+  }
+}
+export function PhaseSign({ sign }: { sign: PhaseSignId }) { return <span className="phase-sign" data-sign={sign} aria-hidden="true"><svg viewBox="0 0 16 16" fill="currentColor">{PHASES[sign]}</svg></span>; }
+
 /** Explains every colour and sign, for the help page */
 export function StripLegend() {
   return <section className="strip-legend"><h3>{T.signs.legend}</h3><p>{T.signs.legendNote}</p>
     <ol>{STRIP_STATES.map((state) => <li key={state}><StateBar states={[state]} /><span>{T.signs.state[state]}</span></li>)}</ol>
+    <h3>{T.signs.phases}</h3><ul className="phase-list">{PHASE_SIGNS.map((sign) => <li key={sign}><PhaseSign sign={sign} /><span>{T.signs.phase[sign]}</span></li>)}</ul>
     <h3>{T.signs.kinds}</h3><ul>{AIRCRAFT_KINDS.map((kind) => <li key={kind}><span className="aircraft-sign"><KindDrawing kind={kind} /></span><span>{T.signs.kind[kind]}</span></li>)}</ul></section>;
 }

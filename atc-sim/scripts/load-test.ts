@@ -38,7 +38,7 @@ test("Nie überladen: über tausend Flüge, jeder passt auf seine Piste", () => 
       const load = drawLoad(level, flight)!, type = getType(flight.typeId).load!; flights++; seen.add(flight.typeId); freight += Number(load.freightKg > 0); empty += Number(load.pax === 0);
       assert(load.pax >= 0 && load.pax <= type.seats, flight.callsign); assert(load.massKg <= (flight.kind === "arr" ? type.landingKg ?? type.maxKg : type.maxKg), `${flight.callsign} ${flight.typeId}: ${load.massKg} kg`);
       assert.equal(load.massKg, type.emptyKg + payloadKg(load) + load.fuelKg); assert.equal(cargoKg(load), load.freightKg + load.mailKg); if (!type.mailKg) assert.equal(load.mailKg, 0); if (!type.freightKg) assert.equal(load.freightKg, 0);
-      if (flight.kind === "dep") assert(takeoffRollM(flight.typeId, { massKg: load.massKg, temperatureC: temperatureOf(level), rain: 0, surface: "asphalt", headwindKt: 0 }) <= takeoffAvailableM(runway) * 1.02);
+      if (flight.kind === "dep") assert(takeoffRollM(flight.typeId, { massKg: load.massKg, temperatureC: temperatureOf(level), rain: 0, surface: "asphalt", headwindKt: level.wind.speedKt * Math.cos((level.wind.dirDeg - runway.hdg) * Math.PI / 180) }) <= takeoffAvailableM(runway) * 1.02, `${level.seed} ${flight.callsign}`);
       assert.deepEqual(drawLoad(level, flight), load, "gleicher Seed, gleiche Beladung");
     }
   }

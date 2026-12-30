@@ -20,6 +20,8 @@ import { EnvironmentModel } from "./environment-model";
 import { LIGHT_LOOKS, lightPeriod, skyTexture, type LightPeriod } from "./lighting";
 
 interface Pose { time: number; x: number; y: number; alt: number; hdg: number }
+/** Windows and rows that lie over the picture */
+const COVERS = ".scene-top > :not(.scene-notices), .scene-notices > *, .workspace-window > .radio, .radio-chip, .focus-mode .monitor-switch, .picture-credit, .workspace-window.floating > *";
 export type ViewMode = "tower" | "overview" | "follow" | "top";
 
 /** Eye level above the middle of the cab, which is what the airport data gives as tower height. */
@@ -527,7 +529,18 @@ export class Scene3D {
     void dtReal;
   }
 
+  /** What lies over the picture, in its own coordinates. Measured a few times a second, that is enough for windows that hardly move. */
+  private covers: { left: number; top: number; right: number; bottom: number }[] = [];
+  private coversAt = -Infinity;
+  private measureCovers(): void {
+    const now = performance.now(); if (now - this.coversAt < 200) return; this.coversAt = now;
+    const frame = this.el.getBoundingClientRect(), root = this.el.parentElement ?? document;
+    this.covers = [...root.querySelectorAll(COVERS)].map((el) => el.getBoundingClientRect()).filter((box) => box.width > 0 && box.height > 0 && box.right > frame.left && box.left < frame.right && box.bottom > frame.top && box.top < frame.bottom)
+      .map((box) => ({ left: box.left - frame.left - 3, top: box.top - frame.top - 3, right: box.right - frame.left + 3, bottom: box.bottom - frame.top + 3 }));
+  }
+
   private updateLabels(world: World, selected: string | null): void {
+    this.measureCovers();
     const w = this.el.clientWidth;
     const h = this.el.clientHeight;
     const seen = new Set<string>();
@@ -560,18 +573,26 @@ export class Scene3D {
       }
       const conflict = conflicts.has(ac.id), important = ac.id === selected || conflict, width = (important ? 150 : 80) * scale, tall = 26 * scale;
       const x = THREE.MathUtils.clamp(((this.tmp.x + 1) / 2) * w, width / 2 + 5, w - width / 2 - 5), anchorY = ((1 - this.tmp.y) / 2) * h;
+      const cover = (bottom: number) => this.covers.find((box) => x + width / 2 > box.left && x - width / 2 < box.right && bottom > box.top && bottom - tall < box.bottom);
+      const taken = (bottom: number, spare = 0) => occupied.some((box) => Math.abs(box.x - x) < (box.width + width) / 2 + 6 + spare && Math.abs(box.y - bottom) < tall + spare);
       let y = anchorY, found = false;
       for (const offset of [0, tall + 2, 2 * tall + 4]) {
         const candidate = anchorY - offset;
         if (candidate < 22 || candidate > h - 4) continue;
         // It only moves back down once there is clearly room, otherwise it would jump to and fro.
         const spare = offset < (this.labelOffsets.get(ac.id) ?? 0) ? 14 : 0;
-        if (occupied.some((box) => Math.abs(box.x - x) < (box.width + width) / 2 + 6 + spare && Math.abs(box.y - candidate) < tall + spare)) continue;
+        if (taken(candidate, spare) || cover(candidate)) continue;
         y = candidate; found = true; this.labelOffsets.set(ac.id, offset); break;
       }
-      if (!found && !important) { el.style.display = leader.style.display = "none"; continue; }
+      // Behind the weather row or another window: just below or above it, if that is close. Otherwise only the label that matters stays.
+      const behind = found ? undefined : cover(anchorY);
+      if (behind) for (const candidate of [behind.bottom + tall + 1, behind.top - 1].sort((a, b) => Math.abs(a - anchorY) - Math.abs(b - anchorY))) {
+        if (candidate < 22 || candidate > h - 4 || cover(candidate) || !important && (taken(candidate) || Math.abs(candidate - anchorY) > 3 * tall)) continue;
+        y = candidate; found = true; break;
+      }
+      if (!found && (!important || behind)) { el.style.display = leader.style.display = "none"; continue; }
       occupied.push({ x, y, width });
-      el.style.display = "flex"; leader.style.display = "block"; leader.style.height = `${8 + Math.max(0, anchorY - y)}px`; leader.style.transform = `translate(${x}px, ${y}px)`;
+      el.style.display = "flex"; leader.style.display = y > anchorY ? "none" : "block"; leader.style.height = `${8 + Math.max(0, anchorY - y)}px`; leader.style.transform = `translate(${x}px, ${y}px)`;
       el.style.transform = `translate(-50%, -100%) translate(${x}px, ${y}px)`;
       el.className = `ac-label ${ac.glider ? "glider" : ac.visitor ? "visitor" : ac.kind}${ac.id === selected ? " sel" : ""}${conflict ? " conflict" : ""}`;
       const cs = el.firstElementChild as HTMLElement;

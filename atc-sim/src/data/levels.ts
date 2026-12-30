@@ -5,6 +5,9 @@ import { PRIVATE_LEVELS } from "./private-airports";
 import { ESSEN_LEVELS } from "../content/essen-muelheim";
 import { HEIDE_LEVELS } from "../content/schwarze-heide";
 import { SIEGERLAND_LEVELS } from "../content/siegerland";
+import { AIRPARK_LEVELS } from "../content/kestrel-airpark";
+import { GLADBACH_LEVELS } from "../content/moenchengladbach";
+import { NIEDERRHEIN_LEVELS } from "../content/niederrhein";
 
 interface FlightSpec {
   callsign: string;
@@ -144,7 +147,7 @@ const OPERATIONS: LevelDef = {
   ],
 };
 
-export const LEVELS: LevelDef[] = [TUTORIAL, GROUND_SCHOOL, MERGE, HANDOVER, MORNING_RUSH, FOG, PEAK, HEAVY, createChallenge(), OPERATIONS, ...HEIDE_LEVELS, ...ESSEN_LEVELS, ...SIEGERLAND_LEVELS, ...PRIVATE_LEVELS];
+export const LEVELS: LevelDef[] = [TUTORIAL, GROUND_SCHOOL, MERGE, HANDOVER, MORNING_RUSH, FOG, PEAK, HEAVY, createChallenge(), OPERATIONS, ...HEIDE_LEVELS, ...ESSEN_LEVELS, ...SIEGERLAND_LEVELS, ...AIRPARK_LEVELS, ...GLADBACH_LEVELS, ...NIEDERRHEIN_LEVELS, ...PRIVATE_LEVELS];
 
 export function getLevel(id: string): LevelDef {
   const lvl = LEVELS.find((l) => l.id === id);

@@ -1,5 +1,5 @@
 import { getType } from "../data/aircraft-types";
-import { alongRunway, bearingToThreshold, glideAltM, lateralOffset, lightAltM, pickExit, routeFrom } from "./airport";
+import { alongRunway, bearingToThreshold, departureFixes, glideAltM, lateralOffset, lightAltM, pickExit, routeFrom, standFits } from "./airport";
 import type { SimEnv } from "./env";
 import { BASE_M, goAroundPoints, joiningPoints, joinsCircuit } from "./circuit";
 import { makeRoute } from "./route";
@@ -113,6 +113,8 @@ export function joinCircuit(ac: Aircraft, env: SimEnv): boolean {
     const ahead = alongRunway(env.idx, other.pos) - along; return ahead > -50 && ahead < 1500 && Math.abs(lateralOffset(env.idx, other.pos)) < 200;
   });
   ac.phase = "arrival"; ac.route = makeRoute([ac.pos, ...goAroundPoints(env.idx, ac.pos, slowerAhead)]);
+  // Started on final, the way round ends where it began. Only the next stretch counts, otherwise the whole circuit would be skipped.
+  ac.route.windowM = 3000;
   if (ac.pilot) Object.assign(ac.pilot, { baseM: BASE_M, extendingFor: null, downwindCalled: false, orbitUntil: 0 });
   ac.clearedHdg = null; ac.clearedAltM = ft(circuit.altFt); ac.targetGs = kt(light.cruiseKt); ac.missedApproachNotified = true; ac.controller = "APP";
   return true;
@@ -339,10 +341,12 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
       const sinceTouchdown = env.time - (ac.touchdownAt ?? env.time - 5);
       // Small aircraft are slow long before their exit and roll there at a brisk pace.
       const ahead = getType(ac.typeId).light ? idx.exitsByDistance.find((e) => e.atM > alongRunway(idx, ac.pos) + (ac.gs <= kt(12) ? 0 : 12)) : undefined;
-      const rolling = ahead ? Math.min(kt(30), Math.sqrt(kt(10) ** 2 + 2 * .9 * Math.max(0, ahead.atM - 20 - alongRunway(idx, ac.pos)))) : kt(10);
+      // Airliners do not crawl to an exit that is a kilometre away either. The invented airport has its exits where they are needed.
+      const far = ahead || !idx.def.scenery ? null : ac.exitNodeId ? idx.exitsByDistance.find((e) => e.node === ac.exitNodeId) : pickExit(idx, alongRunway(idx, ac.pos), ac.gs, landingBrake(env, ac)), coastKt = far ? 50 : 30;
+      const rolling = far ? Math.min(kt(coastKt), Math.sqrt(kt(10) ** 2 + 2 * .8 * Math.max(0, far.atM - turnInM(ac) - 25 - alongRunway(idx, ac.pos)))) : ahead ? Math.min(kt(30), Math.sqrt(kt(10) ** 2 + 2 * .9 * Math.max(0, ahead.atM - 20 - alongRunway(idx, ac.pos)))) : kt(10);
       const brake = ahead ? brakeFor(env, ac, ac.gs, ahead.atM - 20 - alongRunway(idx, ac.pos)) : landingBrake(env, ac);
       const deceleration = emergency ? 4.5 : .4 + (brake - .4) * clamp((sinceTouchdown - .8) / (ahead ? 1.5 : 3), 0, 1);
-      ac.gs = Math.max(emergency ? 0 : rolling > ac.gs ? Math.min(ac.gs, kt(30)) : rolling, ac.gs - deceleration * dt);
+      ac.gs = Math.max(emergency ? 0 : rolling > ac.gs ? Math.min(ac.gs, kt(coastKt)) : rolling, ac.gs - deceleration * dt);
       turnTo(ac, idx.runway.hdg, dt);
       ac.altM = elev;
       if (emergency && !ac.blockedBy) env.addViolation(ac, T.event.emergencyBrake(obstacle.callsign), 15);
@@ -417,7 +421,7 @@ export function stepAircraft(ac: Aircraft, env: SimEnv): void {
 
 function startDepartureRoute(ac: Aircraft, env: SimEnv): void {
   const pts: Vec2[] = [ac.pos];
-  for (const name of env.idx.def.departure) {
+  for (const name of departureFixes(env.idx, ac.typeId)) {
     const f = env.idx.fixes.get(name);
     if (f) pts.push(f.pos);
   }
@@ -520,7 +524,7 @@ export function spawnDeparture(env: SimEnv, spec: SpawnSpec): Aircraft | null {
   const stand = idx.stands.get(spec.standId ?? "");
   if (!stand) return null;
   const type = getType(spec.typeId);
-  if (type.wake === "H" && stand.size !== "L") return null;
+  if (!standFits(stand, spec.typeId)) return null;
   const ac = baseAircraft(env, spec, type);
   ac.pos = { ...stand.pos };
   ac.altM = idx.def.elevationM;

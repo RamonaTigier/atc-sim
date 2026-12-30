@@ -15,7 +15,7 @@ function sourceFor(level: Pick<LevelDef, "id" | "seed">, purpose: string): Rng {
 }
 
 /** Usual temperature in the middle of the day's range, and how much a day adds and takes away. Estimated for a mild day, the game knows no seasons. */
-const CLIMATE: Record<string, [mean: number, swing: number]> = { k1t7: [24, 7], edld: [15, 5], edle: [15, 5], edgs: [12, 5], ...privateTable(({ content }) => content.climate ?? [15, 5]) };
+const CLIMATE: Record<string, [mean: number, swing: number]> = { k1t7: [24, 7], edld: [15, 5], edle: [15, 5], edgs: [12, 5], edln: [15, 5], edlv: [15, 5], ...privateTable(({ content }) => content.climate ?? [15, 5]) };
 /** Measured, or drawn for this shift: coolest at five in the morning, warmest at three in the afternoon. It stays the same all shift long. */
 export function temperatureOf(level: LevelDef): number {
   if (level.temperatureC !== undefined) return level.temperatureC;

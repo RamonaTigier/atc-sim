@@ -36,7 +36,7 @@ The original MIT License and copyright notices are retained.
 - **Safety checks**: runway occupancy, reserved landings, wake separation and departure window margin. Invalid clearances are intercepted with a clear reason.
 - **Runway plan with comparison**: drag arrivals and departures into order and compare expected occupancy and delay. Swaps of flights without a clearance can be previewed without side effects.
 - **Operational events**: runway inspections and gusts are announced. Inspections can be moved into a traffic gap. Crosswind limits depend on runway direction and aircraft type.
-- **Four real airfields**: Kestrel Airpark in Texas (K1T7), a residential airpark with hangars along the taxiway, and Schwarze Heide (EDLD) with its buildings, operations on 08 and 26, a traffic circuit, light aircraft, winch-launched gliders, helicopters and parachutists. Also Essen-Mülheim (EDLE) with runway 06/24 and Siegerland (EDGS) with runway 13/31. Opening hours, prior permission and noise abatement matter.
+- **Six real airfields**: Kestrel Airpark in Texas (K1T7), a residential airpark with hangars along the taxiway, and Schwarze Heide (EDLD) with its buildings, operations on 08 and 26, a traffic circuit, light aircraft, winch-launched gliders, helicopters and parachutists. Also Essen-Mülheim (EDLE) with runway 06/24 and Siegerland (EDGS) with runway 13/31. At Mönchengladbach (EDLN) and Niederrhein (EDLV) you are the controller and airliners join the traffic. Every airfield has ten ready-made shifts. Opening hours, prior permission and noise abatement matter.
 - **Your own scenario**: in the open sector you set airport, time, traffic, wind and visibility yourself. The same code gives the same schedule.
 - **Loads and runway length**: passengers, freight, mail and fuel are drawn for every flight. Weight, temperature, wind and surface decide how much runway an aircraft needs. Boarding may be quick or slow.
 - **Credits**: the main menu lists all people, services and licenses.
@@ -86,7 +86,7 @@ The individual suites and browser tests are described in [atc-sim/README.md](atc
 
 ## Airfields
 
-The repository contains Kestrel, Kestrel Airpark, Schwarze Heide, Essen-Mülheim and Siegerland, Mönchengladbach and Niederrhein are planned. More airfields can lie outside in `atc-sim-json/spiel/` next to the repository. Local builds then include them, a build from the repository alone does not. The format and rules are described in the [content guide](docs/CONTENT-GUIDE.md), section 1 (German).
+The repository contains Kestrel, Kestrel Airpark, Schwarze Heide, Essen-Mülheim, Siegerland, Mönchengladbach and Niederrhein. More airfields can lie outside in `atc-sim-json/spiel/` next to the repository. Local builds then include them, a build from the repository alone does not. The format and rules are described in the [content guide](docs/CONTENT-GUIDE.md), section 1 (German).
 
 ## Controls
 
@@ -128,7 +128,7 @@ The code is under the [MIT License](LICENSE). The title picture, the name and lo
 
 - Original project [atc-sim](https://github.com/starlake4G/atc-sim): © 2026 starlake4G
 - Further development as Final Vector: © 2026 CAMASS
-- Map data of the airfields Schwarze Heide, Essen-Mülheim, Siegerland and Kestrel Airpark: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), see [airport data license](atc-sim/src/data/airports/LICENSE.md) (German)
+- Map data of the airfields Schwarze Heide, Essen-Mülheim, Siegerland, Mönchengladbach, Niederrhein and Kestrel Airpark: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), see [airport data license](atc-sim/src/data/airports/LICENSE.md) (German)
 - Current weather: source [Deutscher Wetterdienst](https://www.dwd.de/copyright), loaded through [Bright Sky](https://brightsky.dev/), values converted and rounded. For the USA the [National Weather Service](https://www.weather.gov/). Measurements are loaded while playing and are not part of the repository.
 
 All notices and the license text must be kept in every copy. A build therefore includes them as `LICENSE.txt`, and the library licenses as `THIRD-PARTY-LICENSES.md`.

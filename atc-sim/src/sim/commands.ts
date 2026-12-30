@@ -3,7 +3,7 @@ import { alongRunway, distanceToThreshold, findTaxiPath, usableExit } from "./ai
 import type { SimEnv } from "./env";
 import { divert, goAround, isAirborne, routeViaFix } from "./aircraft";
 import { makeRoute } from "./route";
-import { taxiRoute, lineupRoute, pushbackRoute } from "./ground";
+import { taxiRoute, lineupRoute, pushbackNose, pushbackRoute } from "./ground";
 import { meetsHeadOn, planOut } from "./oncoming";
 import { fromBearing } from "./vec";
 import { landingBrake, rollProblem, permissionError, runwayWarning } from "./runway";
@@ -63,8 +63,10 @@ function phaseCommands(ac: Aircraft, env: SimEnv): CommandOption[] {
 
   if (ac.phase === "parked" && ac.kind === "dep") {
     if (ac.controller === "DEL") return [{ key: "clearance", label: T.cmd.clearance, group: T.group.delivery, command: { kind: "clearance" }, tone: "primary" }];
-    for (const hdg of [0, 90, 180, 270]) {
-      out.push({ key: `push-${hdg}`, label: T.cmd.pushback(compassSector(hdg)), group: T.group.ground, command: { kind: "pushback", hdg }, tone: hdg === 180 ? "primary" : undefined, disabledReason: ac.turnaround ? T.reject.boarding(Math.ceil(ac.turnaround.endsAt - env.time)) : undefined });
+    // Real aprons leave one way to be pulled out: with the nose where the aircraft is going to taxi.
+    const best = idx.def.scenery ? pushbackNose(env, ac.standId) : 180;
+    for (const hdg of idx.def.scenery ? [best] : [0, 90, 180, 270]) {
+      out.push({ key: `push-${hdg}`, label: T.cmd.pushback(compassSector(hdg)), group: T.group.ground, command: { kind: "pushback", hdg }, tone: hdg === best ? "primary" : undefined, disabledReason: ac.turnaround ? T.reject.boarding(Math.ceil(ac.turnaround.endsAt - env.time)) : undefined });
     }
     return out;
   }
@@ -327,10 +329,11 @@ export function executeCommand(env: SimEnv, ac: Aircraft, cmd: Command): Command
       if (facing) return reject(T.reject.facing(facing.callsign));
       ac.taxiPlan = plan;
       ac.phase = "pushback";
-      ac.route = pushbackRoute(ac, idx.nodes.get(apron?.to ?? stand.node)!.pos, cmd.hdg);
-      ac.clearedHdg = cmd.hdg;
+      const nose = idx.def.scenery ? pushbackNose(env, stand.id) : cmd.hdg;
+      ac.route = pushbackRoute(ac, idx.nodes.get(apron?.to ?? stand.node)!.pos, nose, !!idx.def.scenery);
+      ac.clearedHdg = nose;
       ac.gs = 0;
-      return { ok: true, seat: "GND", radio: R.radio.pushback(compassSector(cmd.hdg)) };
+      return { ok: true, seat: "GND", radio: R.radio.pushback(compassSector(nose)) };
     }
 
     case "taxi": {

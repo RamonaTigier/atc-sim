@@ -6,6 +6,7 @@ import type { Aircraft } from "../src/sim/types";
 import { AIRCRAFT_TYPES } from "../src/data/aircraft-types";
 import { makeAircraftMesh } from "../src/views/aircraft-model";
 import { lampsFor } from "../src/views/aircraft-lights";
+import { runwayJoints } from "../src/views/airfield-model";
 import { gazeAt, needsRing, runwayYaw, swing, pictureTime } from "../src/views/scene3d";
 import { TICK } from "../src/sim/constants";
 import { CLEAR_M, MIN_VISIBILITY_M, fogRange, skyAt } from "../src/views/sky";
@@ -90,6 +91,13 @@ test("Verfolgerkamera in der Kurve: gleichmäßig, auch wenn die Simulation nur 
   }
 });
 
+test("Belag: Rollwege, die auf die Piste einschwenken, schließen ohne Lücke an sie an", () => {
+  const at = (along: number, right = 0) => ({ x: along, y: -right }), dir = { x: 1, y: 0 }, area = (ring: { x: number; y: number }[]) => Math.abs(ring.reduce((sum, p, i) => { const q = ring[(i + 1) % ring.length]!; return sum + p.x * q.y - q.x * p.y; }, 0)) / 2;
+  // Once around the end of a runway 1000 by 40 m, as in Essen-Mülheim
+  const around = [at(990, 60), at(1010, 35), at(1012, 15), at(1000, 0)], patches = runwayJoints([around], at, dir, 1000, 40), covered = patches.reduce((sum, ring) => sum + area(ring), 0); assert(covered > 150 && covered < 700, `${covered}`); assert(patches.every((ring) => ring.every((p) => p.x > 985)));
+  assert.deepEqual(runwayJoints([[at(0, 45), at(1000, 45)]], at, dir, 1000, 40), [], "ein Rollweg daneben bekommt nichts");
+  const straight = runwayJoints([[at(500, 80), at(500, 0)]], at, dir, 1000, 40); assert(straight.reduce((sum, ring) => sum + area(ring), 0) < 1, "senkrecht fehlt nichts");
+});
 test("Hubschrauber: Positionslichter sitzen an der Kabine und am Leitwerk, nicht in der Luft", () => {
   const { left, right, tail } = makeAircraftMesh("HELI", "D-HNXA").userData.nav; assert(left.z < 0 && left.z > -1.1 && right.z === -left.z); assert(left.x > -1 && left.x < 3.2 && left.y > .8 && left.y < 2.6); assert(tail.x < -5.5 && tail.x > -6.6 && tail.z === 0);
 });

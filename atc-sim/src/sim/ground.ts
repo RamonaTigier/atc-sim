@@ -51,13 +51,34 @@ export function advanceGround(ac: Aircraft, env: SimEnv, speedKt: number, noseHd
   let junctionGap = ac.lengthM / 2 + 20;
   for (const other of env.aircraftList()) {
     if (other.id === ac.id || !groundPhases.has(other.phase)) continue;
+    // Halfway out only the spot where the aircraft will stop counts, otherwise it stays across the taxiway for good.
+    if (ac.phase === "pushback" && !ac.pilot && env.idx.def.scenery && route.minS >= 1 && dist(other.pos, route.points.at(-1)!) > (ac.lengthM + other.lengthM) / 2 + 6) continue;
     if (junction && dist(other.pos, junctionPoint) < other.lengthM / 2 + 12 && dist(ac.pos, junctionPoint) > dist(other.pos, junctionPoint) + 2) {
       junctionBlocked = true;
       junctionGap = Math.max(junctionGap, (ac.lengthM + other.lengthM) / 2 + 16);
       ac.blockedBy = T.ground.yieldTo(other.callsign);
     }
   }
-  const owner = env.groundLocks.get(endKey);
+  // At a real airport with a tower, nobody is pushed out in front of somebody who is just taxiing past.
+  if (ac.phase === "pushback" && !ac.pilot && env.idx.def.scenery && route.minS < 1 && junction) {
+    const comes = (other: Aircraft) => { const way = other.route?.nodes ? other.route : other.taxiPlan; if (!way?.nodes) return dist(other.pos, junctionPoint) < (ac.lengthM + other.lengthM) / 2 + 45; const there = way.nodes.find((node) => node.id === junction.id); return !!there && there.s > way.minS - (ac.lengthM + other.lengthM) / 2 - 12 && there.s < way.minS + (ac.lengthM + other.lengthM) / 2 + 45 + other.gs * 20; };
+    const passing = env.aircraftList().find((other) => other.id !== ac.id && (other.kind === "dep" ? ["pushback", "taxi_ready", "taxi_out"].includes(other.phase) && !(other.phase === "pushback" && (other.route?.minS ?? 0) < 1) : other.phase === "taxi_in" && other.gs > .3) && comes(other));
+    if (passing) { ac.gs = 0; ac.blockedBy = T.ground.yieldTo(passing.callsign); return false; }
+  }
+  // Round the corner somebody may still be standing across the way, for example during a pushback.
+  const beyond = !ac.pilot && env.idx.def.scenery && ac.phase !== "pushback" && junction ? route.points[index + 2] : undefined;
+  if (beyond && Math.abs(angleDiff(bearing(b, beyond), bearing(a, b))) >= 30) {
+    const way = bearing(b, beyond), step = fromBearing(way, 1);
+    for (const other of env.aircraftList()) {
+      if (other.id === ac.id || !groundPhases.has(other.phase)) continue;
+      const dx = other.pos.x - b.x, dy = other.pos.y - b.y, along = dx * step.x + dy * step.y, aside = Math.abs(dx * step.y - dy * step.x);
+      if (along < 5 || along > (ac.lengthM + other.lengthM) / 2 + 25 || aside >= wingRoom(ac, other) || other.phase !== "pushback" && other.gs > .3 && Math.abs(angleDiff(other.hdg, way)) < 60 || other.phase === "parked") continue;
+      junctionBlocked = true; ac.blockedBy = T.ground.yieldTo(other.callsign);
+    }
+  }
+  const pulled = ac.phase === "pushback" && !ac.pilot && env.idx.def.scenery && route.minS >= 1;
+  const held = env.groundLocks.get(endKey), holder = pulled && held && held !== ac.id ? env.aircraftList().find((a) => a.id === held) : undefined;
+  const owner = holder && dist(holder.pos, route.points.at(-1)!) > (ac.lengthM + holder.lengthM) / 2 + 6 ? undefined : held;
   if (junction && owner && owner !== ac.id) { junctionBlocked = true; ac.blockedBy = T.ground.junction; const other = env.aircraftList().find((a) => a.id === owner); if (other) junctionGap = Math.max(junctionGap, (ac.lengthM + other.lengthM) / 2 + 16); }
   if (junction && junctionRemaining < ac.lengthM / 2 + 65) {
     if (junctionBlocked) stopS = Math.min(stopS, route.minS + junctionRemaining - junctionGap);
@@ -72,6 +93,8 @@ export function advanceGround(ac: Aircraft, env: SimEnv, speedKt: number, noseHd
   const queueing = ac.phase === "taxi_out" && !nextPoint;
   for (const other of env.aircraftList()) {
     if (other.id === ac.id || !groundPhases.has(other.phase)) continue;
+    // Not out of the stand yet and waiting for this one to pass: standing in front of it would block both.
+    if (!ac.pilot && env.idx.def.scenery && other.phase === "pushback" && other.gs < .05 && (other.route?.minS ?? 0) < 1) continue;
     // Whoever is being pulled out needs the room up to where the aircraft will stop, not just where it is now.
     const stop = other.phase === "pushback" && other.route?.points.at(-1), spot = stop && dist(ac.pos, stop) < dist(ac.pos, other.pos) ? stop : other.pos;
     const dx = spot.x - ac.pos.x, dy = spot.y - ac.pos.y;
@@ -79,9 +102,9 @@ export function advanceGround(ac: Aircraft, env: SimEnv, speedKt: number, noseHd
     const lateral = Math.abs(dx * direction.y - dy * direction.x);
     const clearance = (ac.lengthM + other.lengthM) / 2 + 12;
     // Small aircraft are pulled out by hand where others taxi past. Those wait, otherwise both would.
-    if (ac.phase === "pushback" && ac.pilot && getType(ac.typeId).light && Math.hypot(dx, dy) > clearance - 3) continue;
+    if (ac.phase === "pushback" && (getType(ac.typeId).light || env.idx.def.scenery) && Math.hypot(dx, dy) > clearance - (ac.pilot ? 3 : 10)) continue;
     // Two small aircraft stopped nose to nose at a junction: the one coming from the runway goes first, as long as there is room to pass.
-    if (ac.pilot && other.pilot && getType(ac.typeId).light && other.gs < .05 && other.blockedBy === T.ground.follow(ac.callsign) && Math.hypot(dx, dy) > clearance - 8 &&
+    if (getType(ac.typeId).light && getType(other.typeId).light && other.gs < .05 && other.blockedBy === T.ground.follow(ac.callsign) && Math.hypot(dx, dy) > clearance - 8 &&
       (ac.phase === other.phase ? ac.id < other.id : ac.phase === "taxi_in")) continue;
     if (ahead > 0 && ahead < clearance + 100 + ac.gs * 8 && (continuesStraight || queueing || ahead < segLength - progress + other.lengthM / 2 + 5) && lateral < wingRoom(ac, other)) {
       const sameDirection = Math.abs(angleDiff(other.hdg, bearing(a, b))) < 60 && other.phase !== "pushback";
@@ -92,8 +115,10 @@ export function advanceGround(ac: Aircraft, env: SimEnv, speedKt: number, noseHd
     }
   }
   // On short taxiways a queue must not reserve a junction it cannot reach yet: whoever is closer, or not stuck behind somebody, goes first.
-  if (getType(ac.typeId).light && junction && keys.includes(endKey) && (ac.gs < .1 && stopS < route.minS + junctionRemaining - 1 ||
+  if ((getType(ac.typeId).light || env.idx.def.scenery) && junction && keys.includes(endKey) && (ac.gs < .1 && stopS < route.minS + junctionRemaining - 1 ||
     env.aircraftList().some((other) => other.id !== ac.id && other.groundNodeId === ac.groundNodeId && other.phase === ac.phase && dist(other.pos, junctionPoint) < dist(ac.pos, junctionPoint) - 2))) keys.splice(keys.indexOf(endKey), 1);
+  // Whoever lets somebody come out first must not keep the junction that one has to cross.
+  if (meeting && junction && keys.includes(endKey) && stopS < route.minS + junctionRemaining - 1) keys.splice(keys.indexOf(endKey), 1);
   for (const [key, owner] of env.groundLocks) if (owner === ac.id && !keys.includes(key)) env.groundLocks.delete(key);
   keys.forEach((key) => env.groundLocks.set(key, ac.id));
   target = Math.min(target, Math.sqrt(2 * 1.2 * Math.max(0, stopS - route.minS - .05)));
@@ -136,8 +161,8 @@ export function taxiRoute(env: SimEnv, ac: Aircraft, command: Extract<Command, {
   const points = nodes.map((id) => ({ ...env.idx.nodes.get(id)!.pos })), last = points.length - 1, places = [...points], marked = (route: Route) => markNodes(route, nodes, places);
   // The marking belongs in front of the nose, not under the wings. The invented airport has no markings.
   if (env.idx.def.scenery && target === env.idx.holdingNode && last > 0) {
-    // Square to the runway like the marking itself, give or take what this pilot manages
-    const hand = handOf(ac), line = points[last]!, square = norm360(env.idx.runway.hdg + (lateralOffset(env.idx, line) > 0 ? 90 : -90)), way = bearing(points[last - 1]!, line);
+    // Square to the runway like the marking itself, give or take what this pilot manages. In a bend, along the bend.
+    const hand = handOf(ac), line = points[last]!, [onward] = onwardNodes(env.idx), ahead0 = points[last - 1]!, square = onward ? norm360(bearing(ahead0, line) + angleDiff(bearing(line, onward), bearing(ahead0, line)) / 2) : norm360(env.idx.runway.hdg + (lateralOffset(env.idx, line) > 0 ? 90 : -90)), way = bearing(points[last - 1]!, line);
     // Without a painted marking nobody swings out for it: halfway between the taxiway and the runway is enough.
     const heading = norm360((env.idx.def.scenery.holds.length ? square : way + angleDiff(square, way) / 2) + hand.skewDeg), step = fromBearing(heading + 180, ac.lengthM / 2 + HOLD_MARGIN_M + hand.shortM);
     const before = points[last - 1]!, previous = points[last - 2] ?? ac.pos, turn = angleDiff(heading, bearing(previous, before)); points[last] = { x: line.x + step.x, y: line.y + step.y };
@@ -185,7 +210,7 @@ export function steeringRoute(a: Vec2, b: Vec2, startBearing: number, endBearing
 /** Small aircraft are pulled out by hand: straight back, then one short arc onto the taxiway. */
 const PULL_RADIUS = 12;
 
-export function pushbackRoute(ac: Aircraft, target: Vec2, nose: number): Route {
+export function pushbackRoute(ac: Aircraft, target: Vec2, nose: number, /** Real aprons leave less room to swing out */ tight = false): Route {
   if (getType(ac.typeId).light) {
     const turn = angleDiff(nose, ac.hdg), out = dist(ac.pos, target), bend = Math.tan(Math.abs(turn) * Math.PI / 360);
     // Turns up to 135 degrees fit into the corner. The tail swings past the node, so the aircraft then taxis over it.
@@ -197,7 +222,7 @@ export function pushbackRoute(ac: Aircraft, target: Vec2, nose: number): Route {
     }
   }
   // Opposite headings need room to tow around a loop; an offset handle avoids a cusp.
-  const route = steeringRoute(ac.pos, target, ac.hdg + 180, nose + 180, 45);
+  const route = steeringRoute(ac.pos, target, ac.hdg + 180, nose + 180, tight ? Math.min(45, dist(ac.pos, target) * .4) : 45);
   if (Math.abs(angleDiff(nose, ac.hdg)) > 150) {
     const points = route.points.map((p, i) => ({ x: p.x + 38 * Math.sin(Math.PI * i / (route.points.length - 1)) ** 2, y: p.y }));
     return makeRoute(points);
@@ -209,6 +234,14 @@ export function pushbackRoute(ac: Aircraft, target: Vec2, nose: number): Route {
 function ontoRunway(idx: SimEnv["idx"], from: Vec2, hdg?: number): Route {
   const target = idx.nodes.get(idx.lineupNode)!.pos;
   return steeringRoute(from, target, hdg ?? norm360(idx.runway.hdg + (lateralOffset(idx, from) > 0 ? 90 : -90)), idx.runway.hdg, Math.min(60, dist(from, target) * .55));
+}
+/** Where the holding point lies some way off, the taxiway still has bends before the runway. */
+export const onwardNodes = (idx: SimEnv["idx"]): Vec2[] => (findTaxiPath(idx, idx.holdingNode, idx.lineupNode, "dep") ?? []).slice(1, -1).filter((id) => idx.nodes.get(id)!.kind === "taxi").map((id) => idx.nodes.get(id)!.pos);
+/** Along those bends to the middle of the runway */
+function alongTaxiway(idx: SimEnv["idx"], ac: Aircraft, bends: Vec2[]): Route {
+  const lineup = idx.nodes.get(idx.lineupNode)!.pos, off = (p: Vec2) => Math.abs(lateralOffset(idx, p)), left = bends.filter((p) => off(p) < off(ac.pos) - 3), small = !!getType(ac.typeId).light, straight = small ? 14 : 30, end = { x: lineup.x + idx.dir.x * straight, y: lineup.y + idx.dir.y * straight };
+  if (off(ac.pos) < 4) return makeRoute([ac.pos, Math.abs(alongRunway(idx, ac.pos) - alongRunway(idx, end)) > 10 && alongRunway(idx, ac.pos) < alongRunway(idx, end) ? end : { x: ac.pos.x + idx.dir.x * 10, y: ac.pos.y + idx.dir.y * 10 }]);
+  return makeRoute(cornered([...rollingOff(ac, [...left, lineup], .45).slice(0, -1 - left.length), ...left, lineup, end], small ? 11 : 20));
 }
 /** Small aircraft follow the taxiway to the middle of the runway and turn there, instead of swinging out over the grass. */
 function ontoCentreline(idx: SimEnv["idx"], ac: Aircraft): Route {
@@ -234,6 +267,7 @@ export function exitRoute(from: Vec2, exit: Vec2, clear: Vec2, runwayHdg: number
 }
 
 export function lineupRoute(env: SimEnv, ac: Aircraft): Route {
+  const bends = env.idx.def.scenery ? onwardNodes(env.idx) : []; if (bends.length) return alongTaxiway(env.idx, ac, bends);
   if (getType(ac.typeId).light) return ontoCentreline(env.idx, ac);
   // Starts the way the nose points, unless that leads away from the runway.
   const across = norm360(env.idx.runway.hdg + (lateralOffset(env.idx, ac.pos) > 0 ? 90 : -90));
@@ -244,7 +278,9 @@ export function lineupRoute(env: SimEnv, ac: Aircraft): Route {
 export function pushbackNose(env: Pick<SimEnv, "idx">, standId: string | null): number {
   const { idx } = env, stand = idx.stands.get(standId ?? ""), apron = apronOf(idx, stand?.node);
   const path = apron ? findTaxiPath(idx, apron, idx.holdingNode, "dep") : null;
-  return path && path.length > 1 ? Math.round(bearing(idx.nodes.get(path[0]!)!.pos, idx.nodes.get(path[1]!)!.pos)) % 360 : 180;
+  const nose = path && path.length > 1 ? Math.round(bearing(idx.nodes.get(path[0]!)!.pos, idx.nodes.get(path[1]!)!.pos)) % 360 : 180;
+  // Turning right round needs more room than a real apron has. The rest of the turn follows while taxiing.
+  const turn = stand ? angleDiff(nose, stand.hdg) : 0; return idx.def.scenery && idx.radio.service === "control" && Math.abs(turn) > 130 ? Math.round(norm360(stand!.hdg + Math.sign(turn) * 125)) % 360 : nose;
 }
 
 /** Paved curve and simulation trajectory share endpoints and steering handles. */

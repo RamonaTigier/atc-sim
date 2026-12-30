@@ -1,3 +1,4 @@
+import { getType } from "../data/aircraft-types";
 import { radioFor, type RadioPlan } from "./frequencies";
 import type { AirportDef, AirportSize, FixDef, RunwayDef, StandDef, TaxiNodeDef } from "./types";
 import { GLIDE_SLOPE, ft, kt, norm360 } from "./units";
@@ -58,7 +59,7 @@ export function buildAirport(def: AirportDef, runwayId: string, radioPreset?: Ai
   const arrival = runway.arrival ?? def.arrival, departure = runway.departure ?? def.departure;
   if (!fixes.has(arrival.entryFix)) throw new Error(T.error.noEntry(def.icao, arrival.entryFix));
   if (!fixes.has(arrival.iafFix)) throw new Error(T.error.noIaf(def.icao, arrival.iafFix));
-  for (const f of departure) {
+  for (const f of [...departure, ...runway.visualDeparture ?? []]) {
     if (!fixes.has(f)) throw new Error(T.error.noDepartureFix(def.icao, f));
   }
 
@@ -136,6 +137,9 @@ export function nodePos(idx: AirportIndex, id: string): Vec2 {
   return n.pos;
 }
 
+/** Wide-bodies need a stand of size L. Where a map marks stands as S, they are for small aircraft only. */
+export const standFits = (stand: Pick<StandDef, "size">, typeId: string): boolean => { const type = getType(typeId); return type.wake === "H" ? stand.size === "L" : !!type.light || stand.size !== "S"; };
+
 /** Dijkstra: node ids including start and end, or null if unreachable */
 export function findTaxiPath(idx: AirportIndex, from: string, to: string, traffic?: "arr" | "dep", /** Steps "a>b" nobody should take */ against?: ReadonlySet<string>): string[] | null {
   if (from === to) return [from];
@@ -196,6 +200,9 @@ export function routeFrom(idx: AirportIndex, startPos: Vec2, startNode: string, 
   if (!path) return null;
   return [startPos, ...pathPoints(idx, path)];
 }
+
+/** Names of the waypoints after takeoff */
+export const departureFixes = (idx: AirportIndex, typeId: string): string[] => getType(typeId).light && idx.runway.visualDeparture || idx.def.departure;
 
 /** Departure route: points flown after takeoff (extended centreline plus waypoints, a simplified SID) */
 export function departureRoute(idx: AirportIndex): Vec2[] {

@@ -35,6 +35,34 @@ function solarMaterial(): THREE.MeshStandardMaterial {
 }
 
 /** Draws an airport from its scenery data: real outlines, no assumptions about the layout. With `mapped` the drawn woods and fields give way to the loaded map. */
+/** How far beside the runway a taxiway still counts as swinging onto it */
+const JOINT_M = 24;
+/** Pieces of pavement between the runway and the taxiways that end on it: each leg close by, joined with the nearest points of the runway edge. */
+export function runwayJoints(taxiways: readonly Vec2[][], at: (along: number, right?: number) => Vec2, dir: Vec2, totalM: number, widthM: number): Vec2[][] {
+  const start = at(0), half = widthM / 2, patches: Vec2[][] = [];
+  const place = (p: Vec2) => { const x = p.x - start.x, y = p.y - start.y; return { along: x * dir.x + y * dir.y, right: x * dir.y - y * dir.x }; };
+  const near = (p: Vec2) => { const spot = place(p), along = Math.max(0, Math.min(totalM, spot.along)), right = Math.max(-half, Math.min(half, spot.right)); return { p: at(along, right), gap: Math.hypot(spot.along - along, spot.right - right) }; };
+  for (const way of taxiways) {
+    // Only a way that really reaches the runway. Others just pass by.
+    if (![way[0]!, way.at(-1)!].some((end) => near(end).gap < 1.5)) continue;
+    // Short pieces, so that a long leg is filled only where it is close.
+    const fine = way.flatMap((p, i) => { const next = way[i + 1]; if (!next) return [p]; const parts = Math.max(1, Math.ceil(Math.hypot(next.x - p.x, next.y - p.y) / 6)); return Array.from({ length: parts }, (_, n) => ({ x: p.x + (next.x - p.x) * n / parts, y: p.y + (next.y - p.y) * n / parts })); });
+    fine.slice(1).forEach((b, i) => {
+      const a = fine[i]!, na = near(a), nb = near(b); if (na.gap > JOINT_M || nb.gap > JOINT_M || na.gap < .01 && nb.gap < .01) return;
+      const corners = [a, b, nb.p, na.p].filter((p, k, all) => Math.hypot(p.x - all[(k + all.length - 1) % all.length]!.x, p.y - all[(k + all.length - 1) % all.length]!.y) > .02);
+      const size = Math.abs(corners.reduce((sum, p, k) => { const q = corners[(k + 1) % corners.length]!; return sum + p.x * q.y - q.x * p.y; }, 0)) / 2;
+      if (corners.length > 2 && size > .05) patches.push(corners);
+    });
+    // At the very end of the runway the last bend runs out along the edge instead of stopping square in the middle.
+    for (const points of [way, [...way].reverse()]) {
+      const end = points[0]!, before = points.find((p) => Math.hypot(p.x - end.x, p.y - end.y) > 14) ?? points.at(-1)!;
+      const spot = place(end), from = place(before), side = Math.sign(spot.right - from.right), out = Math.abs(spot.along) < 1.5 ? -1 : Math.abs(spot.along - totalM) < 1.5 ? 1 : 0;
+      if (out && Math.abs(spot.right - from.right) > Math.abs(spot.along - from.along) / 2) patches.push([at(spot.along, spot.right), at(spot.along + out * 5.25, spot.right), at(spot.along, spot.right + side * Math.min(12, half))]);
+    }
+  }
+  return patches;
+}
+
 /** Lettering in the grass: lighter, freshly mown letters with a thin chalk edge. Named, so that a click can find it. */
 export const TRIBUTE = "tribute";
 function tributeModel({ text, note, pos, hdg, widthM }: NonNullable<AirportIndex["def"]["tribute"]>): THREE.Mesh {
@@ -111,6 +139,9 @@ export function buildAirfieldModel(idx: AirportIndex, period: LightPeriod = "day
   /** Direction of the nearest taxiway, for markings across it */
   const across = (p: Vec2): Vec2 => { let best = Infinity, out = { x: 1, y: 0 }; for (const way of scenery.taxiways) way.slice(1).forEach((b, i) => { const a = way[i]!, size = Math.hypot(b.x - a.x, b.y - a.y), distance = Math.min(Math.hypot(p.x - a.x, p.y - a.y), Math.hypot(p.x - b.x, p.y - b.y)); if (size > 1 && distance < best) { best = distance; out = { x: (b.x - a.x) / size, y: (b.y - a.y) / size }; } }); return out; };
   for (const hold of scenery.holds) { const along = across(hold); for (const offset of [-.9, -.3, .3, .9]) { const c = { x: hold.x + along.x * offset, y: hold.y + along.y * offset }; band([{ x: c.x + along.y * 5, y: c.y - along.x * 5 }, { x: c.x - along.y * 5, y: c.y + along.x * 5 }], .22, yellow, LAYER.paint); } }
+
+  // Where a taxiway swings onto the runway, the pavement reaches all the way to its edge. The map only knows the middle lines.
+  for (const patch of runwayJoints(scenery.taxiways, at, dir, total, runway.widthM)) area(patch, asphalt, LAYER.taxiway - .004);
 
   // ---- buildings ----
   const wallColor: Record<BuildingDef["kind"], number> = { hangar: 0xdfe1dc, hall: 0xd8dcdd, office: 0xd9d8d2, house: 0xd9cdb8, shed: 0x9b8f7c, tank: 0xe4e6e3 };

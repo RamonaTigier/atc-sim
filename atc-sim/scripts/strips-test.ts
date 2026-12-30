@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { SHIFT_FILTERS, stillOpen, type ShiftFilter } from "../src/ui/shift-filter";
 import { CREDITS } from "../src/data/credits";
 import { AIRCRAFT_TYPES, getType } from "../src/data/aircraft-types";
 import { AIRPORTS, REAL_AIRPORTS, getAirport, type AirportId } from "../src/data/airports";
@@ -166,6 +167,11 @@ test("Antwortzeit: abgelaufen kostet einmal 5 Punkte, in Übungen gibt es keine"
 test("Umgebungsleiste: Sonnenstand und nächster Wetterwechsel", () => {
   assert.equal(sunAt(2 * 60).upDeg, 0); const noon = sunAt(13 * 60), morning = sunAt(8 * 60); assert(noon.upDeg > morning.upDeg); assert(morning.dirDeg < 180 && sunAt(18 * 60).dirDeg > 180);
   const fog = new World(getLevel("heide-fog")), change = nextChange(fog); assert(change && change.atSec > 0); assert.equal(nextChange(new World(getLevel("tutorial"))), null);
+});
+
+test("Filter im Offenen Sektor: zeigt, was noch keine S, A oder B hat, oder nur Ungespieltes", () => {
+  const left = (filter: ShiftFilter) => ["S", "A", "B", "C", undefined].filter((grade) => stillOpen(filter, grade)).join();
+  assert.deepEqual(SHIFT_FILTERS.map(left), ["S,A,B,C,", "A,B,C,", "B,C,", "C,", ""]); assert(SHIFT_FILTERS.every((filter) => stillOpen(filter, undefined)));
 });
 
 console.log(`\n${passed} Prüfungen zu Kennzeichen, Flugplatzsuche und Flugstreifen bestanden`);

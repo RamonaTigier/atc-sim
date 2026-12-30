@@ -7,8 +7,10 @@
 | `k1t7.json` | [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `edle.json` | [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `edgs.json` | [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| `edln.json` | [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| `edlv.json` | [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 
-Weitere Plätze mit Kartendaten, etwa Mönchengladbach (`edln.json`) und Niederrhein (`edlv.json`), stehen ebenso unter der ODbL und nie unter MIT. Mit jedem kommt hier ein Eintrag und ein eigener Abschnitt dazu. Die Profile unter `scripts/airports/` in früheren Commits stehen ebenfalls unter der ODbL. Builds mit Plätzen von außerhalb des Repositorys legen deren Daten und Lizenz unter `airport-data/` ab.
+Weitere Plätze mit Kartendaten stehen ebenso unter der ODbL und nie unter MIT. Mit jedem kommt hier ein Eintrag und ein eigener Abschnitt dazu. Die Profile unter `scripts/airports/` in früheren Commits stehen ebenfalls unter der ODbL. Builds mit Plätzen von außerhalb des Repositorys legen deren Daten und Lizenz unter `airport-data/` ab.
 
 ## Schwarze Heide (`edld.json`)
 
@@ -46,6 +48,24 @@ Enthält Informationen aus OpenStreetMap, © OpenStreetMap-Mitwirkende, <https:/
 - **Aus Daten von OurAirports (gemeinfrei):** Frequenzen, Platzhöhe.
 - **Von CAMASS ergänzt:** Seite der Platzrunde und Betriebszeiten nach den öffentlichen Angaben des Flughafens, Rollrichtungen, Parkpositionen, Ein- und Abflugpunkte (nach Orten der Gegend benannt, keine veröffentlichten Meldepunkte), Höhe des Turms, Gebäudehöhen und Dächer. Vieles davon ist berechnet oder geschätzt.
 - **Weggelassen:** Namen von Firmen und Vereinen, Adressen, Telefonnummern.
+
+## Mönchengladbach (`edln.json`)
+
+Enthält Informationen aus OpenStreetMap, © OpenStreetMap-Mitwirkende, <https://www.openstreetmap.org/copyright>. Abgerufen am 30.12.2026.
+
+- **Aus OpenStreetMap:** Lage von Piste, Rollwegen, Vorfeldern und Rollhalten, Platzgrenze sowie Umrisse der Gebäude.
+- **Aus Daten von OurAirports (gemeinfrei):** Frequenzen, Platzhöhe.
+- **Von CAMASS ergänzt:** Betriebszeiten nach den öffentlichen Angaben des Flughafens, Rollrichtungen, Parkpositionen, An- und Abflugpunkte (nach Orten der Gegend benannt, keine veröffentlichten Meldepunkte oder Verfahren), Lage und Höhe des Turms, Gebäudehöhen und Dächer. Vieles davon ist berechnet oder geschätzt.
+- **Weggelassen:** Namen von Firmen und Vereinen, Adressen, Telefonnummern. Daten von openAIP sind nicht enthalten.
+
+## Niederrhein (`edlv.json`)
+
+Enthält Informationen aus OpenStreetMap, © OpenStreetMap-Mitwirkende, <https://www.openstreetmap.org/copyright>. Abgerufen am 30.12.2026.
+
+- **Aus OpenStreetMap:** Lage von Piste, Rollwegen, Vorfeldern und Rollhalten, Platzgrenze sowie Umrisse der Gebäude.
+- **Aus Daten von OurAirports (gemeinfrei):** Frequenzen, Platzhöhe.
+- **Von CAMASS ergänzt:** Betriebszeiten nach den öffentlichen Angaben des Flughafens, Rollrichtungen, Parkpositionen, An- und Abflugpunkte (nach Orten der Gegend benannt, keine veröffentlichten Meldepunkte oder Verfahren), Lage und Höhe des Turms, Gebäudehöhen und Dächer. Vieles davon ist berechnet oder geschätzt.
+- **Weggelassen:** Namen von Firmen und Vereinen, Adressen, Telefonnummern. Daten von openAIP sind nicht enthalten.
 
 ## Umgebung, die das Spiel selbst lädt
 

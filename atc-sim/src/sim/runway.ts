@@ -59,6 +59,8 @@ export function mustHoldForSight(env: SimEnv, ac: Aircraft): boolean {
 export function fogStack(env: SimEnv, ac: Aircraft): Command | "wait" | null {
   const wait = mustHoldForSight(env, ac), list = env.aircraftList(); if (!wait && !env.level.sky?.some((frame) => frame.visibilityM < 1000)) return null;
   const waiting = list.filter((other) => other.id !== ac.id && other.airHolding), d = distanceToThreshold(env.idx, ac.pos), next = !waiting.some((other) => other.altM < ac.altM && !mustHoldForSight(env, other));
+  // Among small aircraft at a real airport nobody is sent up into a stack once the fog has lifted.
+  if (!wait && !ac.airHolding && env.idx.def.scenery && env.visibilityM >= 2000) return null;
   const crowded = list.some((other) => other.id !== ac.id && !other.airHolding && ["arrival", "approach"].includes(other.phase) && distanceToThreshold(env.idx, other.pos) > d - 12_000 && (ac.airHolding || other.spawnedAt < ac.spawnedAt));
   if (!wait && !crowded && next && ac.altM < ft(5600)) return ac.airHolding ? { kind: "direct", fix: env.idx.def.arrival.iafFix } : null;
   // The last one in the stack comes down early, otherwise it would be too high for the approach.

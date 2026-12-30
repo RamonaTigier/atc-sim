@@ -1,5 +1,6 @@
 import type { LiveWeather } from "../sim/live-weather";
 import { airfieldsDe } from "../content/airfield-texts";
+import { shiftsDe } from "../content/shift-texts";
 import { newsDe } from "../content/news-texts";
 import { heideDe } from "../content/schwarze-heide-texts";
 
@@ -721,8 +722,8 @@ export const de = {
   monitors: {
     title: "Monitore",
     toggle: (name: string) => `${name} ein- oder ausblenden`,
-    allButton: "Alle Monitore ({focus})",
-    allTitle: "Zeigt Boden, Radar und Traffic. Die Taste {focus} schaltet durch: alle, jeden einzeln, keinen.",
+    next: (names: string[]) => `${names.length === 0 ? "Monitore aus" : names.length === 1 ? `Nur ${names[0]}` : "Alle Monitore"} ({focus})`,
+    allTitle: "Schaltet durch, genau wie die Taste {focus}: alle, jeden einzeln, keinen. Der Knopf nennt den nächsten Schritt.",
     radioChip: "Funk ({radioMonitor})",
     radioShow: "Funk einblenden. Taste {radioMonitor}",
     radioHide: "Funk ausblenden. Taste {radioMonitor}",
@@ -764,8 +765,10 @@ export const de = {
     info: "Platzinfo",
     runway: (id: string) => `Piste ${id}`,
     runwayTitle: "Piste",
+    /** Names of phases that are too long for a strip */
+    short: (phase: string): string => ({ "Am Hubschrauberplatz": "Am Platz", "Bereit zum Absetzen": "Absetzbereit", "Seil wird angezogen": "Seil zieht an", "Auf der Landebahn": "Gelandet", "Wird zurückgezogen": "Am Schlepper", "Fliegt zur Platzrunde": "Zur Platzrunde", "Fliegt zum Wartepunkt": "Zum Wartepunkt", "Kreist mit Springern": "Kreist, Springer", "Wartet auf Rollfreigabe": "Wartet aufs Rollen", "Wartet auf bessere Sicht": "Wartet auf Sicht", "Wartet auf freie Piste": "Wartet auf Piste", "Wartet auf Fallschirmspringer": "Wartet: Springer", "Setzt auf und startet durch": "Übt Aufsetzen", "Landet am Hubschrauberplatz": "Landet", "Kreist, Absprung verschoben": "Kreist, wartet", "Springer abgesetzt, sinkt": "Abgesetzt, sinkt", "Piste zu kurz für den Start": "Piste zu kurz", "Startbereit an der Winde": "Startbereit", "Wartet, Warnlicht ist an": "Warnlicht ist an" } as Record<string, string>)[phase] ?? phase,
     squawk: "Transpondercode",
-    route: "Start und Ziel",
+    route: "Start und Ziel", routeShort: "Flug",
     via: "Strecke",
     notes: "Notizen",
     notesHint: "Eigene Notizen zu dieser Schicht",
@@ -970,8 +973,8 @@ export const de = {
     text: {
       developer: "Weiterentwicklung als Final Vector. © 2026 CAMASS, der Code steht unter der MIT-Lizenz.",
       original: "Das ursprüngliche Spiel, auf dem Final Vector aufbaut. © 2026 starlake4G.",
-      content: "Titelbild, Name, Logo und die Schichten auf Schwarze Heide. © 2026 CAMASS.",
-      osm: "© OpenStreetMap-Mitwirkende. Umrisse von Schwarze Heide und Kestrel Airpark sowie Wälder, Gewässer, Straßen und Häuser der Umgebung.",
+      content: "Titelbild, Name, Logo und die Schichten der echten Flugplätze. © 2026 CAMASS.",
+      osm: "© OpenStreetMap-Mitwirkende. Umrisse der echten Flugplätze sowie Wälder, Gewässer, Straßen und Häuser der Umgebung.",
       overpass: "Liefert die Karte der Umgebung, sobald ein echter Flugplatz geöffnet wird. Server: overpass-api.de, als Ersatz overpass.private.coffee.",
       dwd: "Quelle für „Aktuelles Wetter“ in Deutschland. Werte umgerechnet und gerundet.",
       brightsky: "Übermittelt die Messungen des Deutschen Wetterdienstes.",
@@ -1006,12 +1009,14 @@ export const de = {
     back: "Hauptmenü",
     skip: "Taste oder Klick: weiter",
     airport: "Flugplatz",
-    airportInfo: { k1t7: "Texas, USA: Wohnflugplatz mit Hallen am Rollweg", edld: "Niederrhein: Verkehrslandeplatz mit Info-Funk", edle: "Ruhrgebiet: Stadtflugplatz unter dem Luftraum von Düsseldorf", edgs: "Westerwald: Bergplatz auf 599 m mit langer Piste" } as Record<string, string>,
+    airportInfo: { k1t7: "Texas, USA: Wohnflugplatz mit Hallen am Rollweg", edld: "Niederrhein: Verkehrslandeplatz mit Info-Funk", edle: "Ruhrgebiet: Stadtflugplatz unter dem Luftraum von Düsseldorf", edgs: "Westerwald: Bergplatz auf 599 m mit langer Piste", edln: "Niederrhein: Tower und Boden, Kleinflugzeuge und Turboprops", edlv: "Weeze an der Grenze: Tower mit Linienverkehr" } as Record<string, string>,
   },
 
   signs: {
     legend: "Farben und Zeichen der Flugstreifen",
     legendNote: "Trifft mehreres zu, wechselt der Balken die Farben, bis du den Streifen anklickst. Alle Zeichen bleiben zu sehen. Es gilt diese Reihenfolge, das Dringendste zuerst:",
+    phases: "Was ein Flug gerade tut",
+    phase: { parked: "Steht", pushback: "Wird zurückgestoßen", taxi: "Rollt", hold: "Hält oder wartet", takeoff: "Startet", climb: "Fliegt ab", circle: "Kreist oder wartet in der Luft", approach: "Fliegt an", landing: "Landet und rollt aus" },
     kinds: "Fluggeräte",
     state: { emergency: "Notfall", danger: "Gefahr", radio: "Wartet auf Funk", late: "Verspätet", busy: "Anweisung läuft", boarding: "Boarding oder Deboarding", onTime: "Im Plan", done: "Übergeben oder erledigt" },
     kind: { ultralight: "Ultraleichtflugzeug", motorGlider: "Motorsegler", glider: "Segelflugzeug", single: "Einmotoriges Flugzeug", twin: "Zweimotoriges Flugzeug", turboprop: "Turboprop", business: "Geschäftsreisejet", regional: "Regionaljet", medium: "Mittelstreckenjet", wide2: "Großraumjet, zweistrahlig", wide3: "Großraumjet, dreistrahlig", wide4: "Großraumjet, vierstrahlig", military: "Militärjet", helicopter: "Hubschrauber", airship: "Luftschiff", balloon: "Ballon" },
@@ -1201,6 +1206,7 @@ export const de = {
   menu: {
     credits: (developer: string, original: string, author: string) => `Weiterentwickelt von ${developer} · Basiert auf ${original} von ${author} · Code unter MIT-Lizenz · Eigene Inhalte © ${developer}`,
     tagline: "Zwei Plätze, je eine Piste. Jede Entscheidung verändert, was als Nächstes kommt.",
+    filter: { label: "Schichten", all: "Alle anzeigen", noS: "Noch kein S", noA: "Noch kein A", noB: "Noch kein B", unplayed: "Nur ungespielte", count: (shown: number, all: number) => `${shown} von ${all}`, none: "Hier ist alles geschafft. Wähle einen anderen Filter oder spiele den Seed-Modus." },
     lesson: "Übung",
     shift: "Volle Schicht",
     short: "Kurze Schicht",
@@ -1271,7 +1277,7 @@ export const de = {
       "Nach der Schicht zeigt die Wiederholung jede Aktion auf einer Zeitleiste, ohne dein Ergebnis zu ändern. Ton und Grafikqualität stellst du oben ein.",
       "1× ist Echtzeit. Eine Anweisung gilt erst, wenn der Lotse gesprochen und die Crew alles zurückgemeldet hat. In der Pause steht auch der Funk still. Der Abflug kann schon vor dem Start gerufen werden, Boden nach dem Aufsetzen. Rollende Flugzeuge halten von selbst Abstand und fahren wieder an.",
       "{pause} für Pause, {viewTower} blickt aus dem Turm auf den gewählten Flug und bleibt an ihm, bis du selbst ziehst. Ziehen dreht den Kopf und das Mausrad zoomt wie ein Fernglas. {viewFollow} folgt dem gewählten Flug, {viewTop} zeigt alles von oben, {viewOverview} den ganzen Flughafen schräg von oben. Im Nebel muss die Landefreigabe früher stehen, Starts brauchen größere Lücken, und unter der Mindestsicht eines Flugzeugtyps landet niemand. Regen verändert nur Bild und Ton. Auf schmalen Bildschirmen wechselst du unten zwischen Flügen, Radar, Boden, Traffic und Funk.",
-      "{focus} schaltet die Monitore links durch: alle, nur Boden, nur Radar, nur Traffic, keinen. Mit den drei Tasten daneben stellst du sie frei zusammen. {radioMonitor} blendet den Funk ein und aus. Die Kontrollstreifen rechts liegen in vier Fächern: In der Luft, Piste, Parkposition und Rollen. Sie wandern von selbst weiter.",
+      "{focus} schaltet die Monitore links durch: alle, nur Boden, nur Radar, nur Traffic, keinen. Mit den drei Tasten daneben stellst du sie frei zusammen. {radioMonitor} blendet den Funk ein und aus. Die Kontrollstreifen rechts liegen in vier Fächern: In der Luft, Piste, Parkposition und Rollen. Sie wandern von selbst weiter und zeigen nur das Nötigste. Ein Klick darauf öffnet unten alle Angaben und Funksprüche.",
       "Der Balken unter einem Streifen zeigt, wie lange die Crew noch auf deine Antwort wartet: grün bis zur Hälfte, gelb bis zu einem Viertel, danach rot. Er läuft nur, solange der nächste Schritt möglich ist, und steht in der Pause still. Läuft er ab, kostet das 5 Punkte, an Plätzen mit Info zählt die Anfrage als unbeantwortet.",
     ],
     back: "Zurück zur Schicht",
@@ -1314,6 +1320,7 @@ export const de = {
     fog: { name: "Schicht 2 · Nebelbank", description: "Eine Nebelbank zieht über Kestrel. Gib Landungen früher frei, plane größere Lücken und lass Flüge warten, bis ihre Mindestsicht wieder reicht. Jets brauchen weniger Sicht als Turboprops." },
     ...heideDe,
     ...airfieldsDe,
+    ...shiftsDe,
     tutorial: { name: "Übung 1 · Erste Landung", description: "Vom Auswählen des Fluges bis zu Landung, Abrollen und Parken. Ein einzelnes Flugzeug, die Übung endet danach sofort." },
     groundSchool: { name: "Übung 2 · Abflug am Boden", description: "Pushback freigeben, Rollroute ansehen, Turm rufen lassen, starten und übergeben. Der komplette Ablauf eines Abflugs." },
     intersection: { name: "Übung 3 · Wer darf zuerst?", description: "Zwei Abflüge und ein Anflug teilen sich eine Piste. Du entscheidest, wer zuerst dran ist." },
@@ -1326,6 +1333,7 @@ export const de = {
     operations: { name: "Härtetest · Betriebslage", description: "Pistenkontrolle in eine Lücke vorziehen. Bei Böen warten leichte Flugzeuge, Jets dürfen weiter. Ankündigungen, Typen und Warteschleifen klug nutzen." },
     inspection: "Pistenkontrolle",
     gusts: "Böen aus Südwest",
+    gustsPassing: "Böen ziehen durch",
   },
 
   /** Messages for invalid data, only seen during development. */

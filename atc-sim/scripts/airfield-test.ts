@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { AIRPORTS, modeChoice, radioChoice } from "../src/data/airports";
+import { AIRPORTS, REAL_AIRPORTS, getAirport, modeChoice, radioChoice } from "../src/data/airports";
 import { getLevel, LEVELS } from "../src/data/levels";
 import { setLanguage } from "../src/i18n";
-import { buildAirport } from "../src/sim/airport";
+import { buildAirport, standFits } from "../src/sim/airport";
 import { botTick } from "../src/sim/bot";
-import { createSeedShift } from "../src/sim/scenario";
+import { DEFAULT_SCENARIO, createScenario, createSeedShift } from "../src/sim/scenario";
 import { Rng } from "../src/sim/rng";
 import { restoreShift, saveShift } from "../src/sim/save";
 import { rateShift } from "../src/sim/scoring";
@@ -160,6 +160,30 @@ for (const place of Object.values(ADDED)) {
     }
   });
 }
+// Fields with a tower of their own: controllers clear every step, airliners use the same runway as light aircraft.
+for (const [id, mhz, big] of [["edln", "120.455", ["AT72"]], ["edlv", "129.405", ["B738", "A320", "A21N", "AT72"]]] as const) {
+  const airport = getAirport(id), own = LEVELS.filter((level) => level.airportId === id);
+  test(`${airport.name}: Lotsen auf eigener Frequenz, passende Positionen, Quelle und keine fremden Namen`, () => {
+    for (const runway of airport.runways) { const idx = buildAirport(airport, runway.id); assert.equal(idx.radio.service, "control"); assert(idx.radio.own.some((station) => station.roles.includes("TWR") && Number(station.mhz) === Number(mhz)), JSON.stringify(idx.radio.own)); }
+    assert(airport.tower); assert.equal(airport.source?.license, "ODbL-1.0"); for (const file of ["../../LICENSE", "../src/data/airports/LICENSE.md"]) assert.match(read(file), new RegExp(`${id}\\.json`), file);
+    assert.doesNotMatch(read(`../src/data/airports/${id}.json`), /GmbH|mbH|e\. ?V\.|verein|gemeinschaft|gesellschaft|openaip|"(operator|phone|email|website|addr[^"]*)":|\+49|@/i);
+    for (const level of own) for (const flight of level.flights) { const stand = airport.stands.find((item) => item.id === flight.standId); if (stand) assert(standFits(stand, flight.typeId), `${level.id} ${flight.callsign} passt nicht auf ${stand.id}`); }
+    assert(own.some((level) => level.flights.some((flight) => (big as readonly string[]).includes(flight.typeId))) && own.some((level) => level.flights.some((flight) => flight.typeId === "SEP")), "großer und kleiner Verkehr");
+  });
+  for (const level of own) test(`${level.id}: mit Freigaben Note S ohne Verstoß, ohne Lotsen schlechter, Laden setzt exakt fort`, () => {
+    const good = finish(open(level)), idle = finish(open(level), () => {});
+    assert.equal(good.status, "finished"); assert.equal(good.score.violations + good.score.goArounds, 0); assert.equal(good.score.landings + good.score.takeoffs + good.score.diverted, level.flights.length); assert.equal(grade(good), "S"); assert(!"SA".includes(grade(idle)), grade(idle));
+    const half = open(level); for (let i = 0; i < 6000; i++) { half.step(); if (i % 20 === 0) botTick(half); }
+    const loaded = restoreShift(JSON.parse(JSON.stringify(saveShift(half, level.id, 1))), level); assert(loaded.ok); finish(loaded.world); assert.deepEqual(loaded.world.score, good.score);
+  });
+  test(`${airport.name}: 40 Seeds und 20 eigene Szenarien ohne Stillstand und Kollision`, () => {
+    const levels = [...Array.from({ length: 40 }, (_, n) => createSeedShift(id, `turm-${n}`)), ...Array.from({ length: 20 }, (_, n) => createScenario({ ...DEFAULT_SCENARIO, airport: id, traffic: (["low", "normal"] as const)[n % 2]!, windDirDeg: n * 90 % 360, windKt: 8, variant: n + 1 }))];
+    for (const level of levels) { const world = finish(open(level)); assert.equal(world.status, "finished", `${level.seed}: ${world.failureReason}`); assert.equal(world.score.violations, 0, `${level.seed}`); assert("SAB".includes(grade(world)), `${level.seed}: ${grade(world)}`); }
+  });
+}
+test("Offener Sektor: jeder Platz hat mindestens zehn feste Schichten, alle mit eigenem Namen", () => {
+  for (const id of REAL_AIRPORTS) { const own = LEVELS.filter((level) => level.airportId === id); assert(own.length >= 10, `${id}: ${own.length}`); for (const lang of ["de", "en"] as const) { setLanguage(lang); assert.equal(new Set(own.map((level) => level.name)).size, own.length); assert(own.every((level) => (level.description ?? "").length > 30)); } }
+});
 test("Siegerland: Ultraleichte brauchen eine Anmeldung und kommen in erzeugten Schichten nicht vor", () => {
   for (let seed = 1; seed <= 30; seed++) assert(createSeedShift("edgs", seed).flights.every((flight) => flight.typeId !== "UL")); assert(LEVELS.filter((level) => level.airportId === "edgs").every((level) => level.flights.every((flight) => flight.typeId !== "UL")));
 });

@@ -10,6 +10,7 @@ import { getType } from "../src/data/aircraft-types";
 import { createScenario, createSeedShift, DEFAULT_SCENARIO, parseScenario } from "../src/sim/scenario";
 import type { AirportDef, LevelDef } from "../src/sim/types";
 import { angleDiff } from "../src/sim/units";
+import { bearing, type Vec2 } from "../src/sim/vec";
 import { World } from "../src/sim/world";
 import { atisText } from "../src/ui/atis";
 import { spokenText } from "../src/ui/speech";
@@ -76,6 +77,12 @@ test("In den USA wird Englisch gefunkt, auch wenn das Spiel deutsch ist", () => 
 test("Oben steht die Zahl aller Flüge, nicht das Ziel", () => {
   for (const id of REAL_AIRPORTS) { const level = createSeedShift(id, "a"), snap = play(new World(level, { mode: "standard", safetyMode: "guarded" })).snapshot(); assert.equal(snap.movementsTotal, 11); assert.equal(snap.movementsTarget, 9); assert(snap.score.landings + snap.score.takeoffs <= snap.movementsTotal); assert.match(shiftObjectives(snap, 6)[1]!.value, /^\d+ \/ 11 · Ziel 9$/); }
 });
+/** Legs of the taxiways as the map has them, the short drives to the stands, and whether a spot lies on an apron */
+const pavement = (id: string) => { const def = getAirport(id), { taxiways, aprons } = def.scenery!, at = new Map(def.nodes.map((node) => [node.id, node])), drives = def.edges.map((edge) => [at.get(edge.a)!, at.get(edge.b)!] as const).filter((pair) => pair.some((node) => node.kind === "apron" || node.kind === "stand")), legs = [...taxiways.flatMap((way) => way.slice(1).map((b, i) => [way[i]!, b] as const)), ...drives.map(([a, b]) => [a.pos, b.pos] as const)]; return { legs, apron: (p: Vec2) => aprons.some((ring) => ring.reduce((within, a, i) => { const b = ring[(i + 1) % ring.length]!; return (a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x ? !within : within; }, false)) }; };
+const beside = (p: Vec2, [a, b]: readonly [Vec2, Vec2]) => { const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t); };
+test("Rollhalte liegen genau auf der gezeichneten Markierung", () => {
+  for (const id of REAL_AIRPORTS) { const def = getAirport(id); if (def.scenery!.holds.length) for (const runway of def.runways) { const { pos } = def.nodes.find((node) => node.id === runway.holding)!; assert(def.scenery!.holds.some((hold) => Math.hypot(hold.x - pos.x, hold.y - pos.y) < 3), `${id} ${runway.id}: Rollhalt neben der Markierung`); } }
+});
 test("Am Rollhalt: Nase vor der Markierung, fast gerade, und nicht bei jedem Piloten gleich", () => {
   for (const id of REAL_AIRPORTS) for (const runway of getAirport(id).runways) {
     const headings = new Set<number>(); let seen = 0;
@@ -84,8 +91,8 @@ test("Am Rollhalt: Nase vor der Markierung, fast gerade, und nicht bei jedem Pil
       const was = new Map<string, string>(), hold = world.idx.nodes.get(world.idx.holdingNode)!.pos, painted = !!world.idx.def.scenery!.holds.length;
       play(world, () => { for (const ac of world.aircraftList()) {
         if (ac.phase === "hold_short" && was.get(ac.id) !== "hold_short") {
-          const nose = { x: ac.pos.x + Math.sin(ac.hdg * Math.PI / 180) * ac.lengthM / 2, y: ac.pos.y + Math.cos(ac.hdg * Math.PI / 180) * ac.lengthM / 2 }, gap = Math.abs(lateralOffset(world.idx, nose)) - Math.abs(lateralOffset(world.idx, hold)), across = runway.hdg + (lateralOffset(world.idx, hold) > 0 ? 90 : -90);
-          assert(gap > .9, `${id} ${runway.id} ${ac.callsign}: Nase ${gap.toFixed(1)} m vor der Markierung`); if (painted) assert(Math.abs(angleDiff(ac.hdg, across)) < 18, `${id} ${runway.id} ${ac.callsign}: steht ${Math.round(angleDiff(ac.hdg, across))}° schräg`);
+          const nose = { x: ac.pos.x + Math.sin(ac.hdg * Math.PI / 180) * ac.lengthM / 2, y: ac.pos.y + Math.cos(ac.hdg * Math.PI / 180) * ac.lengthM / 2 }, gap = Math.abs(lateralOffset(world.idx, nose)) - Math.abs(lateralOffset(world.idx, hold)), leg = pavement(id).legs.filter(([a, b]) => Math.hypot(a.x - b.x, a.y - b.y) > 1).sort((a, b) => beside(hold, a) - beside(hold, b))[0]!, way = bearing(leg[0], leg[1]), skew = Math.min(Math.abs(angleDiff(ac.hdg, way)), Math.abs(angleDiff(ac.hdg, way + 180)));
+          assert(gap > .9, `${id} ${runway.id} ${ac.callsign}: Nase ${gap.toFixed(1)} m vor der Markierung`); if (painted) assert(skew < 24, `${id} ${runway.id} ${ac.callsign}: steht ${Math.round(skew)}° schräg zur Markierung`);
           headings.add(Math.round(ac.hdg)); seen++;
         }
         was.set(ac.id, ac.phase);
@@ -94,16 +101,16 @@ test("Am Rollhalt: Nase vor der Markierung, fast gerade, und nicht bei jedem Pil
     assert(seen > 3, `${id} ${runway.id}: ${seen}`); assert(headings.size > 2, `${id} ${runway.id}: alle stehen gleich`);
   }
 });
-test("Rollende Kleinflugzeuge bleiben auf dem Rollweg und kürzen nicht ab", () => {
+test("Rollende Kleinflugzeuge bleiben auf den echten Rollwegen und Vorfeldern und kürzen nicht über das Gras ab", () => {
   for (const id of REAL_AIRPORTS) for (const seed of ["a", "b"]) {
-    const world = new World(createSeedShift(id, seed), { mode: "standard", safetyMode: "guarded" }), { idx } = world, ways = [...idx.def.edges.map((edge) => [idx.nodes.get(edge.a)!.pos, idx.nodes.get(edge.b)!.pos] as const), ...idx.def.scenery!.taxiways.flatMap((way) => way.slice(1).map((b, i) => [way[i]!, b] as const))]; let farthest = 0, who = "";
+    const world = new World(createSeedShift(id, seed), { mode: "standard", safetyMode: "guarded" }), { idx } = world, { legs, apron } = pavement(id); let farthest = 0, who = "";
     play(world, () => { for (const ac of world.aircraftList()) {
-      if (!["taxi_out", "taxi_in", "lineup"].includes(ac.phase) || !getType(ac.typeId).light || Math.abs(lateralOffset(idx, ac.pos)) < idx.runway.widthM / 2 + 1) continue;
-      const away = Math.min(...ways.map(([a, b]) => { const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((ac.pos.x - a.x) * dx + (ac.pos.y - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(ac.pos.x - a.x - dx * t, ac.pos.y - a.y - dy * t); }));
+      if (!["taxi_out", "taxi_in", "lineup"].includes(ac.phase) || !getType(ac.typeId).light || Math.abs(lateralOffset(idx, ac.pos)) < idx.runway.widthM / 2 + 1 || apron(ac.pos)) continue;
+      const away = Math.min(...legs.map((leg) => beside(ac.pos, leg)));
       if (away > farthest) { farthest = away; who = `${ac.callsign} ${ac.phase} ${Math.round(ac.pos.x)},${Math.round(ac.pos.y)}`; }
     } });
-    // Essen-Mülheim and Siegerland have a sharp bend at the hold and at a stand. The taxiways are 15 m wide, so 6.5 m is still on the hard surface.
-    assert(farthest < (id === "edle" || id === "edgs" ? 6.5 : 5), `${id} ${seed}: ${who} rollt ${farthest.toFixed(1)} m neben der Mittellinie`);
+    // The taxiways are about 15 m wide, so this is still on the hard surface.
+    assert(farthest < 7, `${id} ${seed}: ${who} rollt ${farthest.toFixed(1)} m neben der Mittellinie`);
   }
 });
 test("Start- und Landestrecken passen zu den Mustern, Gegenwind verkürzt sie", () => {

@@ -5,6 +5,8 @@ import kestrel from "./kestrel.json";
 import edgs from "./edgs.json";
 import edle from "./edle.json";
 import edld from "./edld.json";
+import edln from "./edln.json";
+import edlv from "./edlv.json";
 import k1t7 from "./k1t7.json";
 
 /**
@@ -15,6 +17,8 @@ import k1t7 from "./k1t7.json";
 export const AIRPORTS = {
   kestrel: kestrel as AirportDef,
   /** These contain OpenStreetMap data, see LICENSE.md in this folder. */
+  edlv: edlv as unknown as AirportDef,
+  edln: edln as unknown as AirportDef,
   edgs: edgs as unknown as AirportDef,
   edle: edle as unknown as AirportDef,
   edld: edld as unknown as AirportDef,

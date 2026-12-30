@@ -8,6 +8,7 @@ import { windRestriction } from "./operations";
 import { registrar } from "./registrations";
 import { Rng } from "./rng";
 import { fieldStatus, isUnattended } from "./rules";
+import { TOWERS, towerTraffic } from "./tower-traffic";
 import { CLEAR_M, REDUCED_M } from "./sky";
 import type { FlightPlanDef, LevelDef, SkyFrame } from "./types";
 
@@ -34,10 +35,10 @@ export interface ScenarioConfig { airport: AirportId; startClockMin: number; tra
 export const DEFAULT_SCENARIO: ScenarioConfig = { airport: REAL_AIRPORTS[0]!, startClockMin: 9 * 60, traffic: "normal", windDirDeg: 270, windKt: 8, sight: "clear", variant: 1 };
 
 /** Types that have to cope with the wind. Light aircraft bear less of it. */
-const TYPES: Record<AirportId, readonly string[]> = { kestrel: ["AT72", "A320", "B77W"], edld: ["UL", "SEP", "MEP"], k1t7: ["UL", "SEP", "MEP"], edle: ["UL", "SEP", "MEP"], edgs: ["SEP", "MEP"],
+const TYPES: Record<AirportId, readonly string[]> = { kestrel: ["AT72", "A320", "B77W"], edld: ["UL", "SEP", "MEP"], k1t7: ["UL", "SEP", "MEP"], edle: ["UL", "SEP", "MEP"], edgs: ["SEP", "MEP"], edln: ["UL", "SEP", "AT72"], edlv: ["UL", "SEP", "B738", "A21N"],
   ...privateTable(({ content }) => content.traffic.noUltralights ? ["SEP", "MEP"] : ["UL", "SEP", "MEP"]) };
 /** Runways with complete arrival and taxi routes */
-const RUNWAYS: Record<AirportId, readonly string[]> = { kestrel: ["27"], edld: ["26", "08"], k1t7: ["31", "13"], edle: ["24", "06"], edgs: ["31", "13"], ...privateTable(({ content }) => Object.keys(content.traffic.runways)) };
+const RUNWAYS: Record<AirportId, readonly string[]> = { kestrel: ["27"], edld: ["26", "08"], k1t7: ["31", "13"], edle: ["24", "06"], edgs: ["31", "13"], edln: ["31", "13"], edlv: ["27", "09"], ...privateTable(({ content }) => Object.keys(content.traffic.runways)) };
 /** Traffic of the airfields */
 const FIELDS: Partial<Record<AirportId, FieldTraffic>> = {
   // W2 stays empty, because its only way out leads past W1.
@@ -150,6 +151,13 @@ function smallAircraft(config: ScenarioConfig, runwayId: string, rng: Rng): Flig
   return flights;
 }
 
+/** Airliners and small aircraft at a real airport with a tower. While fog lifts, nobody arrives before the small ones can see the runway. */
+function atTower(config: ScenarioConfig, runwayId: string, rng: Rng): FlightPlanDef[] {
+  const [arrivals, departures, gap] = { low: [4, 3, 4.6], normal: [6, 5, 3.6], high: [7, 6, 3] }[config.traffic] as [number, number, number], runway = getAirport(config.airport).runways.find((item) => item.id === runwayId)!;
+  const headwindKt = Math.max(0, (config.live?.windKt ?? config.windKt) * Math.cos(((config.live?.dirDeg ?? config.windDirDeg) - runway.hdg) * Math.PI / 180));
+  return towerTraffic(config.airport, runwayId, rng, { arrivals, departures, headwindKt, firstSlotMin: config.sight === "clearing" ? 18 : 0, gapMin: gap * (config.sight === "clearing" ? 1.15 : config.sight === "haze" ? 1.3 : config.sight === "rain" ? 1.1 : 1) });
+}
+
 /** The same mix with the same variant always yields the same shift. */
 export function createScenario(wanted: ScenarioConfig): LevelDef & { seed: string } {
   const config = playable(wanted), seed = scenarioCode(config);
@@ -178,12 +186,12 @@ export function createSeedShift(airport: AirportId, value: string | number | nul
 
 function compose(config: ScenarioConfig, rng: Rng): Omit<LevelDef, "id" | "name" | "description"> {
   const { live } = config, runwayId = live ? runwayFor(config.airport, live.dirDeg, live.windKt, live.gustKt)! : runwayFor(config.airport, config.windDirDeg, config.windKt)!;
-  const flights = (config.airport === CLASSIC ? airliners(config, rng) : smallAircraft(config, runwayId, rng)).sort((a, b) => a.atMin - b.atMin || a.callsign.localeCompare(b.callsign)), { rules } = getAirport(config.airport);
+  const flights = (config.airport === CLASSIC ? airliners(config, rng) : TOWERS[config.airport] ? atTower(config, runwayId, rng) : smallAircraft(config, runwayId, rng)).sort((a, b) => a.atMin - b.atMin || a.callsign.localeCompare(b.callsign)), { rules } = getAirport(config.airport);
   // Outside regular hours most guests have registered. The others have to be turned away, so they do not count towards the goal.
   const outside = flights.filter((flight) => flight.kind === "arr" && fieldStatus(rules, config.startClockMin + flight.atMin) === "ppr" || flight.kind === "arr" && fieldStatus(rules, config.startClockMin + flight.atMin + 10) === "ppr");
   const uninvited = outside.filter((_, i) => i % 4 === 2), ppr = outside.filter((flight) => !uninvited.includes(flight)).map((flight) => flight.callsign), sky = live ? live.visibilityM < CLEAR_M || live.rain ? [{ atMin: 0, visibilityM: live.visibilityM, rain: live.rain }] : [] : skyOf(config.sight, rng);
   return {
-    airportId: config.airport, startClockMin: config.startClockMin, durationMin: DURATION_MIN, typicalMin: Math.round(flights.at(-1)!.atMin + 13), runwayId,
+    airportId: config.airport, startClockMin: config.startClockMin, durationMin: DURATION_MIN + (TOWERS[config.airport] && config.sight === "clearing" ? 10 : 0), typicalMin: Math.round(flights.at(-1)!.atMin + 13), runwayId,
     wind: live ? { dirDeg: live.dirDeg, speedKt: live.windKt, ...(live.gustKt && { gustKt: live.gustKt }) } : { dirDeg: config.windDirDeg, speedKt: config.windKt }, ...(live && { clouds: live.clouds, measuredAt: live.measuredAt, ...(live.temperatureC !== undefined && { temperatureC: live.temperatureC }), ...(live.pressureHpa !== undefined && { pressureHpa: live.pressureHpa }) }), maxAircraft: 12, targetMovements: Math.max(1, Math.floor((flights.length - uninvited.length) * .9)),
     ...(sky.length && { sky }), ...(ppr.length && { ppr }), flights,
   };

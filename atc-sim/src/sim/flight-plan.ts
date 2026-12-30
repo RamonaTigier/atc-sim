@@ -3,6 +3,7 @@ import { challengeSeedHash } from "./challenge";
 import { squawk } from "./commands";
 import type { Aircraft, AirportDef } from "./types";
 import type { World } from "./world";
+import { departureFixes } from "./airport";
 
 /** What a flight strip says about the flight itself. For reading only: no rule looks at it. */
 export interface StripPlan { /** Transponder code, or nothing without a transponder */ squawk: string | null; from: string; to: string; /** Reporting points on the way in or out */ via: string[]; runway: string }
@@ -30,5 +31,5 @@ export function stripPlan(world: World, ac: Pick<Aircraft, "callsign" | "typeId"
   if (ac.visitor) return { squawk: code, from: ac.visitor.stage === "leaving" ? home : other, to: ac.visitor.stage === "leaving" ? other : home, via: ac.visitor.route ? [ac.visitor.route] : [], runway: "" };
   return ac.kind === "arr"
     ? { squawk: code, from: other, to: home, via: [flight?.entryFix ?? def.arrival.entryFix, ...(flight?.arrivalRoute ?? [def.arrival.iafFix])], runway: runway.id }
-    : { squawk: code, from: home, to: other, via: [...def.departure], runway: runway.id };
+    : { squawk: code, from: home, to: other, via: [...departureFixes(world.idx, ac.typeId)], runway: runway.id };
 }

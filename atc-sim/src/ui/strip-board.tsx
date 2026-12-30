@@ -1,21 +1,20 @@
-import { useEffect, useState } from "react";
-import { fmtAlt, fmtClock, phaseLabel } from "../format";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { fmtClock, phaseLabel } from "../format";
 import { distanceToThreshold } from "../sim/airport";
 import { arrivalETA, attentionFor } from "../sim/awareness";
-import { recommendedCommand } from "../sim/flow";
 import { stripPlan } from "../sim/flight-plan";
 import { pressureOf } from "../sim/load";
 import { weatherAt } from "../sim/sky";
 import { COLUMNS, bayOf, type Bay } from "../sim/strip-bays";
 import { inDanger, stripStates, wantsAttention, type StripState } from "../sim/strip-state";
-import type { Aircraft, Command, SimState } from "../sim/types";
+import type { Aircraft, SimState } from "../sim/types";
 import type { World } from "../sim/world";
 import { AnswerBar } from "./answer-bar";
 import { atisAt } from "./atis";
 import { fmtPressure, fmtSight, windText } from "./environment-bar";
 import { DispatchSummary, fmtDuration } from "./experience";
 import { stationTitle } from "./station-title";
-import { AircraftSign, NoiseSign, StateBar } from "./strip-signs";
+import { AircraftSign, NoiseSign, PhaseSign, StateBar, phaseSignOf } from "./strip-signs";
 import { T } from "../i18n";
 
 const NOTES = "final-vector.notes", MOST = 2_000;
@@ -33,39 +32,44 @@ function BoardAtis({ world, snap }: { world: World; snap: SimState }) {
   return <div className="board-atis"><b>{station ? T.atis.title(atis.letter) : T.board.info}</b><span>{T.board.runway(world.idx.runway.id)}</span><span>{windText(world, snap)}</span><span>{fmtSight(weatherAt(world.level, snap.time).visibilityM)}</span><span>{fmtPressure(pressureOf(world.level), world.idx.def.country === "US")}</span></div>;
 }
 
-function Strip({ ac, world, snap, states, blink, station, onPick, onCmd, readOnly }: { ac: Aircraft; world: World; snap: SimState; states: StripState[]; blink: boolean; station: string; onPick: () => void; onCmd: (command: Command) => void; readOnly: boolean }) {
-  const plan = stripPlan(world, ac), eta = arrivalETA(ac, world.idx), attention = attentionFor(ac, world.idx, world.mode), next = readOnly || ac.pendingClearance ? null : recommendedCommand(world, ac), time = readOnly ? null : world.answerTime(ac);
+/** Two lines: who, and what the flight is doing. Everything else, and every call, belongs into the command strip at the bottom. */
+function Strip({ ac, world, snap, states, blink, onPick }: { ac: Aircraft; world: World; snap: SimState; states: StripState[]; blink: boolean; onPick: () => void }) {
+  const plan = stripPlan(world, ac), eta = arrivalETA(ac, world.idx), attention = attentionFor(ac, world.idx, world.mode), time = world.answerTime(ac), phase = phaseLabel(ac);
   const blocked = ac.controller === "TWR" && (ac.phase === "hold_short" || ac.phase === "approach") ? world.operations.blockReason(world, ac) : undefined, conflict = snap.conflicts.some((pair) => pair.split("|").includes(ac.id));
-  const via = plan.via.join(" "), note = blocked ? blocked.split(", ")[0] : attention.priority > 0 ? attention.text : "";
+  const note = blocked ?? (attention.priority > 0 ? attention.text : ""), about = [`${phase}${note ? `. ${note}` : ""}`, `${ac.typeId} · ${plan.from} → ${plan.to}`].join("\n");
   return <div className={`row ${ac.id === snap.selectedId ? "sel" : ""} ${conflict ? "conflict" : ""}`} data-callsign={ac.callsign} onClick={onPick}>
     <StateBar states={states} blink={blink} />
-    <button className="row-pick" aria-pressed={ac.id === snap.selectedId} aria-label={`${T.common.select(ac.callsign)}. ${phaseLabel(ac)}${note ? `. ${note}` : ""}`}>
+    <button className="row-pick" data-pick={ac.id} aria-pressed={ac.id === snap.selectedId} aria-label={`${T.common.select(ac.callsign)}. ${phase}${note ? `. ${note}` : ""}`} title={about}>
       <span className="row-line row-head"><AircraftSign typeId={ac.typeId} /><span className="cs">{ac.callsign}<small>{ac.glider || ac.visitor ? "" : ac.kind === "arr" ? "↙" : "↗"}</small></span><NoiseSign has={world.noiseCertificate(ac.callsign)} /></span>
-      <span className="row-line"><span className="ty">{ac.typeId} · {station}</span><span className="sq" title={T.board.squawk}>{plan.squawk ?? "–"}</span></span>
-      <span className="row-line"><span className="od" title={T.board.route}>{plan.from} → {plan.to}</span><span className="rwy" title={T.board.runwayTitle}>{plan.runway || "–"}</span></span>
-      <span className="row-line"><span className="via" title={via ? `${T.board.via}: ${via}` : T.board.via}>{via || "–"}</span><span className="alt">{fmtAlt(ac.altM)}</span></span>
-      <span className="row-line"><span className="ph" title={phaseLabel(ac)}>{phaseLabel(ac)}</span><span className="rt">{time ? fmtDuration(time.leftSec) : eta !== null ? `ETA ${fmtDuration(eta)}` : ac.standId ?? ""}</span></span>
+      <span className="row-line"><PhaseSign sign={phaseSignOf(ac)} /><span className="ph">{T.board.short(phase)}</span><span className="rt">{time ? fmtDuration(time.leftSec) : eta !== null ? fmtDuration(eta) : ["parked", "pushback", "taxi_in"].includes(ac.phase) ? ac.standId ?? "" : ""}</span></span>
     </button>
-    {next ? <button className="row-next" title={next.label} onClick={(event) => { event.stopPropagation(); onPick(); onCmd(next.command); }}>{next.label}</button> : <span className={`row-action ${attention.priority >= 60 ? "urgent" : ""}`} title={blocked ?? note}>{note}</span>}
     <AnswerBar time={time} />
   </div>;
 }
 
 /** Flight strips in two columns with four bays. A strip moves to the next bay by itself as soon as its flight gets there. */
-export function StripBoard({ snap, world, shift, onPick, onCmd, upcoming, readOnly = false }: { snap: SimState; world: World; shift: string; onPick: (id: string) => void; onCmd: (id: string, command: Command) => void; upcoming: boolean; readOnly?: boolean }) {
+export function StripBoard({ snap, world, shift, onPick, upcoming }: { snap: SimState; world: World; shift: string; onPick: (id: string) => void; upcoming: boolean }) {
   const [filter, setFilter] = useState("ALL"), [seen, setSeen] = useState<Record<string, string>>({});
   useEffect(() => { setFilter("ALL"); setSeen({}); }, [world]);
   const stationOf = (ac: Aircraft) => ac.controller === "DEP" ? undefined : world.idx.radio.station(ac.controller, { standId: ac.standId })?.id;
   // Gliders waiting their turn are only in the picture, the board stays short.
   const listed = snap.aircraft.filter((ac) => ac.glider?.stage !== "queued"), shown = listed.filter((ac) => filter === "ALL" || stationOf(ac) === filter), close = inDanger(world, snap.aircraft, snap.conflicts), pending = world.pendingFlights().slice(0, 3);
   const strips = shown.map((ac) => ({ ac, bay: bayOf(ac), states: stripStates(ac, world, close), priority: attentionFor(ac, world.idx, world.mode).priority, distance: distanceToThreshold(world.idx, ac.pos) })).sort((a, b) => Number(a.states[0] === "done") - Number(b.states[0] === "done") || b.priority - a.priority || a.distance - b.distance);
+  // The chosen strip stays in sight when it moves to another bay or place, and keeps the keyboard focus it had.
+  const board = useRef<HTMLDivElement>(null), focused = useRef<string | null>(null), chosen = strips.find((item) => item.ac.id === snap.selectedId), place = chosen && `${chosen.ac.id} ${chosen.bay} ${strips.filter((item) => item.bay === chosen.bay).indexOf(chosen)}`;
+  useLayoutEffect(() => {
+    const button = chosen && board.current?.querySelector<HTMLElement>(`[data-pick="${CSS.escape(chosen.ac.id)}"]`); if (!button) return;
+    if (focused.current === chosen.ac.id && document.activeElement === document.body) button.focus({ preventScroll: true });
+    const row = button.closest<HTMLElement>(".row")!, list = row.closest<HTMLElement>(".bay-strips")!, box = row.getBoundingClientRect(), frame = list.getBoundingClientRect();
+    if (box.top < frame.top) list.scrollTop -= frame.top - box.top; else if (box.bottom > frame.bottom) list.scrollTop += box.bottom - frame.bottom;
+  }, [place]);
   // A click ends the blinking until something changes.
   const pick = (id: string, states: readonly StripState[]) => { setSeen((old) => ({ ...old, [id]: states.join() })); onPick(id); };
-  const bay = (id: Bay) => { const mine = strips.filter((item) => item.bay === id); return <section key={id} className="bay" data-bay={id} aria-label={T.board.bay[id]}><h3>{T.board.bay[id]}<span>{mine.length}</span></h3><div className="bay-strips">{mine.map(({ ac, states }) => <Strip key={ac.id} ac={ac} world={world} snap={snap} states={states} blink={wantsAttention(states) && seen[ac.id] !== states.join()} station={ac.controller === "DEP" ? "DEP" : stationOf(ac) ?? ac.controller} onPick={() => pick(ac.id, states)} onCmd={(command) => onCmd(ac.id, command)} readOnly={readOnly} />)}</div></section>; };
+  const bay = (id: Bay) => { const mine = strips.filter((item) => item.bay === id); return <section key={id} className="bay" data-bay={id} aria-label={T.board.bay[id]}><h3>{T.board.bay[id]}<span>{mine.length}</span></h3><div className="bay-strips">{mine.map(({ ac, states }) => <Strip key={ac.id} ac={ac} world={world} snap={snap} states={states} blink={wantsAttention(states) && seen[ac.id] !== states.join()} onPick={() => pick(ac.id, states)} />)}</div></section>; };
   return <div className="panel flights"><div className="panel-title"><span>{T.board.title}</span><div className="seat-tabs">{["ALL", ...world.idx.radio.own.map((station) => station.id).reverse()].map((seat) => <button key={seat} title={stationTitle(world, seat)} className={filter === seat ? "on" : ""} onClick={() => setFilter(seat)}>{seat === "ALL" ? T.flights.all : seat}<span>{listed.filter((ac) => seat === "ALL" || stationOf(ac) === seat).length}</span></button>)}</div></div>
     <BoardAtis world={world} snap={snap} />
     <DispatchSummary world={world} onPick={onPick} />
-    <div className="flight-rows">{COLUMNS.map((bays) => <div key={bays[0]} className="bay-column">{bays.map(bay)}</div>)}</div>
+    <div className="flight-rows" ref={board} onFocus={(event) => { focused.current = (event.target as HTMLElement).dataset.pick ?? null; }} onBlur={(event) => { if (event.relatedTarget) focused.current = null; }}>{COLUMNS.map((bays) => <div key={bays[0]} className="bay-column">{bays.map(bay)}</div>)}</div>
     {upcoming && <div className="schedule"><div className="group-label">{T.flights.upcoming}</div>{pending.length ? pending.map((flight) => <div key={flight.callsign} className="schedule-row"><span>{fmtClock(world.level.startClockMin + flight.atMin)}</span><b><AircraftSign typeId={flight.typeId} />{flight.callsign}</b><span>{flight.kind === "arr" ? T.common.arrival : T.common.departure}</span></div>) : <div className="empty">{T.flights.noMore}</div>}</div>}
     <BoardNotes shift={shift} />
   </div>;

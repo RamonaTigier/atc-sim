@@ -29,7 +29,7 @@ try {
   assert.deepEqual(await page.$$eval(".data-credit a", (links) => links.map((link) => link.href)), ["https://www.openstreetmap.org/copyright", "https://opendatacommons.org/licenses/odbl/1-0/"]);
   await page.setViewport({ width: 1280, height: 720 }); console.log("✓ Startmenü: Platz, Quelle und Lizenz sichtbar, Startknopf in drei Größen erreichbar");
 
-  await page.click(".start-modal > .primary"); await page.waitForSelector(".topbar"); assert.match(await text(".scene-caption"), /EDLD.*OpenStreetMap/); assert(await visible(".scene-caption a")); assert.match(await text("#root"), /RWY 26/);
+  await page.click(".start-modal > .primary"); await page.waitForSelector(".topbar"); assert.match(await text(".scene-caption"), /EDLD/); assert.match(await text(".picture-credit"), /OpenStreetMap/); assert(await visible(".picture-credit a")); assert(await page.evaluate(() => { const note = document.querySelector(".picture-credit").getBoundingClientRect(), stage = document.querySelector(".stage").getBoundingClientRect(); return note.right <= stage.right && note.bottom <= stage.bottom && stage.right - note.right < 40 && stage.bottom - note.bottom < 40; }), "Quelle steht unten rechts im Bild"); assert.match(await text("#root"), /RWY 26/);
   await page.waitForFunction(() => /1 offene Anfrage/.test(document.querySelector(".dispatch-summary").textContent), { timeout: 30000 }); await page.keyboard.press("n"); await page.waitForSelector(".strip"); await page.keyboard.press("e");
   await page.waitForFunction(() => /Delta|D-E/.test(document.querySelector(".radio").textContent), { timeout: 30000 }); console.log("✓ Schicht beginnt, Anfrage wird beantwortet, Quelle steht in der Ansicht");
 
@@ -73,7 +73,7 @@ try {
   console.log("✓ Am Infoplatz fehlt der Kasten zur Startfreigabe, die Beladung steht im Streifen");
   console.log("✓ Windenstart: Bitte, Warnlicht an, Seil im Bild, Warnlicht aus");
 
-  await page.setViewport({ width: 390, height: 844 }); await page.goto(`${base}/?level=heide-weekend&fast=300&bot=1&lite=1&paused=1`); await page.waitForSelector(".topbar"); await settle(); assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert(await visible(".scene-caption a"), "Quelle auch auf dem Handy sichtbar"); await page.screenshot({ path: ".tmp/airfield-phone.png" });
-  await page.setViewport({ width: 1280, height: 720 }); await page.goto(`${base}/?level=heide-weekend&lang=en&lite=1&paused=1`); await page.waitForSelector(".topbar"); assert.match(await text(".scene-caption"), /OpenStreetMap contributors/); console.log("✓ Handy ohne Querlauf, englische Oberfläche mit Quelle");
+  await page.setViewport({ width: 390, height: 844 }); await page.goto(`${base}/?level=heide-weekend&fast=300&bot=1&lite=1&paused=1`); await page.waitForSelector(".topbar"); await settle(); assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert(await visible(".picture-credit a"), "Quelle auch auf dem Handy sichtbar"); await page.screenshot({ path: ".tmp/airfield-phone.png" });
+  await page.setViewport({ width: 1280, height: 720 }); await page.goto(`${base}/?level=heide-weekend&lang=en&lite=1&paused=1`); await page.waitForSelector(".topbar"); assert.match(await text(".picture-credit"), /OpenStreetMap contributors/); console.log("✓ Handy ohne Querlauf, englische Oberfläche mit Quelle");
   assert.deepEqual(errors, []); console.log("\nBrowsertest Schwarze Heide bestanden");
 } finally { await browser.close(); }

@@ -12,7 +12,7 @@ import { findLevel, type StoredShift } from "./saves";
 
 export type Screen = "main" | "sector" | "classic";
 export const SPLASH_MS = 3_000;
-export const lessons = () => LEVELS.filter((level) => level.lesson);
+export const lessons = () => LEVELS.filter((level) => level.lesson && level.airportId === CLASSIC);
 const classicShifts = () => LEVELS.filter((level) => level.airportId === CLASSIC && !level.lesson);
 
 /** The aircraft on the picture carry callsigns from the game's own flight plans, others each time. */

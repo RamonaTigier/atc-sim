@@ -67,7 +67,7 @@ try {
   assert.match(await page.$eval(".guidance", (el) => el.textContent), /Seitenwind in Böen.*AT72.*15 kt.*vorbei/);
   assert.match(await page.$eval(".weather", (el) => el.textContent), /18G26kt/);
   assert(await page.$$eval(".strip .cmd", (buttons) => buttons.some((el) => el.textContent.includes("Start frei") && el.disabled)));
-  assert.match(await page.$$eval(".flights .row", (rows) => rows.find((row) => row.textContent.includes("OPS204")).textContent), /Seitenwind in Böen/);
+  assert.match(await page.$$eval(".flights .row", (rows) => rows.find((row) => row.textContent.includes("OPS204")).querySelector(".row-pick").title), /Seitenwind in Böen/);
   assert(await page.$eval(".strip .cmd.primary:disabled", (el) => getComputedStyle(el).backgroundColor !== "rgb(165, 229, 206)"), "gesperrter Knopf darf nicht hervorgehoben sein");
   await page.click(".plan-open"); await wait(".plan-modal"); await page.click('button[aria-label="Hinzufügen: OPS204"]');
   assert.match(await page.$eval(".plan-reason", (el) => el.textContent), /nach Ende von: Böen aus Südwest/); await clickText(".plan-modal .editor-head button", "Schließen");

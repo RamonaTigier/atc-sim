@@ -130,6 +130,8 @@ export interface RunwayDef {
   /** Procedures of this direction, if they differ from the airport's */
   arrival?: AirportDef["arrival"];
   departure?: string[];
+  /** Way out for small aircraft at an airport with a tower: they turn off early, so that airliners do not have to wait behind them */
+  visualDeparture?: string[];
 }
 
 /** What the airport looks like. For the picture only, rules never read it. */
@@ -478,6 +480,8 @@ export interface Route {
   nodes?: { id: string; s: number }[];
   /** Minimum arc length already covered, keeps progress monotonic */
   minS: number;
+  /** Where a way crosses itself: how far ahead the nearest point may be */
+  windowM: number;
   /** Only for routes that begin with a full circle */
   loop?: { untilS: number; rest: Vec2[] };
   ahead(marginM: number): Vec2[];

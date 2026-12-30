@@ -9,6 +9,8 @@
 | `schwarze-heide-texts.ts` | Namen und Beschreibungen dieser Schichten |
 | `essen-muelheim.ts`, `siegerland.ts` | Schichten in Essen-Mülheim und Siegerland: Ablauf, Flugpläne, Aufgaben |
 | `airfield-texts.ts` | Namen und Beschreibungen dieser Schichten |
+| `kestrel-airpark.ts`, `moenchengladbach.ts`, `niederrhein.ts` | Schichten in Kestrel Airpark, Mönchengladbach und Niederrhein: Ablauf, Flugpläne, Aufgaben |
+| `shift-texts.ts` | Namen und Beschreibungen der Schichten seit 0.3.11 |
 | `news-texts.ts` | Vorschau, Neuigkeiten und bekannte Fehler im Hauptmenü |
 
 Neue Grafiken, Musik, Klänge und Geschichten von CAMASS kommen ebenfalls in diesen Ordner und in diese Tabelle.

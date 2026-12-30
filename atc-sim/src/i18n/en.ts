@@ -1,4 +1,5 @@
 import { airfieldsEn } from "../content/airfield-texts";
+import { shiftsEn } from "../content/shift-texts";
 import { newsEn } from "../content/news-texts";
 import { heideEn } from "../content/schwarze-heide-texts";
 import type { Messages } from "./de";
@@ -709,8 +710,8 @@ export const en: Messages = {
   monitors: {
     title: "Monitors",
     toggle: (name) => `Show or hide ${name}`,
-    allButton: "All monitors ({focus})",
-    allTitle: "Shows ground, radar and traffic. The {focus} key goes through all, each one alone, and none.",
+    next: (names) => `${names.length === 0 ? "Monitors off" : names.length === 1 ? `${names[0]} only` : "All monitors"} ({focus})`,
+    allTitle: "Steps through, just like the {focus} key: all, each one alone, none. The button names the next step.",
     radioChip: "Radio ({radioMonitor})",
     radioShow: "Show the radio. Press {radioMonitor}",
     radioHide: "Hide the radio. Press {radioMonitor}",
@@ -752,8 +753,9 @@ export const en: Messages = {
     info: "Field info",
     runway: (id) => `Runway ${id}`,
     runwayTitle: "Runway",
+    short: (phase): string => ({ "Circling with jumpers": "With jumpers", "Ready for winch launch": "Ready for winch", "On the landing strip": "Landed", "Waiting for better visibility": "Awaiting visibility", "Waiting for parachutists": "Awaiting jumpers", "Flying to the holding point": "To the hold", "Landing at the helipad": "Landing", "Circling, jump postponed": "Jump postponed", "Jumpers out, descending": "Descending", "Waiting, warning light is on": "Warning light is on", "Waiting for a free runway": "Awaiting runway", "Runway too short for takeoff": "Runway too short", "At the winch launch point": "At the winch", "Awaiting taxi clearance": "Awaiting taxi" } as Record<string, string>)[phase] ?? phase,
     squawk: "Transponder code",
-    route: "Origin and destination",
+    route: "Origin and destination", routeShort: "Flight",
     via: "Route",
     notes: "Notes",
     notesHint: "Your own notes on this shift",
@@ -958,8 +960,8 @@ export const en: Messages = {
     text: {
       developer: "Further development as Final Vector. © 2026 CAMASS, the code is under the MIT License.",
       original: "The original game that Final Vector builds on. © 2026 starlake4G.",
-      content: "Title picture, name, logo and the shifts on Schwarze Heide. © 2026 CAMASS.",
-      osm: "© OpenStreetMap contributors. Outlines of Schwarze Heide and Kestrel Airpark, and the woods, water, roads and houses around them.",
+      content: "Title picture, name, logo and the shifts on the real airfields. © 2026 CAMASS.",
+      osm: "© OpenStreetMap contributors. Outlines of the real airfields, and the woods, water, roads and houses around them.",
       overpass: "Delivers the map of the surroundings as soon as a real airfield is opened. Servers: overpass-api.de, with overpass.private.coffee as a fallback.",
       dwd: "Source of “Current weather” in Germany. Values converted and rounded.",
       brightsky: "Passes on the measurements of Deutscher Wetterdienst.",
@@ -994,12 +996,14 @@ export const en: Messages = {
     back: "Main menu",
     skip: "Press a key or click to continue",
     airport: "Airport",
-    airportInfo: { k1t7: "Texas, USA: residential airpark with hangars on the taxiway", edld: "Lower Rhine: airfield with radio information", edle: "Ruhr area: city airfield below the airspace of Düsseldorf", edgs: "Westerwald: hilltop airfield at 1966 ft with a long runway" },
+    airportInfo: { k1t7: "Texas, USA: residential airpark with hangars on the taxiway", edld: "Lower Rhine: airfield with radio information", edle: "Ruhr area: city airfield below the airspace of Düsseldorf", edgs: "Westerwald: hilltop airfield at 1966 ft with a long runway", edln: "Lower Rhine: tower and ground, small aircraft and turboprops", edlv: "Weeze near the border: tower with airline traffic" },
   },
 
   signs: {
     legend: "Colours and signs of the flight strips",
     legendNote: "When several apply, the bar changes between the colours until you click the strip. All signs stay visible. This is the order, most pressing first:",
+    phases: "What a flight is doing",
+    phase: { parked: "Parked", pushback: "Being pushed back", taxi: "Taxiing", hold: "Holding or waiting", takeoff: "Taking off", climb: "Departing", circle: "Circling or waiting in the air", approach: "Inbound", landing: "Landing and rolling out" },
     kinds: "Aircraft",
     state: { emergency: "Emergency", danger: "Danger", radio: "Waiting for radio", late: "Late", busy: "Instruction in progress", boarding: "Boarding or deboarding", onTime: "On schedule", done: "Handed over or done" },
     kind: { ultralight: "Ultralight", motorGlider: "Motor glider", glider: "Glider", single: "Single-engine aircraft", twin: "Twin-engine aircraft", turboprop: "Turboprop", business: "Business jet", regional: "Regional jet", medium: "Medium-haul jet", wide2: "Wide-body jet, two engines", wide3: "Wide-body jet, three engines", wide4: "Wide-body jet, four engines", military: "Military jet", helicopter: "Helicopter", airship: "Airship", balloon: "Balloon" },
@@ -1189,6 +1193,7 @@ export const en: Messages = {
   menu: {
     credits: (developer, original, author) => `Further developed by ${developer} · Based on ${original} by ${author} · Code under the MIT License · Own content © ${developer}`,
     tagline: "Two airports, one runway each. Every decision changes what comes next.",
+    filter: { label: "Shifts", all: "Show all", noS: "No S yet", noA: "No A yet", noB: "No B yet", unplayed: "Unplayed only", count: (shown, all) => `${shown} of ${all}`, none: "Everything here is done. Choose another filter or play seed mode." },
     lesson: "Training",
     shift: "Full shift",
     short: "Short shift",
@@ -1260,7 +1265,7 @@ export const en: Messages = {
       "After the shift, the replay shows every action on a timeline without changing your result. Sound and graphics quality are set at the top.",
       "1× is real time. An instruction only takes effect once the controller has spoken and the crew has read it back in full. Pausing also pauses the radio. Departure can be assigned before takeoff, Ground after touchdown. Taxiing aircraft keep their distance and move on by themselves.",
       "{pause} pauses, {viewTower} looks out of the tower at the selected flight and stays on it until you drag. Dragging turns your head and the wheel zooms like binoculars. {viewFollow} follows the selected flight, {viewTop} shows everything from above, {viewOverview} the whole airport at an angle. In fog the landing clearance has to come earlier, takeoffs need larger gaps, and nobody lands below the minimum visibility of the aircraft type. Rain only changes picture and sound. On narrow screens, use the buttons at the bottom to switch between flights, radar, ground, traffic and radio.",
-      "{focus} steps through the monitors on the left: all, ground only, radar only, traffic only, none. The three buttons next to them let you combine them freely. {radioMonitor} shows and hides the radio. The flight strips on the right lie in four bays: In the air, Runway, Stand and Taxi. They move on by themselves.",
+      "{focus} steps through the monitors on the left: all, ground only, radar only, traffic only, none. The three buttons next to them let you combine them freely. {radioMonitor} shows and hides the radio. The flight strips on the right lie in four bays: In the air, Runway, Stand and Taxi. They move on by themselves and show only the essentials. A click opens all details and calls at the bottom.",
       "The bar below a strip shows how long the crew will still wait for your answer: green down to half, yellow down to a quarter, then red. It only runs while the next step is possible and stands still during a pause. If it runs out you lose 5 points; at airfields with an information service the request counts as unanswered.",
     ],
     back: "Back to the shift",
@@ -1302,6 +1307,7 @@ export const en: Messages = {
     fog: { name: "Shift 2 · Fog Bank", description: "A fog bank drifts across Kestrel. Clear landings earlier, plan larger gaps and let flights wait until their minimum visibility is back. Jets need less than turboprops." },
     ...heideEn,
     ...airfieldsEn,
+    ...shiftsEn,
     tutorial: { name: "Lesson 1 · First landing", description: "From selecting the flight to landing, vacating and parking. A single aircraft, and the lesson ends right after." },
     groundSchool: { name: "Lesson 2 · Ground departure", description: "Approve pushback, preview the taxi route, contact Tower, take off and hand off. The complete flow of a departure." },
     intersection: { name: "Lesson 3 · Who goes first?", description: "Two departures and one arrival share a runway. You decide who goes first." },
@@ -1314,6 +1320,7 @@ export const en: Messages = {
     operations: { name: "Challenge · Operations", description: "Move the runway inspection into a gap. In gusts, light aircraft wait while jets may go. Use notices, aircraft types and holds wisely." },
     inspection: "Runway inspection",
     gusts: "Southwesterly gusts",
+    gustsPassing: "Gusts passing through",
   },
 
   error: {

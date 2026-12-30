@@ -118,9 +118,12 @@ function flyApproach(ac: Aircraft, env: SimEnv, aware: (other: Aircraft) => bool
   if (type.light && ac.pilot && !ac.pilot.diverting && ac.phase === "arrival" && !ac.route && env.time >= ac.pilot.orbitUntil && along > -2300 && joinCircuit(ac, env)) return;
   if (type.light && ac.pilot?.baseM && ac.phase === "arrival") { flyCircuit(ac, env, aware); return; }
   if (type.light) {
+    // With a tower, the way round after a go-around ends in the same descent as any circuit.
+    if (!ac.pilot && ac.missedApproachNotified && ac.phase === "arrival" && ac.route && idx.runway.circuit) ac.clearedAltM = Math.min(ft(idx.runway.circuit.altFt), idx.def.elevationM + descentM(ac.route.remaining(ac.pos) + distanceToThreshold(idx, ac.route.points.at(-1)!)));
     // Small aircraft join a short final. Being early, they slow down first and fly a circle if that is not enough.
     const early = ac.pilot && env.time >= ac.pilot.orbitUntil ? tooEarly(ac, env, aware).early : 0;
-    ac.targetGs = kt(gap < 3200 || early > 10 ? type.vappKt : type.light.cruiseKt);
+    // With a tower, coming round again after a go-around: as slow as on any circuit, otherwise the turn onto final gets too wide.
+    ac.targetGs = !ac.pilot && ac.missedApproachNotified ? circuitSpeed(ac.typeId) : kt(gap < 3200 || early > 10 ? type.vappKt : type.light.cruiseKt);
     if (ac.phase === "approach" && gap < 700 && ac.pilot) {
       // Too close to the one in front: a circle while there is room, a go-around on short final.
       if (distance > 3000) { ac.phase = "arrival"; ac.approach = null; ac.landCleared = false; ac.clearedAltM = ac.altM; ac.pilot.baseM = null; orbit(ac, env); } else executeCommand(env, ac, { kind: "goAround" });
@@ -194,8 +197,11 @@ function keepClear(ac: Aircraft, env: SimEnv): void {
     return;
   }
   ac.clearedAltM = free;
-  if (ac.phase !== "departure") return;
-  const ahead = near.filter((other) => other.phase === "departure" && Math.abs(angleDiff(bearing(ac.pos, other.pos), ac.hdg)) < 60);
+  if (ac.phase === "departure") stayBehind(ac, env, near);
+}
+/** Nobody overtakes on departure. */
+function stayBehind(ac: Aircraft, env: SimEnv, near = env.aircraftList().filter((other) => other.id !== ac.id && Math.hypot(ac.pos.x - other.pos.x, ac.pos.y - other.pos.y) < 1500)): void {
+  const light = getType(ac.typeId).light!, ahead = near.filter((other) => other.phase === "departure" && Math.abs(angleDiff(bearing(ac.pos, other.pos), ac.hdg)) < 60);
   ac.targetGs = Math.min(kt(light.cruiseKt), ...ahead.map((other) => Math.min(other.targetGs, climbLimit(other, env))));
 }
 
@@ -283,6 +289,6 @@ export function stepStations(env: SimEnv): void {
   const setting = env.safetyMode;
   if (radio.service === "info") env.safetyMode = "consequence";
   try {
-    for (const ac of env.aircraftList()) if (radio.service === "info") { if (ac.pilot) fly(ac, env); } else if (radio.externalApproach) externalApproach(ac, env);
+    for (const ac of env.aircraftList()) if (radio.service === "info") { if (ac.pilot) fly(ac, env); } else { if (ac.phase === "departure" && getType(ac.typeId).light) stayBehind(ac, env); if (radio.externalApproach) externalApproach(ac, env); }
   } finally { env.safetyMode = setting; }
 }

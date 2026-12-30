@@ -2,6 +2,24 @@
 
 Versionen folgen dem Muster Major.Minor.Patch. Nach 0.3.0 erhöht jede neue Version wieder nur den Patch. Die Nummer steht in `atc-sim/package.json`.
 
+## 0.3.11 (2026-12-30)
+
+- Neu: Mönchengladbach (EDLN) mit Piste 13/31 und Niederrhein (EDLV) mit Piste 09/27, die ersten echten Plätze mit Turm. Du gibst Pushback, Rollen, Starts und Landungen frei. In Mönchengladbach mischen sich Turboprops mit Kleinflugzeugen, am Niederrhein kommen Ferienflieger dazu. Den Anflug lotst eine Stelle von außen. Beide haben Seed-Modus, eigene Szenarien, aktuelles Wetter und Umgebung aus OpenStreetMap. Kleinflugzeuge kommen dort im direkten Anflug, eine Platzrunde gibt es noch nicht. Parkpositionen, Lage und Höhe der Türme und Gebäudehöhen sind zum Teil geschätzt.
+- Neu: Jeder echte Platz hat jetzt zehn feste Schichten, insgesamt 60. Dazu kommen wie bisher Seed-Modus und eigenes Szenario.
+- Neu: Filter im Offenen Sektor: alle Schichten, noch kein S, noch kein A, noch kein B oder nur ungespielte. Die Wahl bleibt gemerkt.
+- Neu: Wo ein Kleinflugzeug beteiligt ist, gilt an Plätzen mit Turm ein kleinerer Mindestabstand.
+- Behoben (GitHub Nr. 54): Im Offenen Sektor fehlte den Flugplatzknöpfen der letzten Spalte der rechte Rand.
+- Behoben (GitHub Nr. 55): Kontrollstreifen sind nur noch zwei Zeilen hoch: Kennzeichen und was der Flug gerade tut, mit neuen Zeichen für neun Flugphasen. Strecke, Transpondercode und alle Funksprüche stehen im Fenster unten.
+- Behoben (GitHub Nr. 56): Der Knopf unter den Monitoren schaltet weiter wie die Taste V und nennt den nächsten Schritt.
+- Behoben (GitHub Nr. 57): In Siegerland rollten Flugzeuge über das Gras und hielten weit vor der Markierung. Die Rollwege in Siegerland und Essen-Mülheim folgen jetzt der Karte, und gehalten wird an der Markierung. Laufende Schichten auf diesen beiden Plätzen lassen sich nicht fortsetzen, Bestwerte bleiben.
+- Behoben (GitHub Nr. 58): Der Hinweis auf OpenStreetMap und das Wetter steht unten rechts im 3D-Bild.
+- Behoben (GitHub Nr. 59): Namensschilder verschwinden nicht mehr halb hinter Wetterleiste, Funk oder PPR-Liste. Sie rücken an den Rand oder werden ausgeblendet.
+- Behoben (GitHub Nr. 60): Beim Verfolgen beendet ein Klick neben ein Flugzeug die Auswahl nicht mehr. Der gewählte Streifen bleibt beim Wechsel in ein anderes Fach sichtbar. Hat ein verfolgtes Flugzeug den Sektor verlassen, verfolgt die Kamera das nächste, das du auswählst.
+- Behoben (GitHub Nr. 61): In Essen-Mülheim berührte der Rollweg am Ostende nur eine Ecke der Piste. Der Belag schließt jetzt an allen echten Plätzen bis an die Piste an.
+- Behoben: Startete ein Kleinflugzeug an einem Platz mit Turm im Endanflug durch, flog es mitunter geradeaus davon statt zurück zum Anflug.
+- Rollende Flugzeuge lassen sich an engen Kreuzungen eher vorbei, und beim Pushback wartet, wer noch nicht losgerollt ist.
+- Prüfungen: Türme in `airfield:test` mit je 60 Zufallsschichten, Rollwege in `ground:test` gegen die Karte statt gegen die eigenen Rollspuren, dazu Filter, Streifen, Schilder und Monitor-Knopf in den Browsertests.
+
 ## 0.3.10 (2026-12-30)
 
 - Die Werkzeuge zum Erstellen neuer Flugplätze samt Profilen, Platzregeln und Tests gehören nicht mehr zu diesem Repository. Die Befehle `airport:*`, `sources:test` und `profile:test`, `create-airport-JSONs.ps1` und `Flugplatz-Profile.ps1` entfallen hier, ebenso die Flugplatzpunkte im Menü von `Start_ATC-Sim.ps1`. Kestrel, Kestrel Airpark, Schwarze Heide, Essen-Mülheim und Siegerland bleiben im Spiel.

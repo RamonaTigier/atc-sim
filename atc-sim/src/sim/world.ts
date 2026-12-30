@@ -1,6 +1,6 @@
 import { getAirport } from "../data/airports";
 import { getType } from "../data/aircraft-types";
-import { buildAirport, distanceToThreshold, type AirportIndex } from "./airport";
+import { buildAirport, distanceToThreshold, standFits, type AirportIndex } from "./airport";
 import { spawnArrival, spawnDeparture, stepAircraft } from "./aircraft";
 import { availableCommands, executeCommand, previewCommand, readbackText, seatOf } from "./commands";
 import { completeHandoff, transmissionSeconds } from "./radio";
@@ -10,7 +10,7 @@ import { registrar } from "./registrations";
 import { Rng } from "./rng";
 import { challengeSeedHash } from "./challenge";
 import { makeRoute } from "./route";
-import { releaseGround } from "./ground";
+import { pushbackNose, releaseGround } from "./ground";
 import { RunwayPlanner, type PlanChangeResult } from "./planning";
 import { runwayBlockReason, runwayTraffic, type RunwayUse } from "./runway";
 import { delayReason, emptyDelays } from "./debrief";
@@ -107,10 +107,9 @@ export class World implements SimEnv {
       callsigns.add(flight.callsign);
       this.reports.set(flight.callsign, { callsign: flight.callsign, aircraftId: null, kind: flight.kind, typeId: flight.typeId,
         targetAt: flight.atMin * 60 + (flight.kind === "arr" ? 7 : 8) * 60, actualAt: null, serviced: false, transferred: false, closed: false, delays: emptyDelays() });
-      const type = getType(flight.typeId);
       if (flight.kind === "dep" && flight.standId) {
         const stand = this.idx.stands.get(flight.standId);
-        if (!stand || type.wake === "H" && stand.size !== "L") throw new Error(T.error.standType(flight.callsign, flight.standId));
+        if (!stand || !standFits(stand, flight.typeId)) throw new Error(T.error.standType(flight.callsign, flight.standId));
       }
       if (flight.kind === "arr") {
         const names = [flight.entryFix ?? this.idx.def.arrival.entryFix, ...(flight.arrivalRoute ?? [this.idx.def.arrival.iafFix])];
@@ -306,9 +305,9 @@ export class World implements SimEnv {
     for (const other of this.aircraft.values()) {
       if (other.id !== ac.id && other.standId && this.occupiesStand(other)) used.add(other.standId);
     }
-    const free = this.idx.def.stands.find((s) => !used.has(s.id) && s.use !== "dep" && (getType(ac.typeId).wake !== "H" || s.size === "L"));
-    if (free) return free.id;
-    return null;
+    const fits = this.idx.def.stands.filter((s) => !used.has(s.id) && s.use !== "dep" && standFits(s, ac.typeId));
+    // Small aircraft leave the big stands to those who need them.
+    return ((getType(ac.typeId).light && fits.find((s) => s.size === "S")) || fits[0])?.id ?? null;
   }
 
   /** Departures occupy a stand until pushback has cleared it; arrivals reserve theirs while taxiing in. */
@@ -390,7 +389,7 @@ export class World implements SimEnv {
       }
       if (this.aircraft.size >= this.level.maxAircraft) break;
 
-      const standId = f.standId ?? this.idx.def.stands.find((s) => !this.isStandTaken(s.id) && (getType(f.typeId).wake !== "H" || s.size === "L"))?.id;
+      const standId = f.standId ?? this.idx.def.stands.find((s) => !this.isStandTaken(s.id) && standFits(s, f.typeId))?.id;
       if (f.kind === "dep" && (!standId || this.isStandTaken(standId))) {
         if ([...this.aircraft.values()].some((ac) => ac.standId === standId && ac.kind === "arr" && ac.phase === "parked")) this.standWaitSec.set(flightIndex, (this.standWaitSec.get(flightIndex) ?? 0) + TICK);
         continue;
@@ -601,6 +600,8 @@ export class World implements SimEnv {
     if (ac.pendingClearance) return { ok: false, reason: T.reject.talking };
     if (this.unattended && !ac.glider) return { ok: false, reason: T.reject.unattended };
     const reason = this.notMine(ac, cmd); if (reason) return { ok: false, reason };
+    // At a real airport the stand decides which way the nose points, so that everybody on the radio says the same.
+    if (cmd.kind === "pushback" && this.idx.def.scenery && ac.standId) cmd = { ...cmd, hdg: pushbackNose(this, ac.standId) };
     const result = this.side(ac)?.command(ac.id, cmd, this, false) ?? previewCommand(this, ac, cmd);
     if (result.ok) {
       if (this.recording) this.journal.push({ tick: Math.round(this.time / TICK), aircraftId: acId, callsign: ac.callsign, kind: "command", command: structuredClone(cmd) });

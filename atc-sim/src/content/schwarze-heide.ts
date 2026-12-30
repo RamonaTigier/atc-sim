@@ -6,6 +6,10 @@ import { T } from "../i18n";
 export const light = (callsign: string, typeId: string, kind: "arr" | "dep", atMin: number, where: string, arrivalRoute?: string[]): FlightPlanDef => ({
   callsign, airline: callsign, typeId, kind, atMin, ...(kind === "dep" ? { standId: where } : { entryFix: where, arrivalRoute }),
 });
+/** Airliner at a real airport with a tower. Approach control brings it to the final approach point. */
+export const liner = (callsign: string, airline: string, typeId: string, kind: "arr" | "dep", atMin: number, where: string, final?: string): FlightPlanDef => ({
+  callsign, airline, typeId, kind, atMin, ...(kind === "dep" ? { standId: where } : { entryFix: where, arrivalRoute: [final!], initialAltFt: typeId === "AT72" ? 5000 : 6000, initialSpeedKt: typeId === "AT72" ? 220 : 250 }),
+});
 const FIELD_LESSON: LevelDef = {
   id: "heide-first", get name() { return T.level.heideFirst.name; }, get description() { return T.level.heideFirst.description; },
   airportId: "edld", startClockMin: 10 * 60, durationMin: 20, typicalMin: 9, runwayId: "26", wind: { dirDeg: 250, speedKt: 7 },
@@ -100,5 +104,30 @@ const FIELD_FOG: LevelDef = {
     light("D-EYXF", "SEP", "arr", 37, "DINSLAKEN"),
   ],
 };
+/** Showers cross the field, gliders stay in the hangar */
+const HEIDE_RAIN: LevelDef = {
+  id: "heide-rain", get name() { return T.level.heideRain.name; }, get description() { return T.level.heideRain.description; },
+  airportId: "edld", startClockMin: 15 * 60 + 20, durationMin: 36, typicalMin: 24, runwayId: "26", wind: { dirDeg: 250, speedKt: 11 },
+  maxAircraft: 12, targetMovements: 9,
+  sky: [{ atMin: 0, visibilityM: 12000, rain: 0 }, { atMin: 7, visibilityM: 6000, rain: .6 }, { atMin: 14, visibilityM: 5300, rain: .9 }, { atMin: 22, visibilityM: 9000, rain: .2 }],
+  flights: [
+    light("D-MTGW", "UL", "arr", 0, "BOTTROP"), light("D-EOSN", "SEPL", "dep", .5, "P1"), light("D-EDRX", "SEPL", "arr", 2.75, "DINSLAKEN"), light("D-EJNX", "SEPL", "dep", 4, "P3"),
+    light("D-MWCS", "UL", "arr", 5.75, "BOTTROP"), light("D-EEDE", "SEPL", "dep", 6.5, "W1"), light("D-IUPL", "MEP", "arr", 8.75, "GLADBECK", ["F26"]), light("D-EAEW", "SEPL", "dep", 10.25, "P4"),
+    light("D-EWQF", "SEP", "arr", 11.75, "BOTTROP"), light("D-EZKR", "SEP", "arr", 14.5, "DINSLAKEN"),
+  ],
+};
+/** Easterly wind, a helicopter, a load of parachutists and motor traffic in between */
+const HEIDE_ALL: LevelDef = {
+  id: "heide-all", get name() { return T.level.heideAll.name; }, get description() { return T.level.heideAll.description; },
+  airportId: "edld", startClockMin: 16 * 60 + 5, durationMin: 36, typicalMin: 24, runwayId: "08", wind: { dirDeg: 90, speedKt: 7 },
+  maxAircraft: 12, targetMovements: 9,
+  helicopters: [{ callsign: "D-HXKA", atMin: 4, stayMin: 7 }],
+  jumps: [{ callsign: "D-EXKA", atMin: 14, jumpers: 5 }],
+  flights: [
+    light("D-EYBN", "SEP", "arr", 0, "BOTTROP"), light("D-EECT", "SEPL", "dep", .5, "P3"), light("D-MPBY", "UL", "arr", 3.25, "BOTTROP"), light("D-EGJE", "SEP", "dep", 4, "W1"),
+    light("D-IFPX", "MEP", "arr", 6.75, "DINSLAKEN", ["F08"]), light("D-EDDK", "SEP", "dep", 7.5, "P4"), light("D-EUBJ", "SEP", "arr", 10, "GLADBECK"), light("D-MJDB", "UL", "dep", 11.5, "P2"),
+    light("D-EXNQ", "SEP", "arr", 13, "GLADBECK"), light("D-ELNM", "SEPL", "arr", 16.75, "BOTTROP"),
+  ],
+};
 
-export const HEIDE_LEVELS: LevelDef[] = [FIELD_LESSON, FIELD_WEEKEND, FIELD_EAST, FIELD_GLIDERS, FIELD_MORNING, FIELD_NOON, FIELD_NIGHT, FIELD_FOG];
+export const HEIDE_LEVELS: LevelDef[] = [FIELD_LESSON, FIELD_WEEKEND, FIELD_EAST, FIELD_GLIDERS, FIELD_MORNING, FIELD_NOON, FIELD_NIGHT, FIELD_FOG, HEIDE_RAIN, HEIDE_ALL];

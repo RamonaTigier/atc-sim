@@ -135,6 +135,10 @@ Die Dateien echter Plätze entstehen mit eigenen Werkzeugen, die nicht zu diesem
 - Alle anderen liegen außerhalb in `atc-sim-json/spiel/<icao>/`, je Platz `airport.json` (wie oben) und `content.json` mit Schichten und Texten. Das Format steht in `src/data/private-airports.ts`, `scripts/private-airports.ts` prüft es beim Start.
 - Ist der Ordner da, enthalten Entwicklungsserver, `npm run build` und `npm run build:itch` diese Plätze samt Quellenangabe in Credits und `airport-data/`. `npm run dev:public` und `npm run build:public` lassen sie weg.
 
+Rollspuren und Rollhalte müssen zur Karte passen: Ein Rollhalt liegt genau auf der gezeichneten Markierung, und jede Kante folgt den Rollwegen der Karte statt Kurven abzuschneiden. `ground:test` vergleicht mit den Rollwegen und Vorfeldern in `scenery`, nicht mit den eigenen Kanten.
+
+**Plätze mit Turm** (`radio.service: "control"`): `src/sim/tower-traffic.ts` braucht einen Eintrag in `TOWERS` mit den Positionen für kleine (`small`) und große Flugzeuge (`big`), den Linienmustern und ihrem Anteil. Positionen haben die Größe `S`, `M` oder `L`, große Flugzeuge parken nie auf `S`. `RunwayDef.visualDeparture` nennt eigene Abflugpunkte für Kleinflugzeuge. Kleine Positionen liegen so, dass beim Herausziehen auch das Heck auf dem Vorfeld bleibt.
+
 ### 1.9 Segelflug
 
 `glider` in den Flughafendaten schaltet Windenbetrieb frei:

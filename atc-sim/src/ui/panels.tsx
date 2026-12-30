@@ -28,6 +28,7 @@ import { AnswerBar } from "./answer-bar";
 import { answerTone } from "../sim/answer-time";
 import { stationTitle } from "./station-title";
 import { AircraftSign, NoiseSign, StateBar } from "./strip-signs";
+import { stripPlan } from "../sim/flight-plan";
 import { inDanger, stripStates } from "../sim/strip-state";
 import { T, radioLanguage } from "../i18n";
 import { GAME } from "../about";
@@ -140,7 +141,8 @@ export function guidanceFor(ac: Aircraft, world: World): string {
 const fmtMass = (kg: number, light: boolean) => light ? `${kg} kg` : `${T.common.decimal(kg / 1000)} t`;
 /** What is on board and what it does to the ground roll */
 function LoadLine({ ac, world }: { ac: Aircraft; world: World }) {
-  const { load } = ac; if (!load) return null;
+  const { load } = ac, plan = stripPlan(world, ac), way = <span className="strip-plan"><span title={T.board.route}><i>{T.board.routeShort}</i> <b>{plan.from} → {plan.to}</b></span>{plan.via.length > 0 && <span title={T.board.via}><i>{T.board.via}</i> <b>{plan.via.join(" ")}</b></span>}{plan.squawk && <span title={T.board.squawk}><i>SQ</i> <b>{plan.squawk}</b></span>}</span>;
+  if (!load) return ac.glider ? null : <div className="strip-load">{way}</div>;
   const now = onBoard({ ...ac, load }, world.time), type = getType(ac.typeId), small = !type.load?.landingKg, conditions = conditionsFor(world, ac), wet = isWet(conditions.rain), arriving = ac.kind === "arr", rolls = !!type.takeoffRollM && !ac.visitor;
   const over = arriving ? ac.scored.landed : ac.scored.departed, rollM = rolls && !over ? Math.round((arriving ? landingRollM(ac.typeId, conditions) : takeoffRollM(ac.typeId, conditions)) / 10) * 10 : 0;
   const item = (label: string, title: string, value: string) => <span title={title}><i>{label}</i> <b>{value}</b></span>;
@@ -152,6 +154,7 @@ function LoadLine({ ac, world }: { ac: Aircraft; world: World }) {
     {item(!rolls ? T.strip.mass : arriving ? T.strip.massLanding : T.strip.massTakeoff, `${Math.round(load.massKg / type.load!.maxKg * 100)} %`, fmtMass(load.massKg, small))}
     {rollM > 0 && item(arriving ? T.strip.rollLanding : T.strip.rollTakeoff, T.strip.rollTitle(conditions.temperatureC, wet), `${rollM} m`)}
     {ac.turnaround && <em>{T.strip[ac.turnaround.stage](fmtDuration(Math.max(0, ac.turnaround.endsAt - world.time)))}</em>}
+    {way}
   </div>;
 }
 

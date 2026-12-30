@@ -24,9 +24,9 @@ SOFTWARE.
 --------------------------------------------------------------------------------
 Map data (not covered by the MIT License above)
 
-The airports Schwarze Heide (EDLD), Essen-Muelheim (EDLE), Siegerland (EDGS) and
-Kestrel Airpark (K1T7) contain information from OpenStreetMap, which is made
-available under the Open Database License (ODbL) v1.0:
+The airports Schwarze Heide (EDLD), Essen-Muelheim (EDLE), Siegerland (EDGS),
+Moenchengladbach (EDLN), Niederrhein (EDLV) and Kestrel Airpark (K1T7) contain
+information from OpenStreetMap, which is made available under the Open Database License (ODbL) v1.0:
 
   (c) OpenStreetMap contributors, https://www.openstreetmap.org/copyright
   License: https://opendatacommons.org/licenses/odbl/1-0/
@@ -35,10 +35,11 @@ Affected files:
   atc-sim/src/data/airports/edld.json
   atc-sim/src/data/airports/edle.json
   atc-sim/src/data/airports/edgs.json
+  atc-sim/src/data/airports/edln.json
+  atc-sim/src/data/airports/edlv.json
   atc-sim/src/data/airports/k1t7.json
 
-The same applies to every other airport file with map data in that folder, such
-as edln.json (Moenchengladbach) and edlv.json (Niederrhein) once they are added,
+The same applies to every other airport file with map data in that folder,
 to the airport profiles in earlier commits of this repository, and to airports a
 build takes from outside the repository. Such a build names them in the credits
 and carries their data and license in the folder airport-data/.

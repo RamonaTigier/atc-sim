@@ -19,7 +19,7 @@ import { CommandStrip, Operations, RadioLog, TopBar } from "./panels";
 import { StripBoard } from "./strip-board";
 import { TrafficMonitor } from "./traffic";
 import { EnvironmentBar } from "./environment-bar";
-import { ALL, MONITORS, nextShown, readShown, toggled, writeShown, type Monitor } from "./monitors";
+import { MONITORS, nextShown, readShown, toggled, writeShown, type Monitor } from "./monitors";
 import { Backdrop, MainMenu, type Screen } from "./menu";
 import { Options, type Quality } from "./options";
 import { weatherAccess } from "../data/weather-services";
@@ -105,6 +105,8 @@ export default function App() {
   const toastTimer = useRef<number | null>(null);
   const overlayWasPaused = useRef(false);
   const savedWorld = useRef<World | null>(null);
+  /** The followed aircraft has left and the picture went back to the tower. The next one chosen is followed again. */
+  const followNext = useRef(false);
   const reviewRef = useRef<ReplayPlayer | null>(null), reviewPlayingRef = useRef(false), activeWorld = useRef<World | null>(null);
   const [audio] = useState(() => new RadioAudio(sound));
   const playedRadio = useRef(0);
@@ -157,7 +159,7 @@ export default function App() {
     setCompactPane(innerWidth <= 760 && level.lesson ? null : "flights");
     setReview(null); reviewRef.current = null; setReviewPlaying(false); playedRadio.current = 0;
     setLevelId(id); setScreen(level.airportId === CLASSIC ? "classic" : "sector"); setOptionsOpen(false); setSession(next); setSnap(world.snapshot());
-    setPaused(startPaused); setSpeed(DEFAULT_SPEED); setView("tower"); setToast(null); setRouteOpen(false); setHelpOpen(false); setPlanOpen(false);
+    setPaused(startPaused); setSpeed(DEFAULT_SPEED); setView("tower"); followNext.current = false; setToast(null); setRouteOpen(false); setHelpOpen(false); setPlanOpen(false);
   }
 
   useEffect(() => {
@@ -180,7 +182,7 @@ export default function App() {
 
   useEffect(() => {
     if (!session || !stageRef.current || !labelsRef.current) return;
-    const scene = new Scene3D(stageRef.current, labelsRef.current, session.world, (id) => { const current = activeWorld.current; if (current) { current.select(id); setSnap(current.snapshot()); } }, { shadows: quality !== "low" && !new URLSearchParams(location.search).has("lite"), quality });
+    const scene = new Scene3D(stageRef.current, labelsRef.current, session.world, (id) => { const current = activeWorld.current; /* A click beside everything ends the choice, but never the pursuit. */ if (current && (id || viewRef.current !== "follow")) { current.select(id); setSnap(current.snapshot()); } }, { shadows: quality !== "low" && !new URLSearchParams(location.search).has("lite"), quality });
     sceneRef.current = scene;
     return () => { scene.dispose(); sceneRef.current = null; };
   }, [session, quality]);
@@ -226,7 +228,7 @@ export default function App() {
       // Whoever is followed has left the airspace or the field: back to the tower, or to the overview without one.
       if (viewRef.current !== "follow") followed = null;
       else if (displayWorld.selectedId) followed = displayWorld.selectedId;
-      else if (followed) { const gone = !displayWorld.find(followed); followed = null; if (gone) { viewRef.current = "tower"; setView("tower"); sceneRef.current?.setView("tower"); } }
+      else if (followed) { const gone = !displayWorld.find(followed); followed = null; if (gone) { viewRef.current = "tower"; setView("tower"); sceneRef.current?.setView("tower"); followNext.current = true; } }
       if (sceneRef.current) sceneRef.current.turning = turningRef.current; sceneRef.current?.update(displayWorld, realDt, viewRef.current, displayWorld.selectedId, displayWorld.selectedId, player ? 1 : accumulator / TICK);
       if (sceneRef.current) audio.scene(displayWorld, sceneRef.current.listener(), player ? reviewPlayingRef.current : !pausedRef.current && world.status === "running");
       if (now - lastUi > 100) { lastUi = now; setSnap(displayWorld.snapshot()); }
@@ -278,7 +280,7 @@ export default function App() {
       if (action === "pause") {
         if (!once) return; if (reviewRef.current) setReviewPlaying((value) => !value); else setPaused((value) => !value);
       } else if (action === "speed1" || action === "speed2" || action === "speed4") setSpeed(Number(action.slice(-1)));
-      else if (action === "viewTower" || action === "viewFollow" || action === "viewTop" || action === "viewOverview") { const next = ({ viewTower: "tower", viewFollow: "follow", viewTop: "top", viewOverview: "overview" } as const)[action]; setView(next); sceneRef.current?.setView(next); }
+      else if (action === "viewTower" || action === "viewFollow" || action === "viewTop" || action === "viewOverview") { const next = ({ viewTower: "tower", viewFollow: "follow", viewTop: "top", viewOverview: "overview" } as const)[action]; chooseView(next); }
       else if (action === "turnWith") { if (once && viewRef.current === "follow") changeTurning(!turningRef.current); }
       else if (action === "help") { if (once) openHelp(); }
       else if (action === "nextRequest" && once) { const next = decisionFlights(world)[0]; if (next) pick(next.id); }
@@ -327,7 +329,8 @@ export default function App() {
   }, [session, snap?.status]);
 
   function backToMenu() { autosave(); audio.clear(); setSaves(readSaves()); setSession(null); setReview(null); reviewRef.current = null; setReviewPlaying(false); setSnap(null); setToast(null); setRouteOpen(false); setHelpOpen(false); setPlanOpen(false); setOptionsOpen(false); setLayoutEditing(false); }
-  function pick(id: string) { const world = activeWorld.current; world?.select(id); if (world) setSnap(world.snapshot()); if (innerWidth <= 760) setCompactPane(null); }
+  function chooseView(next: ViewMode) { followNext.current = false; setView(next); sceneRef.current?.setView(next); }
+  function pick(id: string) { const world = activeWorld.current; world?.select(id); if (followNext.current && viewRef.current === "tower") chooseView("follow"); if (world) setSnap(world.snapshot()); if (innerWidth <= 760) setCompactPane(null); }
   const selected = snap ? selectedAircraft(snap) : null;
   useLayoutEffect(() => {
     const root = appRef.current, panel = root?.querySelector(review ? ".replay-transport" : ".strip");
@@ -425,11 +428,12 @@ export default function App() {
 
   return <div ref={appRef} className={`app ${session ? "in-session" : "in-menu"} ${review ? "review-mode" : ""} ${selected || review ? "has-selection" : ""} ${compact || monitors.length ? "" : "focus-mode"} ${shown.radio ? "radio-open" : ""} compact-${compactPane ?? "none"}`}><DialogFocus /><div className="stage" ref={stageRef} role="img" aria-label={T.access.scene} /><div className="labels" ref={labelsRef} aria-hidden="true" />
     {session && snap && world && <main className="session-main">
-      <TopBar hasTower={!!world.idx.def.tower} readOnly={!!review} onSafety={() => { const nextMode: SafetyMode = world.safetyMode === "guarded" ? "consequence" : "guarded"; if (world.setSafetyMode(nextMode).ok) { if (!world.level.lesson) { setSafetyMode(nextMode); try { localStorage.setItem("final-vector.safety", nextMode); } catch {} } setSnap(world.snapshot()); } }} snap={snap} paused={review ? !reviewPlaying : paused} speed={speed} view={view} onPause={() => review ? setReviewPlaying((value) => !value) : setPaused((value) => !value)} onSpeed={setSpeed} onView={(value) => { setView(value); sceneRef.current?.setView(value); }} onBack={backToMenu} onHelp={openHelp} onOptions={openOptions} editing={layoutEditing} onLayout={() => setLayoutEditing((value) => !value)} onReset={() => { setLayoutEditing(false); setLayoutReset((value) => value + 1); }} onAdvance={advance} canAdvance={!review && snap.status === "running" && decisionFlights(world).length === 0} sound={soundControl} quality={quality} onQuality={() => changeQuality()} />
-      <div className="scene-top"><div className="scene-caption"><span className="live-dot" />{review ? T.app.replay : T.app.live} / {view === "follow" && !selected ? T.app.chooseToFollow : T.app.caption[view === "tower" && !world.idx.def.tower ? "overview" : view]}{view === "follow" && <label className="camera-turn" title={withKeys(T.app.turnWithTitle)}><input type="checkbox" checked={turning} onChange={(event) => { changeTurning(event.target.checked); event.target.blur(); }} />{T.app.turnWith}</label>}<span><span className="caption-name">{world.idx.def.icao} · {world.level.name}{world.idx.def.source && " · "}</span><DataSource airport={world.idx.def} />{world.level.measuredAt !== undefined && weatherAccess(world.idx.def) && <span className="weather-credit"> · <WeatherSource service={weatherAccess(world.idx.def)!.service} /> {fmtMeasured(world.level.measuredAt)}</span>}</span></div><EnvironmentBar world={world} snap={snap} /><div className="scene-notices">{!trafficShown && operations(false)}<PprNote world={world} /></div>
+      <TopBar hasTower={!!world.idx.def.tower} readOnly={!!review} onSafety={() => { const nextMode: SafetyMode = world.safetyMode === "guarded" ? "consequence" : "guarded"; if (world.setSafetyMode(nextMode).ok) { if (!world.level.lesson) { setSafetyMode(nextMode); try { localStorage.setItem("final-vector.safety", nextMode); } catch {} } setSnap(world.snapshot()); } }} snap={snap} paused={review ? !reviewPlaying : paused} speed={speed} view={view} onPause={() => review ? setReviewPlaying((value) => !value) : setPaused((value) => !value)} onSpeed={setSpeed} onView={chooseView} onBack={backToMenu} onHelp={openHelp} onOptions={openOptions} editing={layoutEditing} onLayout={() => setLayoutEditing((value) => !value)} onReset={() => { setLayoutEditing(false); setLayoutReset((value) => value + 1); }} onAdvance={advance} canAdvance={!review && snap.status === "running" && decisionFlights(world).length === 0} sound={soundControl} quality={quality} onQuality={() => changeQuality()} />
+      <div className="scene-top"><div className="scene-caption"><span className="live-dot" />{review ? T.app.replay : T.app.live} / {view === "follow" && !selected ? T.app.chooseToFollow : T.app.caption[view === "tower" && !world.idx.def.tower ? "overview" : view]}{view === "follow" && <label className="camera-turn" title={withKeys(T.app.turnWithTitle)}><input type="checkbox" checked={turning} onChange={(event) => { changeTurning(event.target.checked); event.target.blur(); }} />{T.app.turnWith}</label>}<span><span className="caption-name">{world.idx.def.icao} · {world.level.name}</span></span></div><EnvironmentBar world={world} snap={snap} /><div className="scene-notices">{!trafficShown && operations(false)}<PprNote world={world} /></div>
         {!review && paused && snap.status === "running" && !routeOpen && !helpOpen && !planOpen && !optionsOpen && <div className="pause-banner"><b>{T.app.paused}</b><span>{session.resumed && !unpaused.current ? T.app.pausedResume : session.world.level.handover && !unpaused.current ? T.app.pausedHandover : session.world.level.lesson ? withKeys(T.app.pausedLesson) : T.app.pausedNote}</span><button onClick={() => setPaused(false)}>{T.app.continue}</button></div>}</div>
-      <div className="monitor-switch" role="group" aria-label={T.monitors.title}><div>{MONITORS.map((id) => <button key={id} data-monitor={id} className={monitors.includes(id) ? "on" : ""} aria-pressed={monitors.includes(id)} title={T.monitors.toggle(T.app[id])} onClick={() => showMonitors(toggled(monitors, id))}>{T.app[id]}</button>)}</div><button className="monitors-all" title={withKeys(T.monitors.allTitle)} onClick={() => showMonitors(ALL)}>{withKeys(T.monitors.allButton)}</button></div>
-      <WorkspaceWindow id="flights" editing={layoutEditing} resetToken={layoutReset}><StripBoard world={world} snap={snap} shift={saveKey(levelId, world.level.seed, world.radioPreset)} onPick={pick} onCmd={(id, command) => issue(command, id)} upcoming={!trafficShown} readOnly={!!review} /></WorkspaceWindow>
+      {world.idx.def.source && <div className="picture-credit"><DataSource airport={world.idx.def} />{world.level.measuredAt !== undefined && weatherAccess(world.idx.def) && <span className="weather-credit"> · <WeatherSource service={weatherAccess(world.idx.def)!.service} /> {fmtMeasured(world.level.measuredAt)}</span>}</div>}
+      <div className="monitor-switch" role="group" aria-label={T.monitors.title}><div>{MONITORS.map((id) => <button key={id} data-monitor={id} className={monitors.includes(id) ? "on" : ""} aria-pressed={monitors.includes(id)} title={T.monitors.toggle(T.app[id])} onClick={() => showMonitors(toggled(monitors, id))}>{T.app[id]}</button>)}</div><button className="monitors-all" title={withKeys(T.monitors.allTitle)} onClick={() => showMonitors(nextShown(monitors))}>{withKeys(T.monitors.next(nextShown(monitors).map((id) => T.app[id])))}</button></div>
+      <WorkspaceWindow id="flights" editing={layoutEditing} resetToken={layoutReset}><StripBoard world={world} snap={snap} shift={saveKey(levelId, world.level.seed, world.radioPreset)} onPick={pick} upcoming={!trafficShown} /></WorkspaceWindow>
       <div className={`workbench ${selected || review ? "with-selection" : ""}`}>
         {(compact || monitors.includes("ground")) && <WorkspaceWindow id="ground" editing={layoutEditing} resetToken={layoutReset}><GroundMap world={world} snap={snap} onPick={pick} onOpenRoute={review ? () => {} : openRoute} /></WorkspaceWindow>}
         {(compact || monitors.includes("radar")) && <WorkspaceWindow id="radar" editing={layoutEditing} resetToken={layoutReset}><Radar world={world} snap={snap} onPick={pick} /></WorkspaceWindow>}

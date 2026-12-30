@@ -16,12 +16,12 @@ const open = async (query) => { await page.goto(`${base}/?${query}&lite=1`); awa
 const pick = (callsign) => page.evaluate((cs) => [...document.querySelectorAll(".row")].find((row) => row.textContent.includes(cs)).click(), callsign);
 
 try {
-  // 196 invented airports beside the four real ones, added before the menu opens
+  // 196 invented airports beside the six real ones, added before the menu opens
   await page.goto(`${base}/`); await wait(".splash,.main-menu"); await page.evaluate(async () => {
     const { AIRPORTS, REAL_AIRPORTS } = await import("/src/data/airports/index.ts"), states = ["BY", "NI", "HE", "SN", "TH"];
     for (let i = 0; i < 196; i++) { const id = `t${i}`, at = i % 4; AIRPORTS[id] = { ...AIRPORTS.edld, id, icao: `${at === 3 ? "KT" : "ED"}${String(i).padStart(3, "0")}`, name: i === 57 ? "Übungsplatz Süd" : `Probefeld ${i}`, country: at === 3 ? "US" : "DE", region: at === 3 ? "US-CA" : `DE-${states[i % 5]}` }; REAL_AIRPORTS.push(id); }
   });
-  await page.keyboard.press("Space"); await wait(".main-menu"); await page.click(".entry-sector"); await wait(".airport-picker"); assert.equal((await page.$$(".airport-picker button")).length, 200); assert.match(await text(".airport-count"), /200 Flugplätze/);
+  await page.keyboard.press("Space"); await wait(".main-menu"); await page.click(".entry-sector"); await wait(".airport-picker"); assert.equal((await page.$$(".airport-picker button")).length, 202); assert.match(await text(".airport-count"), /202 Flugplätze/);
   const typing = await page.evaluate(async () => {
     const input = document.querySelector(".airport-search input"), set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set, frame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); let slowest = 0;
     for (const value of ["p", "pr", "pro", "", "e", "ed", ""]) { const start = performance.now(); set.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); void document.body.offsetHeight; slowest = Math.max(slowest, performance.now() - start); await frame(); }
@@ -29,11 +29,11 @@ try {
   });
   assert(typing < 150, `Suche in 200 Plätzen braucht ${Math.round(typing)} ms`);
   const names = () => page.$$eval(".airport-picker button", (items) => items.map((item) => item.dataset.airport)); const search = ".airport-search input";
-  await page.type(search, "uebung"); assert.deepEqual(await names(), ["t57"]); assert.match(await text(".airport-count"), /1 von 200/); await page.keyboard.press("Escape"); assert.equal(await page.$eval(search, (el) => el.value), ""); assert(await page.$(".airport-picker"), "Escape leert zuerst die Suche");
+  await page.type(search, "uebung"); assert.deepEqual(await names(), ["t57"]); assert.match(await text(".airport-count"), /1 von 202/); await page.keyboard.press("Escape"); assert.equal(await page.$eval(search, (el) => el.value), ""); assert(await page.$(".airport-picker"), "Escape leert zuerst die Suche");
   await page.type(search, "edld"); assert.deepEqual(await names(), ["edld"]); await page.keyboard.press("Enter"); assert.equal(await page.$eval("[data-airport=edld]", (el) => el.getAttribute("aria-pressed")), "true"); assert.match(await text(".scenario-stats"), /EDLD/);
   await page.keyboard.press("Escape"); assert.equal(await page.$eval("#airport-region", (el) => el.disabled), true); await page.select("#airport-country", "DE"); assert.deepEqual((await page.$$eval("#airport-region option", (items) => items.map((item) => item.textContent))).slice(1), ["Bayern", "Hessen", "Niedersachsen", "Nordrhein-Westfalen", "Sachsen", "Thüringen"]);
-  await page.select("#airport-region", "DE-NW"); assert.deepEqual((await names()).sort(), ["edgs", "edld", "edle"]); await page.select("#airport-country", "US"); assert.equal(await page.$eval("#airport-region", (el) => el.value), ""); assert((await names()).includes("k1t7")); await shoot("airports");
-  await page.type(search, "zzz"); assert.match(await text(".airport-none"), /Kein Flugplatz/); await page.click(".airport-count button"); assert.equal((await names()).length, 200);
+  await page.select("#airport-region", "DE-NW"); assert.deepEqual((await names()).sort(), ["edgs", "edld", "edle", "edln", "edlv"]); await page.select("#airport-country", "US"); assert.equal(await page.$eval("#airport-region", (el) => el.value), ""); assert((await names()).includes("k1t7")); await shoot("airports");
+  await page.type(search, "zzz"); assert.match(await text(".airport-none"), /Kein Flugplatz/); await page.click(".airport-count button"); assert.equal((await names()).length, 202);
   await page.setViewport({ width: 390, height: 844 }); await settle(); assert(await noOverflow()); await shoot("airports-phone"); await page.setViewport({ width: 1280, height: 720 });
   console.log(`✓ Flugplatzauswahl: 200 Plätze, Suche, Land, Bundesland, auch auf dem Handy (langsamster Tastendruck ${Math.round(typing)} ms)`);
 
@@ -48,7 +48,7 @@ try {
   console.log("✓ Flugstreifen: Farben wechseln ruhig, ein Klick beendet es, bei weniger Bewegung stehen sie nebeneinander");
   assert.equal(await page.$$eval(".flight-rows .row", (rows) => rows.every((row) => row.querySelector(".aircraft-sign svg") && row.querySelector(".state-bar"))), true); assert.match(await text(".strip .registration"), /^D-A[A-Z]{3}$/);
   await page.evaluate(() => [...document.querySelectorAll(".topbar button")].find((el) => /Hilfe/.test(el.textContent)).click()); await wait(".strip-legend"); assert.deepEqual([(await page.$$(".strip-legend .state-bar")).length, (await page.$$(".strip-legend .aircraft-sign")).length], [8, 16]);
-  assert.equal(new Set(await page.$$eval(".strip-legend svg", (all) => all.map((el) => el.innerHTML))).size, 24, "jedes Zeichen ist anders"); await page.keyboard.press("Escape"); console.log("✓ Kennzeichen am Linienflug, 8 Zustände und 16 Piktogramme in der Hilfe erklärt");
+  assert.equal(new Set(await page.$$eval(".strip-legend svg", (all) => all.map((el) => el.innerHTML))).size, 33, "jedes Zeichen ist anders"); await page.keyboard.press("Escape"); console.log("✓ Kennzeichen am Linienflug, 8 Zustände, 9 Flugphasen und 16 Piktogramme in der Hilfe erklärt");
 
   // Nothing jumps while messages come and go
   for (const [width, height] of [[1280, 720], [390, 844]]) for (const level of ["operating-windows", "heide-morning"]) {
@@ -63,6 +63,15 @@ try {
     });
     assert.deepEqual(sizes.map((list) => list.length), [1, 1], `${width} ${level}: ${JSON.stringify(sizes)}`);
   }
+  await page.setViewport({ width: 1280, height: 720 }); await open("level=peak-flow&fast=600&bot=1&paused=1"); assert(await page.$$eval(".flight-rows .row", (rows) => rows.every((row) => row.offsetHeight <= 50 && !row.querySelector(".row-next")) && rows.length > 3), "Streifen sind zwei Zeilen hoch, Funksprüche stehen unten");
+  // Every phase in both languages fits the narrowest board on a computer, beside the longest time.
+  for (const lang of ["de", "en"]) { await open(`level=peak-flow&fast=600&bot=1&paused=1&lang=${lang}`); const cut = await page.evaluate(async () => { const { T } = await import("/src/i18n/index.ts"), row = document.querySelector(".flight-rows .row"), ph = row.querySelector(".ph"), rt = row.querySelector(".rt"), all = (part) => Object.values(part).flatMap((item) => typeof item === "string" ? [item] : all(item)); rt.textContent = "12:34"; return all(T.phase).filter((name) => { ph.textContent = T.board.short(name); return ph.scrollWidth > ph.clientWidth; }); }); assert.deepEqual(cut, [], `${lang}: abgeschnittene Texte`); }
+  // The chosen strip stays chosen, in sight and focused on its way through the four bays, and the camera stays with it.
+  await open("level=peak-flow&fast=20&bot=1&paused=1&view=follow&lang=de"); const trip = await page.evaluate(async () => {
+    const { botTick } = await import("/src/sim/bot.ts"), world = window.testWorld, frame = () => new Promise((done) => setTimeout(done, 150)), ac = world.aircraftList().find((item) => item.kind === "dep"), button = () => document.querySelector(`.row[data-callsign="${ac.callsign}"] .row-pick`); button().focus(); button().click(); await frame(); const bays = [], bad = [];
+    for (let round = 0; round < 90 && world.find(ac.id); round++) { for (let i = 0; i < 200; i++) { world.step(); if (i % 20 === 0) botTick(world); } await frame(); if (!world.find(ac.id)) break; const row = button().closest(".row"), box = row.getBoundingClientRect(), list = row.closest(".bay-strips").getBoundingClientRect(), bay = row.closest(".bay").dataset.bay; if (bays.at(-1) !== bay) bays.push(bay); if (!row.classList.contains("sel") || document.activeElement !== button() || box.top < list.top - 1 || box.bottom > list.bottom + 1 || document.querySelector(".camera-controls .on").textContent !== "Verfolgen") bad.push([bay, row.classList.contains("sel"), document.activeElement === button(), Math.round(box.top - list.top), Math.round(list.bottom - box.bottom), ac.phase]); }
+    return { bays, bad };
+  }); assert.deepEqual(trip, { bays: ["stand", "taxi", "runway", "air"], bad: [] }); console.log("✓ Streifen: zwei Zeilen, nichts abgeschnitten, Auswahl und Verfolgen bleiben über alle vier Fächer");
   await page.setViewport({ width: 1280, height: 720 }); console.log("✓ Alle Streifen bleiben gleich hoch, und alles passt hinein");
 
   // The paper note: one registered guest turned away, one uninvited guest let in
