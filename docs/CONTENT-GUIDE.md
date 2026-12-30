@@ -132,7 +132,7 @@ Der Umwandler übernimmt nur Geometrie. Die erzeugte Datei nicht von Hand änder
 | Datei | Inhalt | Quelle und Lizenz |
 |---|---|---|
 | `base.json` | Name, Lage, Höhe, Pisten, Frequenzen, Funkfeuer und Flugplätze im Umkreis von 25 NM | OurAirports, gemeinfrei |
-| `osm.geojson` | Platzumriss, Pisten, Rollwege, Vorfelder, Gebäude, Rollhalte, Lampen, PAPI, Windsack. Eingabe für `airport:import` | OpenStreetMap, ODbL 1.0 |
+| `osm.geojson` | Platzumriss, Pisten, Rollwege, Vorfelder, Gebäude, Rollhalte, Lampen, PAPI, Windsack (fehlt er, schätzt `src/views/windsock.ts` einen Platz). Eingabe für `airport:import` | OpenStreetMap, ODbL 1.0 |
 | `sources.json` | Quelle, Lizenz und Abrufdatum je Datei | |
 
 | Option | Wirkung |

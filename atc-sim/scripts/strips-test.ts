@@ -6,6 +6,10 @@ import { LEVELS, getLevel } from "../src/data/levels";
 import { countryName, regionName } from "../src/data/regions";
 import { T, setLanguage } from "../src/i18n";
 import { botTick } from "../src/sim/bot";
+import { REQUEST_LIMITS, answerShare, answerTone, requestLimit } from "../src/sim/answer-time";
+import { stripPlan } from "../src/sim/flight-plan";
+import { nextChange, sunAt } from "../src/sim/outlook";
+import { BAYS, COLUMNS, bayOf, type Bay } from "../src/sim/strip-bays";
 import { pprSlip } from "../src/sim/ppr-slip";
 import { germanClass, registrar } from "../src/sim/registrations";
 import { Rng } from "../src/sim/rng";
@@ -14,6 +18,7 @@ import { ON_SCHEDULE_SEC, STRIP_STATES, inDanger, stripStates, wantsAttention, t
 import { AIRCRAFT_KINDS, type Aircraft, type LevelDef } from "../src/sim/types";
 import { World } from "../src/sim/world";
 import { NO_FILTER, countriesOf, findAirports, regionsOf } from "../src/ui/airport-search";
+import { ALL, nextShown, parseShown, serializeShown, toggled } from "../src/ui/monitors";
 import { spokenText } from "../src/ui/speech";
 
 /** Invented registrations, the search for airports, and what flight strips and the PPR note say */
@@ -122,6 +127,45 @@ test("PPR-Zettel: Angemeldete, Zeiten und Verbote; erledigt, zu Unrecht abgelehn
   const world = play(["D-GXQP", "D-EXTQ"]), bad = pprSlip(world)!; assert.deepEqual(bad.registered.map((entry) => entry.state), ["done", "refused", "done"]); assert.deepEqual(bad.unpermitted, ["D-EXTQ"]);
   assert.deepEqual(world.rulings.filter((ruling) => ruling.callsign === "D-EXTQ"), [{ callsign: "D-EXTQ", question: "landing", granted: true, allowed: false }]);
   assert.equal(pprSlip(new World(getLevel("peak-flow"))), null, "ohne Platzregeln gibt es keinen Zettel");
+});
+
+test("Monitore: eine Taste schaltet alle, jeden einzeln und keinen, Schalter lassen sich mischen", () => {
+  let shown = ALL; const seen: string[] = []; for (let i = 0; i < 5; i++) { shown = nextShown(shown); seen.push(shown.join("+")); }
+  assert.deepEqual(seen, ["ground", "radar", "traffic", "", "ground+radar+traffic"]); assert.deepEqual(nextShown(["ground", "traffic"]), ALL);
+  assert.deepEqual(toggled(["traffic"], "ground"), ["ground", "traffic"]); assert.deepEqual(toggled(ALL, "radar"), ["ground", "traffic"]);
+  for (const state of [{ monitors: ALL, radio: true }, { monitors: [], radio: false }, { monitors: ["radar" as const], radio: true }]) assert.deepEqual(parseShown(serializeShown(state)), state);
+  assert.equal(parseShown(null), null); assert.deepEqual(parseShown("quatsch,radar"), { monitors: ["radar"], radio: false });
+});
+test("Kontrollstreifen: jeder Flug liegt in einem Fach, alle vier kommen vor, Felder sind gefüllt", () => {
+  assert.deepEqual(COLUMNS.flat().sort(), [...BAYS].sort()); const used = new Set<Bay>();
+  for (const id of ["peak-flow", "heide-morning", "heide-gliders", "heide-noon"]) {
+    const world = new World(getLevel(id)), path = new Map<string, Bay[]>();
+    for (let i = 0; i < (id === "peak-flow" ? 24_000 : 12_000) && world.status === "running"; i++) {
+      world.step(); if (i % 20) continue; botTick(world);
+      for (const ac of world.aircraftList()) {
+        const bay = bayOf(ac), way = path.get(ac.id) ?? []; assert(BAYS.includes(bay)); used.add(bay); if (way.at(-1) !== bay) way.push(bay); path.set(ac.id, way);
+        const plan = stripPlan(world, ac), home = world.idx.def.icao; assert(plan.from === home || plan.to === home, `${ac.callsign} ${plan.from} ${plan.to}`); assert.match(plan.from + plan.to, /^[A-Z0-9]{8}$/); if (plan.squawk !== null) assert.match(plan.squawk, /^[0-7]{4}$/); if (ac.glider) assert.equal(plan.squawk, null);
+      }
+    }
+    if (id === "peak-flow") assert([...path.values()].some((way) => way.join() === "stand,taxi,runway,air"), `ein Abflug wandert durch alle Fächer: ${[...path.values()].map((way) => way.join()).join(" | ")}`);
+  }
+  assert.equal(used.size, 4);
+});
+test("Antwortzeit: grün bis zur Hälfte, gelb bis zu einem Viertel, dann rot; die Landung nach der Entfernung", () => {
+  const at = (leftSec: number) => answerTone({ limitSec: 100, leftSec }); assert.deepEqual([100, 51, 50, 26, 25, 0].map(at), ["good", "good", "soon", "soon", "urgent", "urgent"]);
+  assert.equal(answerShare({ limitSec: 100, leftSec: -5 }), 0); assert.equal(requestLimit("land", { gs: 70 }, 16_500), 200); assert.equal(requestLimit("land", { gs: 70 }, 3_000), 60); assert.equal(requestLimit("unbekannt", { gs: 0 }, 0), undefined);
+});
+test("Antwortzeit: abgelaufen kostet einmal 5 Punkte, in Übungen gibt es keine", () => {
+  const world = new World(getLevel("peak-flow")), times = () => world.aircraftList().flatMap((ac) => world.answerTime(ac) ?? []); while (!times().length && world.time < 600) world.step();
+  const first = times()[0]!; assert(Object.values(REQUEST_LIMITS).includes(first.limitSec) && first.leftSec <= first.limitSec); const from = world.time;
+  let points = world.score.points; while (!times().some((time) => time.leftSec === 0) && world.time < 900) { points = world.score.points; world.step(); }
+  assert(world.time - from >= 89, `${world.time - from} s`); assert.equal(world.score.points - points, -5); assert(world.alerts.length > 0);
+  points = world.score.points; for (let i = 0; i < 50; i++) world.step(); assert.equal(world.score.points, points, "die Punkte gehen nur einmal ab");
+  const lesson = new World(getLevel("ground-school")); for (let i = 0; i < 6_000; i++) lesson.step(); assert(lesson.aircraftList().every((item) => !lesson.answerTime(item))); assert.equal(lesson.score.points, 0);
+});
+test("Umgebungsleiste: Sonnenstand und nächster Wetterwechsel", () => {
+  assert.equal(sunAt(2 * 60).upDeg, 0); const noon = sunAt(13 * 60), morning = sunAt(8 * 60); assert(noon.upDeg > morning.upDeg); assert(morning.dirDeg < 180 && sunAt(18 * 60).dirDeg > 180);
+  const fog = new World(getLevel("heide-fog")), change = nextChange(fog); assert(change && change.atSec > 0); assert.equal(nextChange(new World(getLevel("tutorial"))), null);
 });
 
 console.log(`\n${passed} Prüfungen zu Kennzeichen, Flugplatzsuche und Flugstreifen bestanden`);

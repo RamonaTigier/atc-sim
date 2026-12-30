@@ -15,13 +15,15 @@ import { RunwayPlanner, type PlanChangeResult } from "./planning";
 import { runwayBlockReason, runwayTraffic, type RunwayUse } from "./runway";
 import { delayReason, emptyDelays } from "./debrief";
 import { botTick } from "./bot";
-import { GliderField } from "./gliders";
-import { VisitorField } from "./visitors";
+import { GliderField, LIGHT_OFF_ANSWER_SEC, WINCH_ANSWER_SEC } from "./gliders";
+import { requestLimit, type AnswerTime, type OpenRequest } from "./answer-time";
+import { recommendedCommand } from "./flow";
+import { VISITOR_ANSWER_SEC, VisitorField } from "./visitors";
 import { landingMinimumM, LOW_M, VFR_M, weatherAt } from "./sky";
 import { checkFlights, checkRules, isNight, isUnattended, nightApproach } from "./rules";
 import type { JournalAction, PlanEdit, ReplayRecord } from "./journal";
 import type { AirportSize, Aircraft, Command, CommandOption, CommandResult, ControlMode, LevelDef, MovementReport, RadioLine, Ruling, SafetyMode, Seat, SimEvent, SimState } from "./types";
-import { stepStations, syncController } from "./pilots";
+import { ANSWER_SEC, stepStations, syncController } from "./pilots";
 import { dist, dot, sub } from "./vec";
 import { drawTurnaround, ON_TIME_POINTS, ON_TIME_SEC, temperatureOf } from "./load";
 import { OperationsManager, inspectionVehiclePose } from "./operations";
@@ -86,6 +88,9 @@ export class World implements SimEnv {
   private journal: JournalAction[] = [];
   private recording: boolean;
   private reports = new Map<string, MovementReport>();
+  /** Steps that crews at an airport with controllers are waiting for */
+  private requests = new Map<string, OpenRequest>();
+  private handingOver = false;
 
   constructor(level: LevelDef, options: { mode?: ControlMode; radio?: AirportSize; recording?: boolean; safetyMode?: SafetyMode } = {}) {
     this.safetyMode = this.initialSafetyMode = options.safetyMode ?? "consequence";
@@ -133,10 +138,10 @@ export class World implements SimEnv {
     if (!(handover.predecessorUntilMin >= 0 && handover.atMin >= handover.predecessorUntilMin && handover.atMin < this.level.durationMin)) throw new Error(T.error.handover(this.level.id));
     const recording = this.recording;
     this.recording = false;
-    this.safetyMode = "guarded";
+    this.safetyMode = "guarded"; this.handingOver = true;
     const ticks = Math.round(handover.atMin * 60 / TICK), botTicks = Math.round(handover.predecessorUntilMin * 60 / TICK);
     for (let i = 0; i < ticks; i++) { this.step(); if (i % 20 === 0 && i < botTicks) botTick(this); }
-    this.recording = recording;
+    this.recording = recording; this.handingOver = false;
     this.safetyMode = this.initialSafetyMode;
     this.systemLine(T.event.handover);
     return this.time;
@@ -353,7 +358,7 @@ export class World implements SimEnv {
     for (const ac of this.aircraftList()) { if (this.status !== "running") break; ac.lastPos = { ...ac.pos }; completeHandoff(ac, this); stepAircraft(ac, this); completeHandoff(ac, this); if (this.aircraft.has(ac.id)) syncController(ac, this); }
     this.gliders?.step(this);
     if (this.visitors) { this.visitors.step(this); if (!this.find(this.selectedId)) this.selectedId = null; }
-    if (this.status === "running" && Math.round(this.time / TICK) % 10 === 0) stepStations(this);
+    if (this.status === "running" && Math.round(this.time / TICK) % 10 === 0) { stepStations(this); this.trackRequests(); }
     this.checkCollisions();
     if (this.status !== "running") return;
     this.updateConflicts();
@@ -464,6 +469,33 @@ export class World implements SimEnv {
         else if (result.warning) this.notify(`${ac.callsign}: ${result.warning}`, "warn");
       }
     }
+  }
+
+  /** Once a second: how long has everybody been waiting for the next step? Lessons and the shift before the handover have no deadline. */
+  private trackRequests(): void {
+    if (this.idx.radio.service === "info" || this.level.lesson || this.handingOver) return;
+    for (const id of this.requests.keys()) if (!this.aircraft.has(id)) this.requests.delete(id);
+    for (const ac of this.aircraft.values()) {
+      const known = this.requests.get(ac.id); if (ac.pendingClearance) { if (known) this.requests.delete(ac.id); continue; }
+      const key = ac.airHolding || ac.holding || ac.turnaround || ac.phase === "approach" && !ac.approach?.established ? undefined : recommendedCommand(this, ac)?.key;
+      if (!key) { if (known) known.active = false; continue; }
+      if (known?.key !== key) {
+        const limitSec = requestLimit(key, ac, distanceToThreshold(this.idx, ac.pos));
+        if (limitSec === undefined) this.requests.delete(ac.id); else this.requests.set(ac.id, { key, limitSec, openSec: 0, active: true, missed: false }); continue;
+      }
+      known.active = true; known.openSec += 1;
+      if (known.openSec >= known.limitSec && !known.missed) { known.missed = true; this.countRequest(ac, false, T.event.overdue); }
+    }
+  }
+
+  /** How long the player still has to answer this flight. Nothing if it is not waiting for the player. */
+  answerTime(ac: Aircraft): AnswerTime | null {
+    if (this.status !== "running" || ac.pendingClearance || this.unattended && !ac.glider) return null;
+    const until = (limitSec: number, since: number): AnswerTime => ({ limitSec, leftSec: Math.max(0, limitSec - (this.time - since)) });
+    if (ac.glider) return ac.glider.wants ? until(ac.glider.wants === "light" ? WINCH_ANSWER_SEC : LIGHT_OFF_ANSWER_SEC, ac.glider.askedAt) : null;
+    if (ac.visitor) return ac.visitor.wants ? until(VISITOR_ANSWER_SEC, ac.visitor.askedAt) : null;
+    if (ac.pilot) return ac.pilot.requestedAt !== null && !ac.pilot.informed && !ac.pilot.missed ? until(ANSWER_SEC, ac.pilot.requestedAt) : null;
+    const open = this.requests.get(ac.id); return open?.active ? { limitSec: open.limitSec, leftSec: Math.max(0, open.limitSec - open.openSec) } : null;
   }
 
   private updateConflicts(): void {

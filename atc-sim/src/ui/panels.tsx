@@ -2,7 +2,7 @@ import { RULING_KEYS, keyLabel, withKeys } from "./key-text";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fmtAlt, fmtClock, fmtDist, fmtHdg, fmtSpd, phaseLabel } from "../format";
 import { distanceToThreshold } from "../sim/airport";
-import { arrivalETA, attentionFor, predictConflicts } from "../sim/awareness";
+import { arrivalETA, predictConflicts } from "../sim/awareness";
 import { improvesAt, landingMinimumM, LOW_M, PATIENCE_SEC, sightStage, VFR_M, weatherAt } from "../sim/sky";
 import { conditionsFor, departureWindowEstimates, sightRules, wakeRemaining } from "../sim/runway";
 import { onBoard, payloadKg } from "../sim/load";
@@ -20,12 +20,15 @@ import { spokenText } from "./speech";
 import type { World } from "../sim/world";
 import type { ViewMode } from "../views/scene3d";
 import { recommendedCommand } from "../sim/flow";
-import { DispatchSummary, FlightSteps, fmtDuration } from "./experience";
+import { FlightSteps, fmtDuration } from "./experience";
 import { OperationBoard } from "./operations";
-import { clockOf, runwayWind } from "../sim/operations";
+import { clockOf } from "../sim/operations";
 import { DepartureOpportunity } from "./decisions";
+import { AnswerBar } from "./answer-bar";
+import { answerTone } from "../sim/answer-time";
+import { stationTitle } from "./station-title";
 import { AircraftSign, NoiseSign, StateBar } from "./strip-signs";
-import { inDanger, stripStates, wantsAttention, type StripState } from "../sim/strip-state";
+import { inDanger, stripStates } from "../sim/strip-state";
 import { T, radioLanguage } from "../i18n";
 import { GAME } from "../about";
 
@@ -33,7 +36,7 @@ export function Metric({ label, value }: { label: string; value: string }) {
   return <div className="metric"><span>{label}</span><b>{value}</b></div>;
 }
 
-export function TopBar(props: { snap: SimState; paused: boolean; speed: number; view: ViewMode; onPause: () => void; onSpeed: (speed: number) => void; onView: (view: ViewMode) => void; onBack: () => void; onHelp: () => void; onOptions: () => void; editing: boolean; onLayout: () => void; onReset: () => void; onAdvance: () => void; canAdvance: boolean; sound: ReactNode; quality: "low" | "balanced" | "high"; onQuality: () => void; focused: boolean; onFocus: () => void; onSafety: () => void; readOnly?: boolean; hasTower: boolean }) {
+export function TopBar(props: { snap: SimState; paused: boolean; speed: number; view: ViewMode; onPause: () => void; onSpeed: (speed: number) => void; onView: (view: ViewMode) => void; onBack: () => void; onHelp: () => void; onOptions: () => void; editing: boolean; onLayout: () => void; onReset: () => void; onAdvance: () => void; canAdvance: boolean; sound: ReactNode; quality: "low" | "balanced" | "high"; onQuality: () => void; onSafety: () => void; readOnly?: boolean; hasTower: boolean }) {
   // The bar may need more than one row, with large text for example. Everything below starts where it ends.
   const bar = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -50,7 +53,6 @@ export function TopBar(props: { snap: SimState; paused: boolean; speed: number; 
     {[1, 2, 4].map((speed) => <button key={speed} title={T.top.speed(speed)} className={`ghost ${props.speed === speed ? "on" : ""}`} onClick={() => props.onSpeed(speed)}>{speed}×</button>)}
     </div><button className="advance-button ghost" disabled={!props.canAdvance} title={props.canAdvance ? T.top.advanceTitle : T.top.advanceBlocked} onClick={props.onAdvance}>{T.top.advance}</button>
     <div className="toolbar-group camera-controls">{(props.hasTower ? ["tower", "overview", "follow", "top"] as const : ["tower", "follow", "top"] as const).map((view) => <button key={view} title={withKeys(T.top.viewTitle[view])} className={`ghost ${props.view === view ? "on" : ""}`} onClick={() => props.onView(view)}>{T.top.view[view === "tower" && !props.hasTower ? "overview" : view]}</button>)}</div>
-    <button className={`ghost focus-button ${props.focused ? "on" : ""}`} aria-pressed={props.focused} title={withKeys(T.top.focusTitle)} onClick={props.onFocus}>{T.top.focus}</button>
     <button className={`ghost safety-toggle ${props.snap.safetyMode === "guarded" ? "on" : ""}`} role="switch" aria-checked={props.snap.safetyMode === "guarded"} disabled={props.readOnly || props.snap.status !== "running"} title={props.snap.safetyMode === "guarded" ? T.top.safetyOn : T.top.safetyOff} onClick={props.onSafety}>{T.top.safety(props.snap.safetyMode === "guarded")}</button>
     <button className="ghost" onClick={props.onHelp}>{T.top.help}</button><AccessButton docked /><button className="ghost options-button" title={T.options.open} aria-label={T.options.open} onClick={props.onOptions}>⚙</button>
     <button className={`ghost ${props.editing ? "on" : ""}`} onClick={props.onLayout}>{props.editing ? T.top.layoutDone : T.top.layout}</button>
@@ -59,50 +61,14 @@ export function TopBar(props: { snap: SimState; paused: boolean; speed: number; 
   </header>;
 }
 
-export function FlightList({ snap, world, onPick }: { snap: SimState; world: World; onPick: (id: string) => void }) {
-  const [filter, setFilter] = useState("ALL");
-  const stationOf = (ac: Aircraft) => ac.controller === "DEP" ? undefined : world.idx.radio.station(ac.controller, { standId: ac.standId })?.id;
-  useEffect(() => setFilter("ALL"), [world]);
-  // Gliders waiting their turn are only in the picture, the list stays short.
-  const listed = snap.aircraft.filter((ac) => ac.glider?.stage !== "queued");
-  const sorted = [...listed].filter((ac) => filter === "ALL" || stationOf(ac) === filter).sort((a, b) => attentionFor(b, world.idx, world.mode).priority - attentionFor(a, world.idx, world.mode).priority || distanceToThreshold(world.idx, a.pos) - distanceToThreshold(world.idx, b.pos));
-  const pending = world.pendingFlights().slice(0, 3);
-  // A click ends the blinking until something changes.
-  const [seen, setSeen] = useState<Record<string, string>>({}); useEffect(() => setSeen({}), [world]);
-  const close = inDanger(world, snap.aircraft, snap.conflicts), pick = (id: string, states: readonly StripState[]) => { setSeen((old) => ({ ...old, [id]: states.join() })); onPick(id); };
-  return <div className="panel flights"><div className="panel-title"><span>{T.flights.title}</span><span>{T.flights.count(listed.length)}</span></div>
-    <div className="seat-tabs">{["ALL", ...world.idx.radio.own.map((station) => station.id).reverse()].map((seat) => <button key={seat} title={stationTitle(world, seat)} className={filter === seat ? "on" : ""} onClick={() => setFilter(seat)}>{seat === "ALL" ? T.flights.all : seat}<span>{listed.filter((ac) => seat === "ALL" || stationOf(ac) === seat).length}</span></button>)}</div>
-    <DispatchSummary world={world} onPick={onPick} />
-    <div className="flight-rows">{sorted.length === 0 && <div className="empty">{T.flights.empty}</div>}{sorted.map((ac) => {
-      const attention = attentionFor(ac, world.idx, world.mode); const eta = arrivalETA(ac, world.idx);
-      const operational = ac.controller === "TWR" && (ac.phase === "hold_short" || ac.phase === "approach") ? world.operations.blockReason(world, ac) : undefined;
-      const conflict = snap.conflicts.some((c) => c.split("|").includes(ac.id));
-      const states = stripStates(ac, world, close);
-      return <button key={ac.id} className={`row ${ac.id === snap.selectedId ? "sel" : ""} ${conflict ? "conflict" : ""}`} onClick={() => pick(ac.id, states)}>
-        <StateBar states={states} blink={wantsAttention(states) && seen[ac.id] !== states.join()} /><AircraftSign typeId={ac.typeId} />
-        <span className="cs">{ac.callsign}<small>{ac.glider || ac.visitor ? "" : ac.kind === "arr" ? "↙" : "↗"}</small><NoiseSign has={world.noiseCertificate(ac.callsign)} /></span><span className="ty">{ac.typeId} · {ac.controller === "DEP" ? "DEP" : stationOf(ac) ?? ac.controller}</span>
-        <span className="ph">{phaseLabel(ac)}</span><span className="rt">{eta === null ? ac.kind === "arr" ? ac.standId ?? "" : fmtAlt(ac.altM) : `ETA ${fmtDuration(eta)}`}</span>
-        {attention.priority > 0 && <span title={operational} className={`row-action ${attention.priority >= 60 ? "urgent" : ""}`}>{operational ? operational.split(", ")[0] : attention.text}</span>}
-      </button>;
-    })}</div>
-    <div className="schedule"><div className="group-label">{T.flights.upcoming}</div>{pending.length ? pending.map((flight) => <div key={flight.callsign} className="schedule-row"><span>{fmtClock(world.level.startClockMin + flight.atMin)}</span><b><AircraftSign typeId={flight.typeId} />{flight.callsign}</b><span>{flight.kind === "arr" ? T.common.arrival : T.common.departure}</span></div>) : <div className="empty">{T.flights.noMore}</div>}</div>
-  </div>;
-}
-
-/** "Turm + Boden · 118.505 MHz" */
-function stationTitle(world: World, id: string): string | undefined {
-  const station = world.idx.radio.stations.find((item) => item.id === id);
-  return station && T.station.title(station.roles.map((role) => T.station.name(role)).join(" + "), station.mhz);
-}
-
-export function RadioLog({ snap, world, audio }: { snap: SimState; world: World; audio: RadioAudio }) {
+export function RadioLog({ snap, world, audio, onFold }: { snap: SimState; world: World; audio: RadioAudio; onFold: () => void }) {
   const baseClock = world.level.startClockMin, { radio } = world.idx, atisStation = radio.stations.find((station) => station.roles.includes("ATIS"));
   const atis = atisStation && atisAt(world.level, snap.time);
   const playAtis = () => audio.sampling ? audio.stopSample() : audio.sample({ id: 0, callsign: "ATIS", speaker: "crew", report: true, urgent: false, text: spokenText(atisText(atis!, radio.callName, world.idx.runway.id, baseClock)), seconds: null });
   const ref = useRef<HTMLDivElement>(null); const follow = useRef(true);
   useEffect(() => { if (ref.current && follow.current) ref.current.scrollTop = ref.current.scrollHeight; }, [snap.radio.at(-1)?.id]);
   const live = snap.radio.filter((line) => line.endsAt !== undefined && line.t <= snap.time && line.endsAt > snap.time);
-  return <div className="panel radio"><div className="panel-title"><span>{T.radioLog.title}</span><span className="radio-stations">{radio.own.map((station) => <i key={station.id} title={stationTitle(world, station.id)}>{station.id} {station.mhz}</i>)}</span></div>
+  return <div className="panel radio"><div className="panel-title"><span>{T.radioLog.title}</span><span className="radio-stations">{radio.own.map((station) => <i key={station.id} title={stationTitle(world, station.id)}>{station.id} {station.mhz}</i>)}</span><button className="radio-fold" title={withKeys(T.monitors.radioHide)} aria-label={T.monitors.radioHideLabel} onClick={onFold}>–</button></div>
     {atis && <div className="atis" title={atisText(atis, radio.callName, world.idx.runway.id, baseClock)}><b>{T.atis.title(atis.letter)}</b><span>{atisStation.mhz}</span><button className="ghost" onClick={playAtis}>{audio.sampling ? `■ ${T.atis.stop}` : `▶ ${T.atis.play}`}</button></div>}
     {live.map((line) => <div key={line.id} className="radio-live"><b>{line.channel} · {line.seat === "PILOT" ? T.radioLog.pilot : radio.service === "info" ? T.radioLog.info : T.radioLog.controller}</b><span>{line.callsign} · {Math.ceil(line.endsAt! - snap.time)}s</span><progress max={line.endsAt! - line.t} value={snap.time - line.t} /></div>)}
     <div className="radio-body" tabIndex={0} role="region" aria-label={T.radioLog.title} ref={ref} onScroll={() => { const el = ref.current!; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 30; }}>
@@ -119,7 +85,9 @@ function SightStatus({ world }: { world: World }) {
   const now = world.visibilityM, next = weatherAt(world.level, world.time + 180).visibilityM; if (now >= 10_000 && next >= 10_000) return null;
   const info = world.idx.radio.service === "info", stage = sightStage(now), { decisionM, spacingNm } = sightRules(world), km = T.common.decimal(decisionM / 1000);
   const rule = info ? now < VFR_M ? T.status.sightVfr(better(world, VFR_M)) : "" : stage === "low" ? T.status.sightLow(km, spacingNm, better(world, LOW_M)) : stage === "reduced" ? T.status.sightReduced(km, spacingNm) : "";
-  return <div className={`sight-status ${info ? now < VFR_M ? "low" : "" : stage}`} role="status"><b>{T.status.sight(T.atis.sight(now / 1000), next > now * 1.05 ? 1 : next < now * .95 ? -1 : 0)}</b>{rule && <span>{rule}</span>}</div>;
+  // The value itself stands in the weather row. Here only what follows from it.
+  if (!rule) return null;
+  return <div className={`sight-status ${info ? now < VFR_M ? "low" : "" : stage}`} role="status"><b>{T.status.sight(T.atis.sight(now / 1000), next > now * 1.05 ? 1 : next < now * .95 ? -1 : 0)}</b><span>{rule}</span></div>;
 }
 
 export function guidanceFor(ac: Aircraft, world: World): string {
@@ -200,30 +168,29 @@ export function CommandStrip({ ac, snap, world, options, onCmd, onPlanRoute }: {
   // Where nobody gives clearances there is nothing to weigh up, only traffic to know about.
   const atRunway = ac.kind === "dep" && ["hold_short", "lineup"].includes(ac.phase), info = world.idx.radio.service === "info", next = info && atRunway ? departureWindowEstimates(world, ac).sort((a, b) => a.arrivalInSec - b.arrivalInSec)[0] : undefined;
   const showOpportunity = !info && ac.kind === "dep" && (ac.phase === "hold_short" || ac.phase === "lineup");
-  const states = stripStates(ac, world, inDanger(world, snap.aircraft, snap.conflicts)), registration = world.registrationOf(ac.callsign);
-  return <div className="strip"><div className="strip-info"><div className="strip-head"><StateBar states={states} /><AircraftSign typeId={ac.typeId} /><b>{ac.callsign}</b>{registration !== ac.callsign && <span className="registration" title={T.signs.registration}>{registration}</span>}<NoiseSign has={world.noiseCertificate(ac.callsign)} /><span>{ac.typeId} · {ac.controller === "DEP" ? "DEP" : world.idx.radio.station(ac.controller, { standId: ac.standId })?.id ?? ac.controller}</span><span className="phase">{phaseLabel(ac)}</span></div><div className="strip-metrics"><Metric label={T.strip.altitude} value={fmtAlt(ac.altM)} /><Metric label={T.strip.speed} value={`${fmtSpd(ac.gs)}kt`} />{getType(ac.typeId).light && ["takeoff", "departure", "arrival", "approach", "landing"].includes(ac.phase) && <Metric label={T.strip.airspeed} value={fmtSpd(airspeed(ac, world))} />}<Metric label={T.strip.heading} value={fmtHdg(ac.hdg)} /><Metric label={T.strip.distance} value={fmtDist(distanceToThreshold(world.idx, ac.pos))} /></div></div><LoadLine ac={ac} world={world} />
+  const states = stripStates(ac, world, inDanger(world, snap.aircraft, snap.conflicts)), answer = world.answerTime(ac), registration = world.registrationOf(ac.callsign);
+  return <div className="strip"><div className="strip-info"><div className="strip-head"><StateBar states={states} /><AircraftSign typeId={ac.typeId} /><b>{ac.callsign}</b>{registration !== ac.callsign && <span className="registration" title={T.signs.registration}>{registration}</span>}<NoiseSign has={world.noiseCertificate(ac.callsign)} /><span>{ac.typeId} · {ac.controller === "DEP" ? "DEP" : world.idx.radio.station(ac.controller, { standId: ac.standId })?.id ?? ac.controller}</span><span className="phase">{phaseLabel(ac)}</span>{answer && <span className={`answer-left ${answerTone(answer)}`}>{answer.leftSec > 0 ? T.strip.answerIn(fmtDuration(answer.leftSec)) : T.strip.answerOver}</span>}</div><div className="strip-metrics"><Metric label={T.strip.altitude} value={fmtAlt(ac.altM)} /><Metric label={T.strip.speed} value={`${fmtSpd(ac.gs)}kt`} />{getType(ac.typeId).light && ["takeoff", "departure", "arrival", "approach", "landing"].includes(ac.phase) && <Metric label={T.strip.airspeed} value={fmtSpd(airspeed(ac, world))} />}<Metric label={T.strip.heading} value={fmtHdg(ac.hdg)} /><Metric label={T.strip.distance} value={fmtDist(distanceToThreshold(world.idx, ac.pos))} /></div></div><LoadLine ac={ac} world={world} />
     {!ac.glider && !ac.visitor && <div className="command-workflow"><FlightSteps ac={ac} world={world} /><span className={`flight-delay ${delay > 60 ? "late" : ""}`}>{ac.scored.departed || ac.scored.landed ? T.strip.done : delay > 0 ? T.strip.late(fmtDuration(delay)) : T.strip.target(fmtClock(world.level.startClockMin + ac.scheduledMovementAt / 60))}</span></div>}
     {pending ? <div className="clearance-progress" role="status"><b>{world.time < pending.startsAt ? T.strip.waitChannel : world.time < pending.readbackAt ? T.strip.controller : T.strip.readback} · {T.strip.confirmIn(Math.ceil(pending.commitAt - world.time))}</b><span>{T.strip.effective(pending.radio)}</span><progress max={pending.commitAt - pending.startsAt} value={Math.max(0, world.time - pending.startsAt)} /></div> : showOpportunity ? <DepartureOpportunity ac={ac} world={world} /> : <div className={`guidance ${blocked ? "blocked" : warning ? "warning" : ""}`}>{ac.pilot?.question === "circuits" && ac.pilot.requestedAt !== null && !ac.pilot.informed && <NoiseSign has={ac.pilot.quiet} />}{blocked?.disabledReason ?? (warning ? T.strip.risk(warning) : guidanceFor(ac, world))}{info && atRunway && <span className="next-landing"> {next ? T.window.nextLanding(next.callsign, fmtDuration(next.arrivalInSec)) : T.window.noLanding}</span>}</div>}
     {ac.pendingHandoff && <div className="handoff-pending" role="status">{T.strip.handoff(ac.pendingHandoff.controller)}</div>}
     <div className="strip-cmds">{recommended && <button title={recommended.warning} className={`cmd primary recommended-command ${recommended.warning ? "warning" : ""}`} onClick={() => onCmd(recommended.command)}><kbd>{keyLabel("clearance")}</kbd>{recommended.warning ? "⚠ " : ""}{recommended.label}</button>}{options.length === 0 && !ac.glider && !ac.visitor && <span className="none">{T.strip.executing}</span>}{[...groups].map(([group, list]) => <div key={group} className="cmd-group"><span className="gname">{group}</span>{list.map((option) => <button key={option.key} disabled={!!option.disabledReason} title={option.disabledReason ?? option.warning} className={`cmd ${option.tone ?? ""} ${option.warning ? "warning" : ""}`} onClick={() => onCmd(option.command)}>{option.hotkey && <kbd>{keyLabel(RULING_KEYS[option.hotkey]!)}</kbd>}{option.warning ? "⚠ " : ""}{option.label}</button>)}</div>)}{ac.phase === "taxi_ready" && <button disabled={!!pending} className="cmd" onClick={onPlanRoute}>{T.strip.planRoute}</button>}{options.some((option) => (advanced.includes(option.group) || option.command.kind === "pushback") && option.key !== recommended?.key) && <button className={`cmd vector-toggle ${expanded ? "on" : ""}`} aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>{ac.phase === "parked" ? expanded ? T.strip.lessPushback : T.strip.otherPushback : expanded ? T.strip.lessVectors : T.strip.vectors}</button>}</div>
+    <AnswerBar time={answer} />
   </div>;
 }
 
-export function Operations({ world, snap, onPick, onPlan, onInspect, readOnly = false, focusToken = 0 }: { world: World; snap: SimState; onPick: (id: string) => void; onPlan: () => void; onInspect: (id: string) => void; readOnly?: boolean; focusToken?: number }) {
+export function Operations({ world, snap, onPick, onPlan, onInspect, readOnly = false, focusToken = 0, listed = false }: { /** Arrivals are listed elsewhere */ listed?: boolean; world: World; snap: SimState; onPick: (id: string) => void; onPlan: () => void; onInspect: (id: string) => void; readOnly?: boolean; focusToken?: number }) {
   const occupant = snap.aircraft.find((ac) => ac.id === snap.runwayOccupant || ac.phase === "approach" && ac.landCleared);
   const wake = Math.max(0, ...snap.aircraft.filter((ac) => ac.phase === "hold_short" || ac.phase === "approach" && !ac.landCleared).map((ac) => wakeRemaining(world, ac)));
   const inbound = snap.aircraft.map((ac) => ({ ac, eta: arrivalETA(ac, world.idx) })).filter((item) => item.eta !== null).sort((a, b) => a.eta! - b.eta!).slice(0, 3);
   const predictions = world.idx.radio.service === "info" ? [] : predictConflicts(snap.aircraft, world.windDirDeg, world.windKt);
   const closure = snap.operations.find((event) => event.kind === "inspection" && (event.stage === "active" || event.stage === "pending"));
-  const wind = runwayWind(snap.weather, world.idx.runway.hdg);
   return <div className="operations"><div className={`runway-state ${closure ? "closed" : occupant || wake > 0 ? "occupied" : ""}`}><span className="status-dot" /> RWY {world.idx.runway.id} · {closure ? closure.stage === "active" ? T.status.closed(fmtDuration(closure.endsAt! - snap.time)) : T.status.closing : occupant ? `${occupant.callsign} ${occupant.phase === "approach" ? T.status.reserved : T.status.occupied}` : wake > 0 ? T.status.wake(Math.ceil(wake)) : T.status.free}</div>
     {world.gliders?.lightOn && <div className="warning-light" role="status"><i /> {T.status.warningLight(fmtDuration(snap.time - world.gliders.switchedAt))}</div>}
     {world.visitors?.airClosed && <div className="warning-light" role="status"><i /> {T.status.jumpers}</div>}
     {world.unattended && <div className="warning-light" role="status"><i /> {T.status.unattended}</div>}
     <SightStatus world={world} />
-    <div className="weather"><span className="wind-arrow" style={{ transform: `rotate(${snap.weather.dirDeg + 180}deg)` }}>↑</span> {T.status.wind} {world.windDirDeg}° / {world.windKt}{snap.weather.gustKt! > world.windKt ? `G${snap.weather.gustKt}` : ""}kt · {T.status.crosswind(T.common.decimal(wind.crosswindKt))} · {world.temperatureC} °C{isWet(weatherAt(world.level, world.time).rain) ? ` · ${T.status.wet}` : ""} · {T.status.remaining(Math.max(0, Math.ceil(world.level.durationMin - snap.time / 60)))}</div>
     <div className="plan-compact">{/* Pilots decide their own order where nobody controls. */ world.idx.radio.service === "control" && <button className="plan-open" onClick={onPlan}>{T.status.plan} <b>{snap.runwayPlan.length || "＋"}</b></button>}{snap.runwayPlan.slice(0, 2).map((entry) => <button key={entry.aircraftId} onClick={() => onPick(entry.aircraftId)}>{entry.position}. {entry.callsign} <span>{entry.kind === "arr" ? "↙" : "↗"}{entry.committed ? ` ${T.status.cleared}` : ""}</span></button>)}{world.level.seed && <span className="seed-label" title={T.status.seedTitle(world.level.seed)}>{T.status.seed} {world.level.seed}</span>}</div>
-    {inbound.length > 0 && <div className="arrival-sequence"><span>{T.status.inbound}</span>{inbound.map(({ ac, eta }, i) => <button key={ac.id} onClick={() => onPick(ac.id)}><b>{i + 1}</b> {ac.callsign} <em>{Math.floor(eta! / 60)}:{String(Math.floor(eta! % 60)).padStart(2, "0")}</em></button>)}</div>}
+    {!listed && inbound.length > 0 && <div className="arrival-sequence"><span>{T.status.inbound}</span>{inbound.map(({ ac, eta }, i) => <button key={ac.id} onClick={() => onPick(ac.id)}><b>{i + 1}</b> {ac.callsign} <em>{Math.floor(eta! / 60)}:{String(Math.floor(eta! % 60)).padStart(2, "0")}</em></button>)}</div>}
     <OperationBoard world={world} snap={snap} onInspect={onInspect} readOnly={readOnly} focusToken={focusToken} />
     {predictions.slice(0, 1).map((p) => <button key={p.a + p.b} className="prediction-warning" onClick={() => onPick(p.a)}>{T.status.conflict(Math.ceil(p.inSec))}</button>)}
     {snap.alerts.slice(-1).map((alert) => <div key={alert.id} className={`event ${alert.tone}`} role="status">{alert.text}</div>)}

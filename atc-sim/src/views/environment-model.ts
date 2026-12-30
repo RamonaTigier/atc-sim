@@ -1,29 +1,21 @@
 import * as THREE from "three";
+import { Windsock } from "./windsock";
+import type { AirportDef } from "../sim/types";
 import type { World } from "../sim/world";
 import { inspectionVehiclePose } from "../sim/operations";
 
 /** Small animated scene cues; their positions are derived from fixed simulation time. */
 export class EnvironmentModel {
   readonly root = new THREE.Group();
-  private sock = new THREE.Group();
+  private readonly windsock: Windsock;
   private closure = new THREE.Group();
   private vehicle = new THREE.Group();
   private beacon: THREE.Mesh;
 
-  constructor(windsock?: { x: number; y: number }) {
-    // The large sock of the main airport stands 13 m high, one at a small field about half of that.
-    const at = windsock ?? { x: 1050, y: -100 }, size = windsock ? .5 : 1;
-    const steel = new THREE.MeshStandardMaterial({ color: 0xc4ced0, roughness: .55, metalness: .55 });
+  constructor(airport?: AirportDef) {
+    this.windsock = new Windsock(airport);
     const orange = new THREE.MeshStandardMaterial({ color: 0xf16c32, roughness: .85 });
-    const white = new THREE.MeshStandardMaterial({ color: 0xf4eee0, roughness: .85 });
     const yellow = new THREE.MeshBasicMaterial({ color: 0xffcb4e });
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.24, .3, 13, 8), steel); pole.position.set(at.x, 6.5 * size, -at.y); pole.scale.setScalar(size);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, 2, 8), steel); arm.rotation.z = Math.PI / 2; arm.position.set(at.x, 13 * size, -at.y); arm.scale.setScalar(size);
-    this.sock.position.set(at.x, 13 * size, -at.y); this.sock.scale.setScalar(size);
-    for (let i = 0; i < 5; i++) {
-      const segment = new THREE.Mesh(new THREE.CylinderGeometry(.88 - i * .14, 1.02 - i * .14, 2, 10, 1, true), i % 2 ? white : orange);
-      segment.rotation.z = -Math.PI / 2; segment.position.x = 1 + i * 2; this.sock.add(segment);
-    }
     for (const x of [-1120, 1120]) for (const angle of [-Math.PI / 4, Math.PI / 4]) {
       const bar = new THREE.Mesh(new THREE.BoxGeometry(20, .15, 2.5), yellow); bar.position.set(x, .45, 0); bar.rotation.y = angle; this.closure.add(bar);
     }
@@ -35,12 +27,11 @@ export class EnvironmentModel {
     this.beacon = new THREE.Mesh(new THREE.BoxGeometry(.7, .25, .6), yellow); this.beacon.position.set(.6, 3.1, 0);
     this.vehicle.add(body, cab, wheels, this.beacon);
     this.closure.visible = this.vehicle.visible = false;
-    this.root.add(pole, arm, this.sock, this.closure, this.vehicle);
+    this.root.add(this.windsock.root, this.closure, this.vehicle);
   }
 
   update(world: World): void {
-    const wave = Math.sin(world.time * 2.6) * .03 * Math.min(2, world.windKt / 12);
-    this.sock.rotation.set(0, (90 - (world.windDirDeg + 180)) * Math.PI / 180 + wave, -Math.max(.02, .38 - world.windKt / 65));
+    this.windsock.update(world.windDirDeg, world.windKt, world.time);
     const inspection = world.operations.snapshot().find((event) => event.kind === "inspection" && event.stage === "active");
     this.closure.visible = this.vehicle.visible = !!inspection;
     if (inspection) {

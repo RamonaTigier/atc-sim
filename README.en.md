@@ -109,7 +109,8 @@ The profile holds what no map knows: taxi directions, stands, arrival and depart
 | G | While following: camera turns along or not |
 | H | Help |
 | Options → Keyboard | Change every key, choose QWERTZ, QWERTY or AZERTY |
-| V | Focus view (larger 3D picture, requests and clearances stay visible) |
+| V | Step through the monitors: all, ground, radar, traffic, none |
+| R | Show or hide the radio |
 | Wheel / drag | Zoom / orbit |
 
 ## Architecture

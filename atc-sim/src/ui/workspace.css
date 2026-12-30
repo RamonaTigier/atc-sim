@@ -1,0 +1,119 @@
+/* The workspace since 0.3.8: monitors on the left, radio over the picture, weather in one row, and the board of flight strips on the right. Loaded last. */
+/* Heights the radio window and everything above it have to agree on */
+.app { --radio-height:min(calc(190px*var(--text-scale)),27vh); --radio-bottom:calc(var(--foot) + 38px); --foot:calc(66px + 46px*var(--text-scale)); }.app.has-selection,.app.review-mode { --radio-bottom:calc(var(--command-height,196px) + 62px); }
+:root { --board-width:min(calc(var(--side-width)*1.5),36vw); --switch-height:calc(68px*min(var(--text-scale),1.3)); }
+
+/* Picture between the monitors and the board */
+@media(min-width:761px) {
+  .in-session .stage,.in-session .labels { right:calc(var(--board-width) + 24px); }
+
+  .in-session:not(.has-selection):not(.review-mode) :is(.stage,.labels) { bottom:var(--foot); }
+  .in-session .session-main>.shift-goals { right:calc(var(--board-width) + 24px); bottom:calc(22px + 24px*var(--text-scale)); }
+  .in-session .hint { left:calc((100vw + var(--side-width) - var(--board-width))/2); max-width:calc(100vw - var(--side-width) - var(--board-width) - 60px); }
+
+  .focus-mode .stage,.focus-mode .labels { left:12px; }
+
+  .focus-mode .session-main>.shift-goals { left:12px; }
+  .focus-mode .hint { left:calc((100vw - var(--board-width))/2); }
+  .flights { width:var(--board-width); height:calc(100vh - var(--bar-height) - 40px); }
+  .has-selection .flights,.review-mode .flights { height:calc(100vh - var(--bar-height) - var(--command-height,196px) - 36px); }
+  .workspace-window.floating>.flights { height:100%; }
+}
+
+/* Weather row and notices. They stand below and beside each other, so nothing can cover anything. */
+.scene-top { position:absolute; z-index:3; top:calc(var(--bar-height) + 24px); left:calc(var(--side-width) + 37px); right:calc(var(--board-width) + 37px); display:flex; flex-direction:column; gap:7px; pointer-events:none; }
+/* Caption, weather, notices, note and the pause banner are one column. */
+.in-session .scene-top .scene-caption { position:static; width:fit-content; max-width:100%; box-sizing:border-box; flex:none; flex-wrap:wrap; }.in-session .scene-top .pause-banner { position:static; transform:none; flex:none; align-self:flex-start; max-width:100%; box-sizing:border-box; pointer-events:auto; }.scene-top .pause-banner span { min-width:0; }
+/* The note ends above the radio and scrolls if it has to. */
+.scene-top { bottom:calc(var(--radio-bottom) + 34px + 18px*var(--text-scale)); }.radio-open .scene-top { bottom:calc(var(--radio-bottom) + var(--radio-height) + 10px); }
+.focus-mode .scene-top { left:26px; }
+.environment-bar { display:flex; flex-wrap:wrap; gap:1px; width:fit-content; max-width:100%; overflow:hidden; border:1px solid var(--border); border-radius:6px; background:color-mix(in srgb,var(--sidebar) 95%,transparent); pointer-events:auto; }
+.env-field { flex:none; display:grid; align-content:center; gap:2px; padding:5px 8px; border-right:1px solid var(--border); }.env-field:last-child { border-right:0; }
+.env-field span { color:var(--muted); font-size:calc(9px*var(--text-scale)); line-height:1.2; white-space:nowrap; }
+.env-field b,.env-field b.weather { display:block; width:auto; margin:0; padding:0; border:0; background:none; color:var(--text); font:500 calc(12px*var(--text-scale))/1.25 ui-monospace,Consolas,monospace; white-space:nowrap; }
+.env-wind { grid-template-columns:auto auto; column-gap:8px; }.env-wind .wind-rose { grid-row:1 / span 2; width:calc(32px*var(--text-scale)); height:calc(32px*var(--text-scale)); }
+.wind-rose { fill:none; stroke:var(--muted); stroke-width:1.2; }.wind-rose .ticks { stroke:var(--text); stroke-width:1.6; }.wind-rose .runway { stroke:var(--strong); stroke-width:4.5; }.wind-rose .arrow { stroke:var(--accent); stroke-width:2.8; }.wind-rose .tip { fill:var(--accent); stroke:none; }
+.scene-notices { flex:1 1 0; min-height:0; display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+.in-session .scene-notices .operations { position:static; flex:0 1 auto; min-width:0; }.scene-notices .ppr-note:first-child { margin-left:auto; }
+.operations .operation-board { flex-basis:min(100%,460px); }
+
+/* Three monitors and the button that brings them all back */
+.monitor-switch { position:absolute; z-index:6; left:12px; top:calc(var(--bar-height) + 12px); box-sizing:border-box; width:var(--side-width); height:var(--switch-height); display:grid; grid-template-rows:1fr 1fr; gap:5px; padding:5px; border:1px solid var(--border); border-radius:8px; background:var(--panel); }
+.monitor-switch>div { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; }.monitor-switch button { min-height:24px; padding:2px 6px; font-size:calc(11px*var(--text-scale)); white-space:nowrap; }.monitor-switch button.on { text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:3px; }
+.focus-mode .monitor-switch { top:auto; left:26px; bottom:130px; width:max(calc(224px*var(--text-scale)),200px); background:color-mix(in srgb,var(--sidebar) 95%,transparent); }
+.focus-mode.has-selection .monitor-switch,.focus-mode.review-mode .monitor-switch { bottom:calc(var(--command-height,196px) + 40px); }
+.in-session .workbench { top:calc(var(--bar-height) + var(--switch-height) + 20px); }
+/* With large text not everything fits below each other. Then the column scrolls instead of running into the strip. */
+@media(min-width:761px) { .workbench { overflow:hidden auto; pointer-events:auto; }.scene-notices .operations { max-height:100%; overflow:hidden auto; } }
+/* Large text: the banner keeps its word and its button, and the note never grows out of its place. */
+:root:is([data-text="130"],[data-text="150"]) .scene-top .pause-banner span { display:none; }
+.scene-notices { overflow:hidden; }
+.focus-mode .workbench { display:none; }
+
+.traffic { display:flex; flex-direction:column; flex:1 1 0 !important; min-height:96px; pointer-events:auto; }.traffic-body { flex:1; min-height:0; overflow:auto; padding:8px; }
+.traffic .operations { position:static; display:flex; flex-wrap:wrap; gap:6px; pointer-events:auto; }.traffic .operations>* { flex:1 1 100%; max-width:100%; white-space:normal; box-sizing:border-box; }.traffic .operations .sight-status { flex-wrap:wrap; gap:3px 8px; }.traffic .plan-compact { flex-wrap:wrap; }
+.traffic section h3 { margin:11px 0 3px; color:var(--muted); font-size:calc(10px*var(--text-scale)); font-weight:500; }.traffic section p { margin:0; color:var(--muted); font-size:calc(10px*var(--text-scale)); }.traffic .operation-body p { color:var(--text); }
+.traffic-row { display:grid; grid-template-columns:calc(58px*var(--text-scale)) minmax(0,1fr) auto; align-items:center; gap:7px; box-sizing:border-box; width:100%; min-height:24px; padding:3px 6px; border:0; border-radius:4px; background:transparent; color:var(--text); font-size:calc(10px*var(--text-scale)); text-align:left; }
+.traffic-row b { font:600 calc(11px*var(--text-scale)) ui-monospace,Consolas,monospace; white-space:nowrap; }.traffic-row span { overflow:hidden; color:var(--muted); text-overflow:ellipsis; white-space:nowrap; }.traffic-row em { font:calc(10px*var(--text-scale)) ui-monospace,Consolas,monospace; }.traffic-row.sel { background:var(--select); }.traffic-row.sel span { color:var(--text); }.traffic-row.later b,.traffic-row.later em { color:var(--muted); font-weight:400; }
+
+/* The radio lies over the picture, bottom right, with room for source labels below it. */
+@media(min-width:761px) {
+  .workspace-window:not(.floating)>.radio { position:absolute; z-index:5; right:calc(var(--board-width) + 37px); bottom:var(--radio-bottom); width:min(310px,calc(100vw - var(--side-width) - var(--board-width) - 74px)); height:var(--radio-height); background:color-mix(in srgb,var(--panel) 95%,transparent); }
+}
+@media(min-width:1600px) { .workspace-window:not(.floating)>.radio { width:min(380px,calc(100vw - var(--side-width) - var(--board-width) - 74px)); } }
+.radio .panel-title { flex-shrink:0; }.radio-fold { min-width:24px; min-height:24px; margin-left:auto; }.radio .radio-stations { margin-left:auto; }.radio .radio-stations+.radio-fold { margin-left:4px; }
+.radio-chip { position:absolute; z-index:5; right:calc(var(--board-width) + 37px); bottom:var(--radio-bottom); min-height:30px; padding:5px 12px; background:var(--panel); border-color:var(--strong); }
+
+/* The board: short weather line, tabs, two columns with two bays each, notes */
+.board-atis { display:flex; flex-wrap:wrap; gap:1px 9px; padding:5px 10px; border-bottom:1px solid var(--border); font:calc(10px*var(--text-scale))/1.45 ui-monospace,Consolas,monospace; color:var(--text); flex-shrink:0; }.board-atis b { color:var(--accent); font-weight:600; }
+.flights .panel-title { height:auto; min-height:34px; gap:12px; }.flights .seat-tabs { flex:0 1 auto; min-width:0; padding:3px 0; border:0; gap:4px; overflow:hidden; }.flights .seat-tabs button { flex:none; min-height:24px; padding:2px 7px; border:1px solid var(--border); color:var(--text); }.flights .seat-tabs button.on { border-color:var(--accent); color:var(--accent); }
+.flights .dispatch-summary { display:flex; align-items:center; gap:10px; padding:5px 10px; }.flights .dispatch-summary p { display:none; }.flights .dispatch-summary>div { flex:none; }.next-decision strong { white-space:nowrap; }.flights .next-decision { flex:1; min-width:0; min-height:24px; margin:0; }
+.flights .flight-rows { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; flex:1 1 0; min-height:0; padding:6px; overflow:hidden; background:var(--window); }
+.bay-column { display:flex; flex-direction:column; gap:6px; min-height:0; }.bay { display:flex; flex-direction:column; flex:1 1 auto; min-height:calc(56px*var(--text-scale)); border:1px solid var(--border); border-radius:6px; background:var(--sidebar); overflow:hidden; }
+.bay h3 { display:flex; justify-content:space-between; flex-shrink:0; margin:0; padding:4px 8px; color:var(--text); background:var(--raised); font-size:calc(10px*var(--text-scale)); font-weight:600; }.bay h3 span { color:var(--muted); font-weight:400; }
+.bay-strips { flex:1 1 0; min-height:0; overflow-y:auto; overflow-x:hidden; }
+/* One strip. Every line has its own place and is cut off rather than wrapped, so all are equally high and nothing lies on anything else. */
+.flight-rows .row { position:relative; display:grid; grid-template-columns:calc(21px*var(--text-scale)) minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; gap:0 6px; box-sizing:border-box; height:calc(122px*var(--text-scale)); padding:4px 5px 8px 4px; border-bottom:1px solid var(--border); cursor:pointer; overflow:hidden; }
+.flight-rows .row .state-bar { grid-row:1 / span 2; align-self:stretch; min-height:0; max-height:100%; overflow:hidden; }
+.row-pick { display:flex; flex-direction:column; justify-content:space-between; min-width:0; min-height:0; padding:0; border:0; border-radius:3px; background:none !important; text-align:left; }
+.row-line { display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0; color:var(--muted); font-size:calc(10px*var(--text-scale)); line-height:1.3; white-space:nowrap; }.row-line>:first-child { overflow:hidden; text-overflow:ellipsis; }.row-line>:last-child { flex:none; }
+.row-line :is(.sq,.od,.rwy,.via,.alt,.rt) { font-family:ui-monospace,Consolas,monospace; font-size:calc(10px*var(--text-scale)); color:var(--text); text-align:left; }
+.row-head { justify-content:flex-start; }.row-head .aircraft-sign { width:calc(20px*var(--text-scale)); height:calc(20px*var(--text-scale)); overflow:visible; flex:none; }.flight-rows .row .cs { flex:1 1 auto; overflow:hidden; text-overflow:ellipsis; font-size:calc(13px*var(--text-scale)); font-weight:600; }.row-head .noise-sign { margin:0; }
+.flight-rows .row .ph { color:var(--text); font-size:calc(10px*var(--text-scale)); }.flight-rows .row .ty { font-size:calc(10px*var(--text-scale)); }
+.row-next,.flight-rows .row .row-action { grid-column:2; box-sizing:border-box; height:calc(24px*var(--text-scale)); min-width:0; margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.row-next { padding:0 6px; color:var(--on-accent); background:var(--accent); border-color:var(--accent); font-size:calc(10px*var(--text-scale)); font-weight:600; }.row-next:hover { color:var(--on-accent); background:color-mix(in srgb,var(--accent) 85%,var(--text)); }.flight-rows .row .row-action { line-height:calc(24px*var(--text-scale)); font-size:calc(10px*var(--text-scale)); }
+.board-notes { display:flex; align-items:flex-start; gap:8px; flex-shrink:0; padding:6px 10px; border-top:1px solid var(--border); font-size:calc(10px*var(--text-scale)); color:var(--muted); }.board-notes textarea { flex:1; min-width:0; box-sizing:border-box; padding:4px 6px; resize:none; color:var(--text); background:var(--window); border:1px solid var(--strong); border-radius:4px; font:calc(11px*var(--text-scale))/1.35 system-ui,sans-serif; }
+.flights .schedule { padding-bottom:4px; }.flights .schedule .group-label { padding:5px 10px 2px; }.flights .schedule-row { padding:1px 10px; }
+
+/* Time left to answer, always at the bottom edge. It shrinks to the left. */
+.answer-bar { position:absolute; left:0; right:0; bottom:0; display:block; height:4px; background:transparent; }.answer-bar[role] { background:color-mix(in srgb,var(--border) 70%,transparent); }.answer-bar i { display:block; height:100%; background:var(--ok); }.answer-bar.soon i { background:var(--caution); }.answer-bar.urgent i { background:var(--danger); }.answer-bar.over { background:var(--danger); }
+/* On and off once a second at most */
+:root:not([data-motion="reduced"]) .answer-bar.urgent:not(.over) i { animation:answer-blink 1.2s steps(1) infinite; }@keyframes answer-blink { 0%,60% { opacity:1; } 61%,100% { opacity:.25; } }
+.strip>.answer-bar { height:5px; border-radius:0 0 8px 8px; overflow:hidden; }.answer-left { font:600 calc(11px*var(--text-scale)) ui-monospace,Consolas,monospace; }.strip-head .answer-left { color:var(--text); }.strip-head .answer-left.urgent { color:var(--danger); }.strip-head .answer-left.soon { color:var(--caution); }
+
+/* The note: top right in the picture, written by hand. Caveat, SIL Open Font License 1.1, see src/fonts/caveat/OFL.txt. */
+@font-face { font-family:Caveat; src:url("../fonts/caveat/caveat-latin-400-normal.woff2") format("woff2"); font-weight:400; font-display:swap; }
+@font-face { font-family:Caveat; src:url("../fonts/caveat/caveat-latin-700-normal.woff2") format("woff2"); font-weight:700; font-display:swap; }
+.scene-notices .ppr-note,.focus-mode .scene-notices .ppr-note { position:relative; top:auto; left:auto; flex:none; width:calc(212px*min(var(--text-scale),1.25)); margin-top:8px; pointer-events:auto; font-family:Caveat,"Segoe Print","Bradley Hand",cursive; font-size:calc(15px*var(--text-scale)); line-height:1.2; }
+.scene-notices .ppr-note.folded { width:calc(132px*min(var(--text-scale),1.25)); min-width:0; }
+.ppr-note .ppr-title { font-family:inherit; }.ppr-title b { font-size:calc(20px*var(--text-scale)); font-weight:700; line-height:1; }
+.ppr-note .ppr-list li { font:700 calc(19px*var(--text-scale))/1.15 Caveat,"Segoe Print",cursive; }.ppr-note .ppr-list small { font:400 calc(15px*var(--text-scale)) Caveat,"Segoe Print",cursive; }
+.ppr-note .ppr-body dt { font-size:calc(14.5px*var(--text-scale)); line-height:1.1; }.ppr-note .ppr-body dd { margin-bottom:5px; font:700 calc(17px*var(--text-scale))/1.1 Caveat,"Segoe Print",cursive; }
+.scene-notices .ppr-note { display:flex; flex-direction:column; max-height:calc(100% - 8px); box-sizing:border-box; }.ppr-note .ppr-title { flex:none; }.ppr-note .ppr-body { flex:0 1 auto; min-height:0; max-height:none; }
+
+/* On low screens the maps give way, so that the traffic list keeps room for a few lines. */
+@media(min-width:761px) and (max-height:800px) {
+  .app { --radio-height:130px; }.workbench .ground-svg { height:88px; }.workbench .radar svg { height:122px; }.workbench.with-selection .ground-svg { height:66px; }.workbench.with-selection .radar svg { height:96px; }
+  .board-notes { padding:4px 10px; }.board-notes textarea { height:26px; }.flights .dispatch-summary { padding:3px 10px; }.board-atis { padding:3px 10px; }.flights .flight-rows { padding:4px; gap:4px; }.bay-column { gap:4px; }.bay h3 { padding:2px 8px; }.flight-rows .row { height:calc(114px*var(--text-scale)); }
+}
+@media(max-width:1100px) and (min-width:761px) { .in-session .env-clouds,.in-session .env-sun { display:none; } }
+@media(max-width:760px) {
+  .monitor-switch,.radio-chip { display:none; }
+  .scene-top,.focus-mode .scene-top { left:24px; right:24px; top:calc(var(--bar-height) + 21px); }
+  .env-field { padding:3px 6px; }.env-field b,.env-field b.weather { display:block; font-size:calc(10.5px*var(--text-scale)); }.env-temperature,.env-clouds,.env-sun,.env-rest { display:none; }.env-wind .wind-rose { width:24px; height:24px; }
+  .mobile-navigation { gap:4px; }.mobile-navigation button { min-width:0; padding:5px 2px; font-size:calc(10.5px*var(--text-scale)); }
+  .in-session .workbench,.focus-mode .workbench { top:calc(var(--bar-height) + 12px); }.scene-top,.radio-open .scene-top { bottom:200px; }.has-selection .scene-top,.has-selection.radio-open .scene-top { bottom:calc(var(--command-height,230px) + 80px); }.hint .hint-keys,.scene-top .pause-banner span { display:none; }.workbench .panel,.radio,.flights { background:var(--panel); }.compact-traffic .workbench { display:block; }.compact-traffic .workspace-window[data-window="traffic"] { display:block; }.workbench .traffic { max-height:300px; }
+  .radio { position:absolute; z-index:14; top:calc(var(--bar-height) + 12px); left:12px; right:12px; height:240px; }.radio-body { font-size:calc(11px*var(--text-scale)); }
+  .flights { max-height:min(420px,calc(100vh - var(--bar-height) - 190px)) !important; height:420px; }.has-selection .flights { max-height:min(420px,calc(100vh - var(--bar-height) - var(--command-height,230px) - 90px)) !important; }
+  .flights .flight-rows { overflow-y:auto; align-content:start; }.bay-strips { flex:none; overflow:visible; }.bay-column { min-height:min-content; }.board-notes textarea { height:32px; }
+}

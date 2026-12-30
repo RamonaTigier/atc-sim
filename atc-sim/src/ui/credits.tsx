@@ -14,6 +14,6 @@ export function CreditsScreen({ onClose }: { onClose: () => void }) {
     {CREDITS.map((group) => <section key={group.id} className="option"><h3>{words.group[group.id]}</h3><ul className="credit-list">{group.items.map((item) => <li key={item.id}>
       <b>{item.url ? <Link href={item.url}>{item.name}</Link> : item.name}</b><em>{item.license ? <>{words.license} <Link href={item.license.url}>{item.license.name}</Link></> : words.terms[item.id as keyof typeof words.terms]}</em><p>{words.text[item.id]}</p></li>)}</ul></section>)}
     <p className="credits-note credits-invented">{words.invented}</p>
-    <p className="credits-note">{words.note}{BUILT && <> {words.files} <Link href="LICENSE.txt">LICENSE.txt</Link>, <Link href="THIRD-PARTY-LICENSES.md">THIRD-PARTY-LICENSES.md</Link></>}</p>
+    <p className="credits-note">{words.note}{BUILT && <> {words.files} <Link href="LICENSE.txt">LICENSE.txt</Link>, <Link href="THIRD-PARTY-LICENSES.md">THIRD-PARTY-LICENSES.md</Link>, <Link href="CAVEAT-OFL.txt">CAVEAT-OFL.txt</Link></>}</p>
   </div></div>;
 }

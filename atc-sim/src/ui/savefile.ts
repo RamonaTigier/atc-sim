@@ -11,7 +11,7 @@ export const FILE_FORMAT = 1, MAX_FILE_BYTES = 20_000_000;
 const MARK = "final-vector-save";
 
 const SAVES = "final-vector.saves.v1", RECORDS = "final-vector.records.v2", WINDOW = "final-vector.window.v1.";
-const OPTIONS = ["language", "sound.v1", "quality", "safety", "radio", "scenario", "focus", "surroundings", "keys", "access", "turn"].map((name) => `final-vector.${name}`);
+const OPTIONS = ["language", "sound.v1", "quality", "safety", "radio", "scenario", "focus", "surroundings", "keys", "access", "turn", "monitors", "notes"].map((name) => `final-vector.${name}`);
 /** Everything else stays where it is: map data is loaded again, pauses after server errors belong to one browser. */
 export const belongsInFile = (key: string): boolean => key === SAVES || key === RECORDS || OPTIONS.includes(key) || key.startsWith(WINDOW);
 

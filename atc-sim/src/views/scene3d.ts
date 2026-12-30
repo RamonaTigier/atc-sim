@@ -32,6 +32,8 @@ export function gazeAt(eye: { x: number; y: number; z: number }, point: { x: num
   return { yaw: Math.atan2(-x, -z), pitch: Math.atan2(y, Math.hypot(x, z)) };
 }
 
+/** Time of the picture: the simulation shows its last step as `ahead` goes from 0 to 1. */
+export const pictureTime = (time: number, ahead: number): number => time - TICK + ahead * TICK;
 /** How fast the chase camera may swing around, in degrees per second */
 const SWING_DEG = 38, SWING_SEC = .9;
 /**
@@ -71,6 +73,9 @@ export class Scene3D {
   private labels: HTMLDivElement;
   private labelEls = new Map<string, HTMLDivElement>();
   private labelOffsets = new Map<string, number>();
+  /** Lines from the labels to the aircraft. They have a layer of their own below all labels, so none runs across a text. */
+  private readonly leaders = document.createElement("div");
+  private leaderEls = new Map<string, HTMLElement>();
   private meshes = new Map<string, THREE.Group>();
   private view: ViewMode = "tower";
   private followId: string | null = null;
@@ -78,6 +83,8 @@ export class Scene3D {
   /** Chase view turns with the aircraft */
   turning = true;
   private courseAt = 0;
+  /** Seconds of real time in which the picture has not moved on */
+  private still = 0;
   private course = 0;
   private world: World;
   private disposed = false;
@@ -133,9 +140,9 @@ export class Scene3D {
     this.el = el;
     this.world = world;
     this.onSelect = onSelect;
-    this.labels = labelsEl;
+    this.labels = labelsEl; this.leaders.className = "leaders"; this.labels.prepend(this.leaders);
     this.shadows = opts.shadows !== false;
-    this.small = !!world.idx.def.scenery; this.environment = new EnvironmentModel(world.idx.def.scenery?.windsock);
+    this.small = !!world.idx.def.scenery; this.environment = new EnvironmentModel(world.idx.def);
     this.quality = opts.quality ?? "balanced";
     this.period = lightPeriod(world.level.startClockMin + world.time / 60);
 
@@ -402,7 +409,7 @@ export class Scene3D {
     // Loading, replays and jumps in time start afresh.
     if (!track || time < track.to.time || time - track.to.time > 1 || Math.hypot(now.x - track.to.x, now.y - track.to.y) > 150) { this.tracks.set(ac.id, { from: now, to: now, shown: now }); return now; }
     if (time > track.to.time) { track.from = track.to; track.to = now; }
-    const { from, to } = track, span = to.time - from.time, share = span > 0 ? THREE.MathUtils.clamp((time - TICK + ahead * TICK - from.time) / span, 0, 1) : 1, mix = (a: number, b: number) => a + (b - a) * share;
+    const { from, to } = track, span = to.time - from.time, share = span > 0 ? THREE.MathUtils.clamp((pictureTime(time, ahead) - from.time) / span, 0, 1) : 1, mix = (a: number, b: number) => a + (b - a) * share;
     return track.shown = { time, x: mix(from.x, to.x), y: mix(from.y, to.y), alt: mix(from.alt, to.alt), hdg: from.hdg + angleDiff(to.hdg, from.hdg) * share };
   }
   /** Where an aircraft is drawn at the moment */
@@ -478,8 +485,11 @@ export class Scene3D {
         this.camera.position.add(delta);
         // Swing around the aircraft by as much as it has turned. The angle and distance the player has chosen stay.
         // Counted in game time: at four times the speed a circling glider turns four times as fast, and the camera with it.
-        const passed = Math.max(Math.min(.1, dtReal), Math.min(.4, world.time - this.courseAt)); this.courseAt = world.time;
-        const course = swing(this.course, pose.hdg, passed, this.turning), turned = (this.course - course) * Math.PI / 180; this.course = this.turning ? course : pose.hdg;
+        // The simulation moves in tenths of a second, the picture in between. Only the time of the picture passes evenly.
+        const now = pictureTime(world.time, ahead); this.still = now === this.courseAt ? this.still + dtReal : 0;
+        // During a pause the camera finishes its turn in real time.
+        const passed = this.still > .5 ? Math.min(.1, dtReal) : now - this.courseAt; this.courseAt = now;
+        const course = swing(this.course, pose.hdg, THREE.MathUtils.clamp(passed, 0, 1), this.turning), turned = (this.course - course) * Math.PI / 180; this.course = this.turning ? course : pose.hdg;
         if (turned) this.camera.position.sub(p).applyAxisAngle(new THREE.Vector3(0, 1, 0), turned).add(p);
       }
     } else if (view === "follow" && !this.followId && this.lastFollowId) {
@@ -522,7 +532,7 @@ export class Scene3D {
     const h = this.el.clientHeight;
     const seen = new Set<string>();
 
-    const occupied: { x: number; y: number; width: number }[] = [];
+    const scale = Number(document.documentElement.dataset.text ?? 100) / 100, occupied: { x: number; y: number; width: number }[] = [];
     const conflicts = new Set(world.conflicts.flatMap((pair) => pair.split("|")));
     const aircraft = world.everyone().filter((ac) => ac.glider?.stage !== "queued").sort((a, b) => Number(b.id === selected) - Number(a.id === selected) || Number(conflicts.has(b.id)) - Number(conflicts.has(a.id)));
     for (const ac of aircraft) {
@@ -538,28 +548,30 @@ export class Scene3D {
         });
         this.labels.appendChild(el);
         this.labelEls.set(ac.id, el);
+        const line = document.createElement("i"); this.leaders.appendChild(line); this.leaderEls.set(ac.id, line);
       }
+      const leader = this.leaderEls.get(ac.id)!;
       // Tied to the drawn aircraft. The simulated one moves in ten steps a second, which would make the label shake.
       const pose = this.shown(ac); this.tmp.set(wx(pose.x), Math.max(0, pose.alt - world.idx.def.elevationM) + (ac.lengthM > 60 ? 18 : ac.lengthM < 15 ? 5 : 12), wz(pose.y));
       this.tmp.project(this.camera);
       if (this.tmp.z > 1 || this.tmp.z < -1 || this.tmp.x < -0.98 || this.tmp.x > 0.98 || this.tmp.y < -0.98 || this.tmp.y > 0.98) {
-        el.style.display = "none";
+        el.style.display = leader.style.display = "none";
         continue;
       }
-      const conflict = conflicts.has(ac.id), important = ac.id === selected || conflict, width = important ? 150 : 80;
+      const conflict = conflicts.has(ac.id), important = ac.id === selected || conflict, width = (important ? 150 : 80) * scale, tall = 26 * scale;
       const x = THREE.MathUtils.clamp(((this.tmp.x + 1) / 2) * w, width / 2 + 5, w - width / 2 - 5), anchorY = ((1 - this.tmp.y) / 2) * h;
       let y = anchorY, found = false;
-      for (const offset of [0, 28, 56]) {
+      for (const offset of [0, tall + 2, 2 * tall + 4]) {
         const candidate = anchorY - offset;
         if (candidate < 22 || candidate > h - 4) continue;
         // It only moves back down once there is clearly room, otherwise it would jump to and fro.
         const spare = offset < (this.labelOffsets.get(ac.id) ?? 0) ? 14 : 0;
-        if (occupied.some((box) => Math.abs(box.x - x) < (box.width + width) / 2 + 6 + spare && Math.abs(box.y - candidate) < 26 + spare)) continue;
+        if (occupied.some((box) => Math.abs(box.x - x) < (box.width + width) / 2 + 6 + spare && Math.abs(box.y - candidate) < tall + spare)) continue;
         y = candidate; found = true; this.labelOffsets.set(ac.id, offset); break;
       }
-      if (!found && !important) { el.style.display = "none"; continue; }
+      if (!found && !important) { el.style.display = leader.style.display = "none"; continue; }
       occupied.push({ x, y, width });
-      el.style.display = "flex"; el.style.setProperty("--leader-height", `${8 + Math.max(0, anchorY - y)}px`);
+      el.style.display = "flex"; leader.style.display = "block"; leader.style.height = `${8 + Math.max(0, anchorY - y)}px`; leader.style.transform = `translate(${x}px, ${y}px)`;
       el.style.transform = `translate(-50%, -100%) translate(${x}px, ${y}px)`;
       el.className = `ac-label ${ac.glider ? "glider" : ac.visitor ? "visitor" : ac.kind}${ac.id === selected ? " sel" : ""}${conflict ? " conflict" : ""}`;
       const cs = el.firstElementChild as HTMLElement;
@@ -572,7 +584,7 @@ export class Scene3D {
 
     for (const [id, el] of this.labelEls) {
       if (!seen.has(id)) {
-        el.remove(); this.labelOffsets.delete(id);
+        el.remove(); this.labelOffsets.delete(id); this.leaderEls.get(id)?.remove(); this.leaderEls.delete(id);
         this.labelEls.delete(id);
       }
     }
@@ -602,7 +614,7 @@ export class Scene3D {
     this.skyMap?.dispose(); this.forest?.dispose(); this.reflection?.dispose(); this.weather.dispose();
     materials.forEach((m) => m.dispose());
     this.labelEls.forEach((el) => el.remove());
-    this.labelEls.clear();
+    this.labelEls.clear(); this.leaders.remove(); this.leaderEls.clear();
     this.meshes.clear();
     this.renderer.dispose();
     this.renderer.forceContextLoss();

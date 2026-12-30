@@ -56,6 +56,7 @@ npm run weather:test # Aktuelles Wetter: Umrechnung, Code, Spielstand, 120 Schic
 npm run weather:ui:test # Laden, Ablehnen und Ausfall des Wetterdienstes im Browser, ohne Netz
 npm run strips:test  # Kennzeichen, Flugplatzsuche, Zustände der Flugstreifen, PPR-Zettel
 npm run strips:ui:test # Flugstreifen, Zettel und Flugplatzauswahl im Browser
+npm run layout:ui:test # Aufteilung des Fensters: Monitore, Funk, Kontrollstreifen, keine überlappenden Texte
 npm run menu:ui:test # Splashscreen, Hauptmenü, Offener Sektor, Optionen, Umgebung im Browser
 npm run savefile:test # Spielstanddatei: Prüfung, Schlüsselwechsel, Ersetzen, ZIP
 npm run savefile:ui:test # Herunterladen, Laden in einem anderen Browser, Fehlermeldungen
@@ -98,7 +99,8 @@ Deutsch ist voreingestellt, in den Optionen lässt sich Englisch wählen. Die Wa
 | Schutz | An: riskante Freigaben werden abgelehnt. Aus: Warnung, Freigabe möglich, echte Kollision oder Überschießen der Piste beendet die Schicht. Voreingestellt aus, die Wahl wird gespeichert |
 | 1 / 2 / 4 | Zeitraffer (1× = Echtzeit, 1 reale Sekunde = 1 Spielsekunde) |
 | A / S / D / F | Turm / Verfolgen / Von oben / Überblick (ganzer Flughafen). Beim Verfolgen schaltet G oder das Kästchen „Mitdrehen“ oben im Bild um, ob die Kamera mit dem Flugzeug dreht. Der Turm blickt zum ausgewählten Flugzeug und bleibt an ihm, ohne Auswahl zur Piste. Ziehen dreht den Kopf und löst den Blick, A holt ihn zurück, das Mausrad zoomt wie ein Fernglas |
-| V / Fokus | Vergrößert am Desktop das Flughafenbild. Anfragen rechts und Freigaben unten bleiben, Boden/Radar/Funk öffnest du bei Bedarf; die Wahl wird gespeichert |
+| V | Schaltet die Monitore links durch: alle, nur Boden, nur Radar, nur Traffic, keinen. Die drei Tasten daneben mischen frei, die Wahl wird gespeichert |
+| R | Blendet den Funk unten rechts über dem Bild ein und aus |
 | Tab | Flüge durchschalten |
 | Esc | Fenster schließen / Auswahl aufheben |
 | H | Hilfe |
@@ -125,7 +127,10 @@ Deutsch ist voreingestellt, in den Optionen lässt sich Englisch wählen. Die Wa
 - **Platzregeln, Hubschrauber, Springer**: Außerhalb der regulären Betriebszeit darf auf Schwarze Heide nur landen, wer angemeldet ist. Übungsflüge fragen nach Platzrunden, die der Lärmschutz zeitweise untersagt. Du entscheidest mit J oder K, das Spiel empfiehlt hier nichts. Es zählt die Uhrzeit der Anfrage. Hubschrauber fragen nur nach Wind und nutzen eine eigene Landestelle. Beim Fallschirmsprung legst du den Zeitpunkt fest: Danach startet einige Minuten niemand, Landen bleibt möglich.
 - **Schlechte Sicht**: An Plätzen mit Lotsen muss die Landefreigabe unter 5000 m Sicht 1 km vor der Piste stehen, unter 1500 m 2 km davor. Starts brauchen dann 3 oder 4 NM Abstand. Jets landen ab 600 m, Turboprops ab 1000 m, Kleinflugzeuge fliegen ab 1500 m. Reicht die Sicht nicht, empfiehlt das Spiel die Warteschleife und meldet die Besserung. Auf Schwarze Heide fragen Piloten, ob sich Warten lohnt: höchstens 15 Minuten, sonst Ausweichplatz. Regen verändert nur Bild und Ton.
 - **Flugstreifen** (`src/sim/strip-state.ts`, `src/ui/strip-signs.tsx`): Der Balken links zeigt mit Farbe und Zeichen, was ansteht, das Dringendste zuerst: Notfall, Gefahr, wartet auf Funk, verspätet, Anweisung läuft, Boarding, im Plan, erledigt. Bei mehreren wechselt er die Farben, bis du den Streifen anklickst. Daneben stehen das Piktogramm des Fluggeräts und, wo der Platz eine Regel dazu hat, das Lärmzeugnis. Die Hilfe erklärt alle Zeichen.
-- **PPR-Liste** (`src/sim/ppr-slip.ts`, `src/ui/ppr-note.tsx`): Notizzettel oben links im Bild mit Angemeldeten, Zeiten und Verboten. Gelandete sind durchgestrichen, zu Unrecht Abgelehnte rosa, ohne Genehmigung Erlaubte stehen rot darunter. Klick auf den Titel klappt ihn ein.
+- **Kontrollstreifen** (`src/ui/strip-board.tsx`, `src/sim/strip-bays.ts`, `src/sim/flight-plan.ts`): Vier Fächer nach Arbeitsstand, die Streifen wandern von selbst. Start- und Zielorte sucht das Spiel aus, keine Regel hängt daran.
+- **Antwortzeit** (`src/sim/answer-time.ts`, `src/ui/answer-bar.tsx`): Der Balken unter dem Streifen zählt, solange der nächste Schritt möglich ist. An Plätzen mit Lotsen kostet eine abgelaufene Frist einmal 5 Punkte, Übungen haben keine.
+- **Monitore** (`src/ui/monitors.ts`, `src/ui/traffic.tsx`, `src/ui/environment-bar.tsx`, `src/ui/workspace.css`): Boden, Radar und Traffic links, Funk über dem Bild, Wetter in einer Leiste.
+- **PPR-Liste** (`src/sim/ppr-slip.ts`, `src/ui/ppr-note.tsx`): Notizzettel oben rechts im Bild mit Angemeldeten, Zeiten und Verboten. Gelandete sind durchgestrichen, zu Unrecht Abgelehnte rosa, ohne Genehmigung Erlaubte stehen rot darunter. Klick auf den Titel klappt ihn ein.
 - **Kennzeichen** (`src/sim/registrations.ts`): frei erfunden, aber aufgebaut wie im Land des Platzes. Ein echtes Register ist nicht eingebaut.
 - **ATIS**: Wind, Piste, Sicht und Regen auf Band, abrufbar im Funkfenster. Ändert sich das Wetter, gibt es einen neuen Kennbuchstaben. Reine Information ohne Einfluss auf die Regeln.
 - **Funkstimmen**: Bei eingeschaltetem Ton sprechen Lotse und Crews die Sprüche, deine Stimme wählst du in den Optionen unter „Deine Stimme im Funk“ (mit Probe, je Sprache gespeichert). Jedes Flugzeug bekommt eine andere und behält sie, auch nach dem Laden. Sind zu wenige Stimmen da, teilen sich Flugzeuge eine in anderer Tonlage. Es spricht immer nur einer. Durchstarten, zurückgenommene Landefreigaben und „Position halten“ kommen zuerst dran, veraltete Sprüche fallen weg, bei 4× auch normale Rückmeldungen. Pause bricht ab und wiederholt den Spruch danach. Die Stimmen kommen aus Browser und Windows. Edge bietet neben den installierten auch Online-Stimmen an und schickt dafür den Text des Funkspruchs an Microsoft. Unter ▾ lassen sie sich abschalten, ohne Internet übernimmt eine installierte Stimme. Gibt es keine passende Stimme, bleiben die Signaltöne. Die Simulation wartet nie auf den Ton.
@@ -217,7 +222,7 @@ Betriebsereignisse: `npm run operations:ui:test -- http://localhost:5174`. Enth�
 
 Entscheidungen: `npm run decisions:ui:test -- http://localhost:5174`. Enthält Vergleich/Übernahme/Wiederholung in einer echten Schicht, Kosten der Wirbelschleppen zwischen schwer und leicht, offene und gesperrte Fälle, positive und negative Fenster, Seitenwindgrenze trotz positiver Reserve, aufgeklappte Rechnung in drei Größen und Übernahme am Handy. Der feste Vergleich schwer/leicht nutzt eine eigene, pausierte Testszene.
 
-Grafik und Fokus-Ansicht: `npm run visual:ui:test -- http://localhost:5174`. Enthält den tatsächlichen Bildanteil der Szene, erreichbare Werkzeuge und Freigaben, gespeicherte Ansicht, Wechsel auf schmale Bildschirme und Screenshots zu mehreren Tageszeiten. Nachtbilder stammen aus einer eigenen Lichtszene, es gibt noch keine Nachtschicht. Zeiten beim Software-Rendern sagen nichts über die Bildrate auf Zielgeräten aus.
+Grafik und Monitore: `npm run visual:ui:test -- http://localhost:5174`. Enthält den tatsächlichen Bildanteil der Szene, erreichbare Werkzeuge und Freigaben, gespeicherte Ansicht, Wechsel auf schmale Bildschirme und Screenshots zu mehreren Tageszeiten. Nachtbilder stammen aus einer eigenen Lichtszene, es gibt noch keine Nachtschicht. Zeiten beim Software-Rendern sagen nichts über die Bildrate auf Zielgeräten aus.
 
 Schwarze Heide: `npm run airfield:ui:test -- http://localhost:5174`. Prüft Startmenü in drei Größen, Quellenangabe, Turmblick und Übersicht auf 26 und 08 sowie das Handy-Layout.
 

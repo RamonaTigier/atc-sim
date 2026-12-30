@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync } from "node:fs";
+import puppeteer from "puppeteer-core";
+import { overlaps } from "./overlap.mjs";
+import { testBase as base } from "./test-base.mjs";
+
+/** Acceptance: texts and signs never overlap, in every window size, text size and choice of monitors. Also the board, the notes and the time to answer. */
+const executablePath = [process.env.CHROME_PATH, "C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].find((file) => file && existsSync(file));
+const browser = await puppeteer.launch({ executablePath, headless: true, args: ["--enable-unsafe-swiftshader", "--disable-gpu"] });
+const page = await browser.newPage(), errors = []; page.on("pageerror", (error) => errors.push(error.message)); page.on("console", (message) => { if (message.type() === "error" && !/Failed to load resource/.test(message.text())) errors.push(message.text()); });
+await page.setRequestInterception(true); page.on("request", (request) => void (/overpass/.test(request.url()) ? request.abort() : request.continue()));
+mkdirSync(".tmp", { recursive: true });
+const settle = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms)), wait = (selector) => page.waitForSelector(selector, { timeout: 25_000 }), shoot = (name) => page.screenshot({ path: `.tmp/layout-${name}.png` });
+const open = async (query, width, height, text = 100) => {
+  await page.setViewport({ width, height }); await page.goto(`${base}/?${query}&lite=1`); await wait(".flights");
+  await page.evaluate((text) => { document.documentElement.dataset.text = String(text); document.documentElement.style.setProperty("--text-scale", String(text / 100)); }, text); await settle(600);
+};
+const press = async (key) => { await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press(key); await settle(); };
+
+try {
+  let views = 0;
+  for (const level of ["morning-rush&fast=700", "heide-morning&fast=300", "heide-gliders&fast=200"]) for (const text of [100, 130, 150]) for (const [width, height] of [[1440, 900], [1280, 720], [1024, 768], [1920, 1080], [390, 844]]) {
+    const phone = width < 700; if (phone && text > 100) continue;
+    await open(`level=${level}&bot=1&paused=1`, width, height, text);
+    // With a selection, then every choice of monitors, then without the radio
+    for (const step of phone ? ["", "n"] : ["", "n", "v", "v", "v", "v", "v", "r"]) {
+      if (step) await press(step); const found = await overlaps(page, phone ? { behind: ".scene-top" } : {}); views++;
+      if (found.length) await shoot("failure"); assert.deepEqual(found, [], `${level} ${width}×${height}, Schrift ${text} %, nach „${step || "Start"}“`);
+    }
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nichts läuft aus dem Fenster");
+  }
+  console.log(`✓ Keine überlappenden Texte in ${views} Ansichten: fünf Fenstergrößen, drei Schriftgrößen, alle Monitore, mit und ohne Funk`);
+
+  await open("level=heide-morning&fast=300&bot=1&paused=1", 1440, 900);
+  const place = await page.evaluate(() => { const box = (selector) => document.querySelector(selector).getBoundingClientRect(), note = box(".ppr-note"), stage = box(".stage"); return { right: stage.right - note.right, half: note.left > stage.left + stage.width / 2, top: note.top - stage.top, font: getComputedStyle(document.querySelector(".ppr-list li")).fontFamily, loaded: document.fonts.check("17px Caveat") }; });
+  assert(place.half && place.right >= 0 && place.right < 40 && place.top < 160, `PPR-Liste oben rechts: ${JSON.stringify(place)}`); assert.match(place.font, /^Caveat/); assert(place.loaded);
+  // Only the label's own line may touch it. All lines lie on one layer below the labels.
+  assert(await page.evaluate(() => { const layer = document.querySelector(".labels .leaders"), labels = [...document.querySelectorAll(".labels .ac-label")]; return layer && labels.length > 0 && labels.every((label) => layer.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING) && !document.querySelector(".ac-label i.leader"); }), "Linien liegen unter den Namensschildern");
+  console.log("✓ PPR-Liste steht oben rechts in Handschrift, Linien liegen unter den Namensschildern");
+
+  await open("level=peak-flow&fast=600&bot=1&paused=1", 1440, 900);
+  const board = await page.evaluate(() => ({ bays: [...document.querySelectorAll(".bay")].map((el) => el.dataset.bay), fields: [...document.querySelectorAll(".flight-rows .row")].every((row) => ["cs", "ty", "sq", "od", "rwy", "via", "alt", "ph"].every((name) => row.querySelector(`.${name}`)?.textContent)), rows: document.querySelectorAll(".flight-rows .row").length, wide: document.querySelector(".flights").getBoundingClientRect().width, across: [...document.querySelectorAll(".flights,.flight-rows,.bay-strips")].every((el) => el.scrollWidth <= el.clientWidth + 1), atis: document.querySelector(".board-atis").textContent }));
+  assert.deepEqual([...board.bays].sort(), ["air", "runway", "stand", "taxi"]); assert(board.rows > 2 && board.fields && board.across && board.wide >= 330, JSON.stringify(board)); assert.match(board.atis, /\d{3}° \/ \d+.*hPa/);
+  await page.type(".board-notes textarea", "vr KST101 zuerst"); assert.equal((await page.$$('[data-monitor][aria-pressed="true"]')).length, 3, "Tippen löst keine Taste aus"); await page.reload(); await wait(".board-notes textarea"); assert.equal(await page.$eval(".board-notes textarea", (el) => el.value), "vr KST101 zuerst");
+  await open("level=morning-rush&bot=0&paused=1", 1440, 900); assert.equal(await page.$eval(".board-notes textarea", (el) => el.value), "", "eine andere Schicht beginnt mit leerem Feld");
+  console.log("✓ Kontrollstreifen: vier Fächer, alle Felder, nichts läuft quer, Notizen bleiben für die Schicht");
+
+  // The bar runs from right to left, changes its tone, and stands still during a pause
+  await open("level=peak-flow&bot=0&fast=170&paused=1", 1440, 900); const bar = () => page.evaluate(() => { const all = [...document.querySelectorAll(".row .answer-bar[role]")]; return all.map((el) => { const i = el.querySelector("i"), outer = el.getBoundingClientRect(), inner = i.getBoundingClientRect(), style = getComputedStyle(i); return { tone: el.className.replace("answer-bar", "").trim(), share: inner.width / outer.width, left: Math.abs(inner.left - outer.left) < 1, animation: style.animationName, sec: parseFloat(style.animationDuration), value: Number(el.getAttribute("aria-valuenow")) }; }); });
+  const first = await bar(); assert(first.length > 0 && first.every((item) => item.left)); await settle(1500); assert.deepEqual((await bar()).map((item) => item.share), first.map((item) => item.share), "in der Pause steht der Balken");
+  const tones = new Set(first.map((item) => item.tone)); let blinking = null; await press("4"); await page.evaluate(() => { const button = [...document.querySelectorAll(".topbar button")].find((el) => el.textContent === "4×"); button.click(); if (document.querySelector(".pause-banner button")) document.querySelector(".pause-banner button").click(); });
+  for (let i = 0; i < 240 && !(blinking && tones.has("soon")); i++) { await settle(300); for (const item of await bar()) { tones.add(item.tone); if (item.tone === "urgent") blinking = item; } }
+  assert(tones.has("good") && tones.has("soon") && blinking, [...tones].join()); assert.equal(blinking.animation, "answer-blink"); assert(blinking.sec >= 1, "höchstens einmal je Sekunde"); await shoot("answer");
+  await page.evaluate(() => { document.documentElement.dataset.motion = "reduced"; }); assert.equal(await page.evaluate(() => { const el = document.querySelector(".row .answer-bar[role]"); el.className = "answer-bar urgent"; return getComputedStyle(el.querySelector("i")).animationName; }), "none");
+  console.log("✓ Antwortbalken: grün, gelb, rot blinkend, steht in der Pause, ohne Blinken bei weniger Bewegung");
+  assert.deepEqual(errors, []); console.log("\nBrowsertest Aufteilung und Überlappungen bestanden");
+} finally { await browser.close(); }

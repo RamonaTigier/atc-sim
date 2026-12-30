@@ -109,7 +109,8 @@ Das Profil enthält, was keine Karte weiß: Rollrichtungen, Parkpositionen, An- 
 | G | Beim Verfolgen: Kamera dreht mit oder nicht |
 | H | Hilfe |
 | Optionen → Tastatur | Alle Tasten ändern, QWERTZ, QWERTY oder AZERTY wählen |
-| V | Fokus-Ansicht (größeres 3D-Bild, Anfragen und Freigaben bleiben sichtbar) |
+| V | Monitore durchschalten: alle, Boden, Radar, Traffic, keinen |
+| R | Funk ein- und ausblenden |
 | Mausrad / Ziehen | Zoomen (im Turm wie ein Fernglas) / Ansicht drehen |
 
 Das komplette Spiel, die Regeln der Befehlsleiste und die Testparameter stehen in [atc-sim/README.md](atc-sim/README.md).

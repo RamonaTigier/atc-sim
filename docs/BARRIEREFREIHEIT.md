@@ -24,6 +24,8 @@ Zu finden in den Optionen unter „Anzeige und Barrierefreiheit“ und auf jeder
 Regeln:
 
 - Flugstreifen: Die Farben (`strip-*`) stehen nie allein. Ein Rahmen (`strip-edge`) sorgt für den Kontrast, jedes Zeichen hat einen eigenen Umriss und einen Namen für Screenreader. Farbwechsel höchstens einmal je Sekunde, bei „weniger Bewegung“ gar nicht.
+- Antwortbalken: Die Länge zeigt die Restzeit, die Farbe wiederholt sie nur, die Zeit steht auch als Zahl im Streifen. Rot blinkt höchstens einmal je Sekunde, bei „weniger Bewegung“ gar nicht.
+- Texte und Zeichen dürfen sich nie überlappen. `npm run layout:ui:test` prüft das bei 100, 130 und 150 % Schrift in fünf Fenstergrößen.
 - Ein Zustand ist nie nur an der Farbe erkennbar. Konflikte haben auf dem Radar eine Raute und ⚠, die Auswahl einen Eckrahmen, gewählte Knöpfe sind unterstrichen oder umrandet.
 - Text braucht 4,5:1 auf jeder Fläche, bedeutsame Linien 3:1, im hohen Kontrast gilt 7:1.
 - Schriftgrößen immer als `calc(12px*var(--text-scale))`. Karten und Radar wachsen nur bis 115 %, sonst überdecken sich die Beschriftungen.

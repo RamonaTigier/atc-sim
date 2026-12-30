@@ -27,14 +27,19 @@ const LIGHT_LEAD_SEC = 5;
 const PULL = 8, LAUNCH_SPEED = 28, LIFT_OFF = 21, SHALLOW_DEG = 6, SHALLOW_SEC = 1.6, ROTATE_SEC = 6.5, FULL_CLIMB_DEG = 38;
 /** Share of the way to the winch at which the glider lets go */
 const RELEASE_AT = .8;
-const CABLE_FALL_SEC = 18, CABLE_RETURN_SEC = 60;
+/**
+ * How fast the cable comes down under its parachute, between 12 and 16 m/s in drop tests from 312 to 487 m (Cotswold Gliding Club,
+ * "The Prediction of Cable Drop Position After A Winch Launch Failure at Aston Down", 2018).
+ */
+export const CABLE_SINK = 13;
+const CABLE_RETURN_SEC = 60;
 /** A glider comes to the start only when its launch is near. Until then it stands aside, without a cable. */
 const LINE_UP_SEC = 180;
-/** Time until the tractor has driven up to a landed glider, and how it pulls */
-const FETCH_SEC = 45, COUPLE_SEC = 12, TOW_SPEED = 4, TOW_ACCEL = .8;
+/** Time until the tractor has driven up to a landed glider, and how it pulls: slowly enough for the helper who holds the wing */
+const FETCH_SEC = 45, COUPLE_SEC = 20, TOW_SPEED = 2.5, TOW_ACCEL = .8;
 /** From the wheel of the glider to the middle of the tractor. The tractor needs a wider circle than that, or the glider would fold up behind it. */
 export const TOW_LINK_M = 7;
-const TUG_RADIUS = 9, TUG_LOOK_M = 8, SETTLE_TURN = 10, SETTLE_SPEED = .8;
+const TUG_RADIUS = 9, TUG_LOOK_M = 8;
 /** Carrying the cable end to the glider and hooking it on */
 export const HOOK_SEC = 12;
 /** The row of waiting gliders behind the start, and the lanes the tractor uses. All seen from the start: along the launch direction, and away from the runway. */
@@ -59,7 +64,7 @@ export class GliderField {
   private readonly touchdown: Vec2;
   private winchReadyAt = -HOOK_SEC;
   private cableDownAt: number | null = null;
-  private releasedAt: { pos: Vec2; heightM: number; at: number } | null = null;
+  private releasedAt: { pos: Vec2; heightM: number; at: number; fallSec: number } | null = null;
 
   constructor(private readonly idx: AirportIndex, level: LevelDef) {
     const { glider } = idx.def; if (!glider) throw new Error(T.error.noGliders(idx.def.icao));
@@ -136,7 +141,7 @@ export class GliderField {
       const hooking = next.glider!.stage === "queued" ? (time - Math.max(next.glider!.since, this.winchReadyAt)) / HOOK_SEC : 1;
       return { from: this.winch, to: next.pos, heightM: .4, lying: true, glider: next, ...(hooking < 1 && { hooking }) };
     }
-    const left = clamp((this.cableDownAt - time) / CABLE_FALL_SEC, 0, 1), { pos, heightM } = this.releasedAt;
+    const left = clamp((this.cableDownAt - time) / this.releasedAt.fallSec, 0, 1), { pos, heightM } = this.releasedAt;
     return { from: this.winch, to: { x: this.winch.x + (pos.x - this.winch.x) * left, y: this.winch.y + (pos.y - this.winch.y) * left }, heightM: heightM * left };
   }
 
@@ -170,25 +175,29 @@ export class GliderField {
   /** Where the tractor stands in front of a glider before it pulls */
   static hitch(ac: Pick<Aircraft, "pos" | "hdg">): Vec2 { const step = fromBearing(ac.hdg, TOW_LINK_M); return { x: ac.pos.x + step.x, y: ac.pos.y + step.y }; }
 
-  /** The tractor steers along its way like any vehicle, the glider trails behind it. True when the glider stands at the end, facing the launch direction. */
+  /** The tractor steers along its way like any vehicle, the glider trails behind it. True when the glider stands at the end, facing the launch direction. It never moves without the tractor. */
   private tow(ac: Aircraft, dt: number): boolean {
-    const goal = ac.route!.points.at(-1)!, state = ac.glider!, from = { ...ac.pos }, tug = state.tug ??= this.couple(ac), end = tug.way.points.at(-1)!, left = dist(tug.pos, end); tug.last = { pos: { ...tug.pos }, hdg: tug.hdg };
-    if (left > .4) {
-      const off = angleDiff(bearing(tug.pos, tug.way.follow(tug.pos, TUG_LOOK_M).target), tug.hdg), wanted = Math.min(TOW_SPEED * (.55 + .45 * Math.cos(clamp(off, -90, 90) * Math.PI / 180)), .3 + Math.sqrt(TOW_ACCEL * left));
-      tug.speed = clamp(wanted, tug.speed - TOW_ACCEL * 2 * dt, tug.speed + TOW_ACCEL * dt); const most = tug.speed / TUG_RADIUS * 180 / Math.PI;
-      tug.hdg = norm360(tug.hdg + clamp(off * 1.2, -most, most) * dt); const step = fromBearing(tug.hdg, tug.speed * dt); tug.pos = { x: tug.pos.x + step.x, y: tug.pos.y + step.y };
-      if (dist(ac.pos, tug.pos) > TOW_LINK_M) { ac.hdg = bearing(ac.pos, tug.pos); const pull = fromBearing(ac.hdg, TOW_LINK_M); ac.pos = { x: tug.pos.x - pull.x, y: tug.pos.y - pull.y }; }
-      ac.gs = dist(from, ac.pos) / dt; return false;
+    const goal = ac.route!.points.at(-1)!, state = ac.glider!, from = { ...ac.pos }, tug = state.tug ??= this.couple(ac), end = { x: goal.x + this.dir.x * TOW_LINK_M, y: goal.y + this.dir.y * TOW_LINK_M }; tug.last = { pos: { ...tug.pos }, hdg: tug.hdg };
+    // Every way ends straight ahead, in the launch direction. There only what is left along that line counts.
+    const ahead = () => (end.x - tug.pos.x) * this.dir.x + (end.y - tug.pos.y) * this.dir.y, near = dist(tug.pos, end) < TOW_LINK_M, left = near ? Math.max(0, ahead()) : dist(tug.pos, end);
+    const off = angleDiff(bearing(tug.pos, tug.way.follow(tug.pos, TUG_LOOK_M).target), tug.hdg), wanted = Math.min(TOW_SPEED * (.55 + .45 * Math.cos(clamp(off, -90, 90) * Math.PI / 180)), .3 + Math.sqrt(TOW_ACCEL * left));
+    tug.speed = clamp(wanted, tug.speed - TOW_ACCEL * 2 * dt, tug.speed + TOW_ACCEL * dt); const most = tug.speed / TUG_RADIUS * 180 / Math.PI;
+    tug.hdg = norm360(tug.hdg + clamp(off * 1.2, -most, most) * dt); const step = fromBearing(tug.hdg, tug.speed * dt); tug.pos = { x: tug.pos.x + step.x, y: tug.pos.y + step.y };
+    if (dist(ac.pos, tug.pos) > TOW_LINK_M) { ac.hdg = bearing(ac.pos, tug.pos); const pull = fromBearing(ac.hdg, TOW_LINK_M); ac.pos = { x: tug.pos.x - pull.x, y: tug.pos.y - pull.y }; }
+    const atLaunch = dist(goal, this.launchPoint) < .5;
+    if (near && atLaunch) {
+      // The helper at the wing takes out the last centimetres while the glider is still rolling.
+      const share = Math.min(1, tug.speed * dt / Math.max(left, .001)), aside = ((ac.pos.x - goal.x) * this.out.x + (ac.pos.y - goal.y) * this.out.y) * share;
+      ac.pos = { x: ac.pos.x - this.out.x * aside, y: ac.pos.y - this.out.y * aside }; ac.hdg = norm360(ac.hdg + angleDiff(this.hdg, ac.hdg) * share);
     }
-    // Unhooked: the crew pushes it the last bit into place and straightens it.
-    tug.speed = 0; const rest = dist(ac.pos, goal), step = Math.min(1, SETTLE_SPEED * dt / Math.max(rest, .001)); ac.pos = { x: ac.pos.x + (goal.x - ac.pos.x) * step, y: ac.pos.y + (goal.y - ac.pos.y) * step };
-    ac.hdg = norm360(ac.hdg + clamp(angleDiff(this.hdg, ac.hdg), -SETTLE_TURN * dt, SETTLE_TURN * dt)); ac.gs = dist(from, ac.pos) / dt;
-    if (rest > .01 || Math.abs(angleDiff(this.hdg, ac.hdg)) > .1) return false;
-    ac.pos = { ...goal }; ac.hdg = this.hdg; ac.gs = 0; ac.route = null; state.tug = undefined; return true;
+    ac.gs = dist(from, ac.pos) / dt; if (!near || ahead() > .02) return false;
+    // At the start it is within centimetres of its place. In the row it stays where the tractor lets go.
+    if (atLaunch) { ac.pos = { ...goal }; ac.hdg = this.hdg; }
+    ac.gs = 0; ac.route = null; state.tug = undefined; return true;
   }
-  /** The tractor drives a rope length further than the glider has to go. */
+  /** The tractor drives a rope length further than the glider has to go. Its way leads on beyond that, so that it keeps steering along the line until it stops. */
   private couple(ac: Aircraft): NonNullable<GliderState["tug"]> {
-    const pos = GliderField.hitch(ac), goal = ac.route!.points.at(-1)!, on = fromBearing(this.hdg, TOW_LINK_M), way = makeRoute([pos, ...ac.route!.points.slice(1, -1), { x: goal.x + on.x, y: goal.y + on.y }]);
+    const pos = GliderField.hitch(ac), goal = ac.route!.points.at(-1)!, on = fromBearing(this.hdg, TOW_LINK_M + TUG_LOOK_M * 2), way = makeRoute([pos, ...ac.route!.points.slice(1, -1), { x: goal.x + on.x, y: goal.y + on.y }]);
     return { pos, hdg: ac.hdg, speed: 0, way, last: { pos: { ...pos }, hdg: ac.hdg } };
   }
 
@@ -197,7 +206,7 @@ export class GliderField {
     switch (state.stage) {
       case "queued": case "ready": {
         ac.phase = "parked"; if (ac.route) { if (t < COUPLE_SEC) ac.gs = 0; else if (this.tow(ac, dt)) state.since = env.time; return; }
-        ac.gs = 0; ac.hdg = this.hdg;
+        ac.gs = 0;
         // Only one tractor, and it keeps clear of a cable in the air.
         if (state.stage === "ready" || this.atStart(ac) || this.next() !== ac || !this.due(ac, env.time) || this.releasedAt || this.gliders.some((other) => ["towed", "ready", "cleared", "launch"].includes(other.glider!.stage))) return;
         // Straight out of the row, then onto the line of the cable, so it arrives facing the winch.
@@ -220,7 +229,7 @@ export class GliderField {
         ac.vs = speed * Math.sin(angle); ac.gs = speed; ac.pos = pos; ac.altM = Math.max(ground, ac.altM + ac.vs * dt); ac.hdg = this.hdg; if (up > 0) ac.phase = "departure";
         if (along < total) return;
         const height = ac.altM - ground;
-        this.releasedAt = { pos: { ...pos }, heightM: height, at: env.time }; this.cableDownAt = env.time + CABLE_FALL_SEC; this.winchReadyAt = this.cableDownAt + CABLE_RETURN_SEC;
+        const fallSec = height / CABLE_SINK; this.releasedAt = { pos: { ...pos }, heightM: height, at: env.time, fallSec }; this.cableDownAt = env.time + fallSec; this.winchReadyAt = this.cableDownAt + CABLE_RETURN_SEC;
         this.enter(ac, "soaring", env.time); ac.phase = "arrival"; return;
       }
       case "soaring": {

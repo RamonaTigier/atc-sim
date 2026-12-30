@@ -22,6 +22,12 @@ export function temperatureOf(level: LevelDef): number {
   return Math.round(mean + swing * warmth + rng.range(-6, 6) - (level.sky?.some((frame) => frame.rain > .2) ? 3 : 0));
 }
 
+/** Measured, or drawn for this shift: lower when it rains. Real weather without a reading has none. */
+export function pressureOf(level: LevelDef): number | null {
+  if (level.pressureHpa !== undefined) return level.pressureHpa; if (level.measuredAt !== undefined) return null;
+  return Math.round(1015 + sourceFor(level, "pressure").range(-12, 12) - (level.sky?.some((frame) => frame.rain > .2) ? 9 : 0));
+}
+
 const headwind = (runway: RunwayDef, wind: { dirDeg: number; speedKt: number }) => wind.speedKt * Math.cos(angleDiff(wind.dirDeg, runway.hdg) * Math.PI / 180);
 /** The least favourable weather of the shift, because a load is planned before anybody knows the moment. */
 function planned(level: LevelDef, runway: RunwayDef, massKg: number): Conditions {

@@ -24,7 +24,7 @@ test("Beschriftung: QWERTZ, QWERTY und AZERTY unterscheiden sich an den richtige
 });
 test("Belegte Taste: beide Aktionen tauschen, nie bleibt eine ohne Taste", () => {
   const swap = assign({ ...DEFAULT_KEYS }, "clearance", "KeyN"); assert.equal(swap.swapped, "nextRequest"); assert.equal(swap.bindings.nextRequest, "KeyE"); assert(unique(swap.bindings));
-  assert.deepEqual(assign({ ...DEFAULT_KEYS }, "clearance", "KeyE"), { bindings: { ...DEFAULT_KEYS }, swapped: null }); assert.equal(assign({ ...DEFAULT_KEYS }, "clearance", "KeyR").swapped, null);
+  assert.deepEqual(assign({ ...DEFAULT_KEYS }, "clearance", "KeyE"), { bindings: { ...DEFAULT_KEYS }, swapped: null }); assert.equal(assign({ ...DEFAULT_KEYS }, "clearance", "KeyT").swapped, null);
 });
 test("Speichern: nur Änderungen, jede Reihenfolge von Änderungen kommt genau zurück", () => {
   assert.equal(serializeKeys(null, { ...DEFAULT_KEYS }), '{"keys":{}}'); const codes = [...KEY_ROWS.flat(), "Space", "Tab", "ArrowUp"]; let seed = 7; const random = (n: number) => (seed = seed * 48271 % 2147483647) % n;
@@ -41,7 +41,7 @@ test("Erste Vermutung nach Sprache", () => {
   for (const [language, layout] of [["de-DE", "qwertz"], ["de", "qwertz"], ["fr-FR", "azerty"], ["fr", "azerty"], ["fr-BE", "azerty"], ["fr-CH", "qwertz"], ["fr-CA", "qwerty"], ["nl-BE", "azerty"], ["en-US", "qwerty"], ["es", "qwerty"]] as const) assert.equal(guessLayout(language), layout, language);
 });
 test("Texte nennen immer die aktuelle Taste, in beiden Sprachen", () => {
-  assert.equal(withKeys("{clearance} und {pause}, {unbekannt}"), "E und Leertaste, {unbekannt}"); bindKey("clearance", "KeyR"); assert.equal(withKeys("{clearance}"), "R"); assert(!isDefault()); assert.equal(bindings().clearance, "KeyR");
+  assert.equal(withKeys("{clearance} und {pause}, {unbekannt}"), "E und Leertaste, {unbekannt}"); bindKey("clearance", "KeyT"); assert.equal(withKeys("{clearance}"), "T"); assert(!isDefault()); assert.equal(bindings().clearance, "KeyT");
   const strings = (value: unknown): string[] => typeof value === "string" ? [value] : value && typeof value === "object" ? Object.values(value).flatMap(strings) : [], used = (texts: object) => strings(texts).flatMap((text) => [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]!));
   for (const texts of [de, en]) { const names = used(texts); assert(names.length > 15); for (const name of names) assert((ACTIONS as string[]).includes(name), name); for (const text of strings(texts)) assert(!/\bF[1-4]\b/.test(text), text); }
   assert.deepEqual([...new Set(used(de))].sort(), [...new Set(used(en))].sort());

@@ -1,7 +1,7 @@
 {
   "name": "final-vector",
   "private": true,
-  "version": "0.3.7",
+  "version": "0.3.8",
   "description": "Final Vector: Air Traffic Control Strategy",
   "license": "SEE LICENSE IN ../LICENSE",
   "author": "CAMASS",
@@ -66,6 +66,7 @@
     "load:test": "tsx scripts/load-test.ts",
     "strips:test": "tsx scripts/strips-test.ts",
     "strips:ui:test": "node scripts/strips-ui-test.mjs",
+    "layout:ui:test": "node scripts/layout-ui-test.mjs",
     "ground:test": "tsx scripts/ground-test.ts",
     "access:test": "tsx scripts/access-test.ts",
     "keys:test": "tsx scripts/keys-test.ts",

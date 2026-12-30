@@ -3,11 +3,13 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { readKeys } from "./scripts/save-keys.ts";
 
-/** MIT requires the copyright notices in every copy, so a published build carries them too. */
+/** MIT requires the copyright notices in every copy, so a published build carries them too. The font license asks for the same. */
 const projectLicense: Plugin = {
   name: "project-license",
   apply: "build",
-  generateBundle() { this.emitFile({ type: "asset", fileName: "LICENSE.txt", source: readFileSync(new URL("../LICENSE", import.meta.url), "utf8") }); },
+  generateBundle() { this.emitFile({ type: "asset", fileName: "LICENSE.txt", source: readFileSync(new URL("../LICENSE", import.meta.url), "utf8") });
+    this.emitFile({ type: "asset", fileName: "CAVEAT-OFL.txt", source: readFileSync(new URL("./src/fonts/caveat/OFL.txt", import.meta.url), "utf8") });
+  },
 };
 
 export default defineConfig({

@@ -50,6 +50,16 @@ If you publish your own version, keep naming these sources wherever the game
 shows their data.
 
 --------------------------------------------------------------------------------
+Font Caveat (handwriting on the PPR list)
+
+  Copyright 2014 The Caveat Project Authors
+  https://github.com/googlefonts/caveat
+  SIL Open Font License 1.1, full text: atc-sim/src/fonts/caveat/OFL.txt
+
+The font files in atc-sim/src/fonts/caveat/ are not covered by the MIT License
+above. They may be used and passed on with the game, but not sold on their own.
+
+--------------------------------------------------------------------------------
 Own content (not covered by the MIT License above)
 
 Copyright (c) 2026 CAMASS. All rights reserved.

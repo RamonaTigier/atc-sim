@@ -6,7 +6,8 @@ import type { Aircraft } from "../src/sim/types";
 import { AIRCRAFT_TYPES } from "../src/data/aircraft-types";
 import { makeAircraftMesh } from "../src/views/aircraft-model";
 import { lampsFor } from "../src/views/aircraft-lights";
-import { gazeAt, needsRing, runwayYaw, swing } from "../src/views/scene3d";
+import { gazeAt, needsRing, runwayYaw, swing, pictureTime } from "../src/views/scene3d";
+import { TICK } from "../src/sim/constants";
 import { CLEAR_M, MIN_VISIBILITY_M, fogRange, skyAt } from "../src/views/sky";
 
 let passed = 0;
@@ -75,6 +76,18 @@ test("Mitdrehen: weich hinterher, auf kurzem Weg über Nord, abschaltbar, ruhig 
   // A glider in a thermal turns 14 degrees a second. At any speed of the game the camera stays the same bit behind and never swings back.
   for (const speed of [1, 2, 4]) { let heading = 0, view = 0, most = 0; for (let i = 0; i < 1800; i++) { const step = speed / 60; heading += 14 * step; const next = swing(view, heading, step, true); assert(next >= view, "Kamera schwingt zurück"); view = next; most = Math.max(most, heading - view); } assert(most < 15, `${speed}×: ${most} Grad zurück`); }
   assert(!needsRing("follow", 900, 7) && !needsRing("overview", 60, 7) && needsRing("tower", 500, 7) && needsRing("top", 900, 37), "Ring nur, wo er beim Finden hilft");
+});
+
+test("Verfolgerkamera in der Kurve: gleichmäßig, auch wenn die Simulation nur zehnmal je Sekunde rechnet", () => {
+  for (const speed of [1, 2, 4]) for (const fps of [30, 60, 144]) {
+    let time = 0, spare = 0, last = pictureTime(0, 0), heading = 0, view = 0, before = 0, uneven = 0;
+    for (let i = 0; i < fps * 12; i++) {
+      spare += speed / fps; while (spare >= TICK) { time += TICK; spare -= TICK; }
+      const now = pictureTime(time, spare / TICK), passed = now - last; last = now; heading += 14 * passed; const next = swing(view, heading, passed, true), rate = (next - view) / passed;
+      if (i > fps * 6) uneven = Math.max(uneven, Math.abs(rate - before)); before = rate; view = next;
+    }
+    assert(uneven < .2, `${speed}×, ${fps} Bilder: Drehung schwankt um ${uneven} Grad je Sekunde`);
+  }
 });
 
 test("Hubschrauber: Positionslichter sitzen an der Kabine und am Leitwerk, nicht in der Luft", () => {

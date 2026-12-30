@@ -78,6 +78,14 @@ export class ChuteModel {
 /** Metres of rope between the glider and the lines of the parachute */
 const LEADER_M = 9, FOLDED_M = LINES_M + 2, OPENS_SEC = 1.4, ROPE_POINTS = 60, LEADER_POINTS = 8, UP = new THREE.Vector3(0, 1, 0);
 
+/**
+ * How far the middle of the cable hangs below the straight line while the winch pulls: weight and air drag against tension, as with any
+ * taut rope. A steel cable weighs 0.061 kg per metre (Cotswold Gliding Club, 2018), the winch pulls with 2.5 to 7.5 kN (Gäb and Santel,
+ * RWTH Aachen). The drag of the rising cable is estimated. That leaves one to two percent of its length: nearly straight.
+ */
+const WEIGHT_N = .6, DRAG_N = 1, TENSION_N = 5_000;
+export const cableSagM = (lengthM: number, climbRad: number): number => lengthM ** 2 * (WEIGHT_N * Math.cos(climbRad) + DRAG_N * Math.sin(climbRad)) / (8 * TENSION_N);
+
 /** Winch, launch crew, cable and the two yellow warning lights. */
 export class GliderModel {
   readonly root = new THREE.Group();
@@ -117,10 +125,10 @@ export class GliderModel {
   }
   /** Taut or lying in the grass: the folded parachute sits in the rope a few metres in front of the glider. */
   private pulled(winch: THREE.Vector3, hook: THREE.Vector3, lying: boolean): void {
-    const length = winch.distanceTo(hook) || 1, at = (t: number): THREE.Vector3 => {
+    const length = winch.distanceTo(hook) || 1, flat = Math.hypot(hook.x - winch.x, hook.z - winch.z) || 1, climb = Math.max(0, Math.atan2(hook.y - winch.y, flat)), sag = cableSagM(length, climb), at = (t: number): THREE.Vector3 => {
       const p = winch.clone().lerp(hook, t);
-      // At rest the rope lies on the ground and only rises to the hook over the last three metres. In the air it sags a little.
-      p.y = lying ? t <= 0 ? winch.y : THREE.MathUtils.lerp(.12, hook.y, Math.max(0, 1 - (1 - t) * length / 3)) : Math.max(.12, p.y - Math.sin(t * Math.PI) * hook.y * .1); return p;
+      // At rest the rope lies on the ground and only rises to the hook over the last three metres. In the air it is taut and hangs through a little, across its own direction.
+      p.y = lying ? t <= 0 ? winch.y : THREE.MathUtils.lerp(.12, hook.y, Math.max(0, 1 - (1 - t) * length / 3)) : Math.max(.12, p.y - 4 * t * (1 - t) * sag * Math.cos(climb)); if (!lying) { const out = 4 * t * (1 - t) * sag * Math.sin(climb) / flat; p.x += (hook.x - winch.x) * out; p.z += (hook.z - winch.z) * out; } return p;
     };
     const top = Math.max(0, 1 - LEADER_M / length), base = Math.max(0, top - FOLDED_M / length), lower = at(base), upper = at(top); if (lying) lower.y = upper.y = .22;
     this.rope([...Array.from({ length: ROPE_POINTS }, (_, i) => at(base * i / ROPE_POINTS)), lower, upper, ...Array.from({ length: LEADER_POINTS }, (_, i) => at(top + (1 - top) * (i + 1) / LEADER_POINTS))]);

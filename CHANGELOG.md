@@ -2,6 +2,25 @@
 
 Versionen folgen dem Muster Major.Minor.Patch. Nach 0.3.0 erhöht jede neue Version wieder nur den Patch. Die Nummer steht in `atc-sim/package.json`.
 
+## 0.3.8 (2026-12-30)
+
+- Neu: Aufteilung der Monitore. Links stehen Boden, Radar und der neue Monitor „Traffic“ mit Anflügen, Abflügen und Meldungen. V schaltet durch: alle, jeden einzeln, keinen. Drei Tasten stellen sie frei zusammen, „Alle Monitore (V)“ darunter ist immer da. Ist Traffic zu sehen, bleibt das 3D-Bild oben frei von Meldungen. Die Wahl bleibt gemerkt.
+- Neu: Der Funk steht als eigenes Fenster unten rechts über dem 3D-Bild. R oder sein Knopf blenden ihn ein und aus, die Taste lässt sich ändern.
+- Neu: Umgebungsleiste mit Wind samt Kompassrose, Seitenwind, Sicht, nächstem Wetterwechsel mit Uhr, Temperatur, QNH, Wolken, Sonnenstand und Restzeit. „Aktuelles Wetter“ übernimmt den gemessenen Luftdruck. Der Sonnenstand ist geschätzt, das Spiel kennt keine Jahreszeiten.
+- Neu: Kontrollstreifen in vier Fächern: In der Luft, Piste, Parkposition, Rollen. Sie wandern von selbst weiter. Jeder zeigt Kennzeichen, Typ, Transpondercode, Start und Ziel, Strecke, Piste, Höhe und den Knopf für den nächsten Schritt. Oben steht die Platzinformation, unten ein Feld für eigene Notizen. Der Bereich ist um die Hälfte breiter. Start- und Zielorte sind vom Spiel ausgesucht, kein Flug folgt einem echten Flugplan.
+- Neu: Unter jedem Streifen läuft ein Balken für die Zeit bis zur Antwort, grün bis zur Hälfte, gelb bis zu einem Viertel, danach rot blinkend, höchstens einmal je Sekunde und bei „weniger Bewegung“ gar nicht. Er zählt nur, solange der nächste Schritt möglich ist. Läuft er an Plätzen mit Lotsen ab, kostet das 5 Punkte, in Übungen nichts. Die Fristen sind für das Spiel gewählt.
+- Behoben (GitHub Nr. 43, 45): Die PPR-Liste steht oben rechts und wirkt handgeschrieben. Die Schrift Caveat steht unter der SIL Open Font License 1.1 und liegt dem Spiel bei.
+- Behoben (GitHub Nr. 44): Segler rutschten das letzte Stück zum Start ohne Schlepper. Der Schlepper zieht jetzt bis zum Schluss, ist orange und mit 9 km/h langsamer unterwegs.
+- Behoben (GitHub Nr. 46, 50): Zustandsbalken und Lärmzeugnis haben im neuen Streifen einen festen Platz und verdecken nichts mehr.
+- Behoben (GitHub Nr. 47): Das Windenseil fiel zu schnell. Mit offenem Schirm sinkt es jetzt mit 13 m/s, aus 390 m Höhe also in rund 30 Sekunden. Grundlage sind veröffentlichte Fallversuche mit 12 bis 16 m/s.
+- Behoben (GitHub Nr. 48): Das Seil hing beim Windenstart zu stark durch. Unter Zug ist es jetzt fast gerade, mit 1 bis 2 % Durchhang.
+- Behoben (GitHub Nr. 49): Der Windsack hängt bei Flaute und steht ab 15 Knoten waagerecht, je 3 Knoten hebt sich ein Streifen. Auf kleinen Plätzen ist er 3,6 m lang. Am Kestrel Airpark hat er einen neuen Platz.
+- Behoben (GitHub Nr. 51): Die Linien der Namensschilder liefen über andere Schilder. Sie liegen jetzt alle darunter.
+- Behoben (GitHub Nr. 52): Die Verfolgerkamera ruckelte in Kurven. Sie dreht jetzt mit jedem Bild statt mit jedem Rechenschritt.
+- Behoben (GitHub Nr. 53): Der Helfer am Flügel glitt über das Gras. Er geht jetzt in Schritttempo mit, die Schritte passen zum Weg.
+- Neues Prüfkriterium: Texte dürfen sich nie überlappen. `layout:ui:test` prüft das in fünf Fenstergrößen, drei Schriftgrößen und jeder Wahl der Monitore.
+- Laufende Schichten mit Segelflug aus 0.3.7 lassen sich nicht fortsetzen. Bestwerte bleiben.
+
 ## 0.3.7 (2026-12-29)
 
 - Neu: Flugstreifen mit Farblogik. Ein Balken links zeigt den Zustand: magenta Notfall, rot Gefahr, blau wartet auf Funk, gelb verspätet (mehr als 3 Minuten), weiß Anweisung läuft, türkis Boarding oder Deboarding, grün im Plan, grau übergeben oder erledigt. Jede Farbe hat ihr eigenes Zeichen. Trifft mehreres zu, wechselt der Balken ruhig die Farben, höchstens einmal je Sekunde, bis du den Streifen anklickst. Bei „weniger Bewegung“ stehen die Farben nebeneinander. Einen Notfall erklärt bisher kein Flug, die Anzeige dafür ist vorbereitet.

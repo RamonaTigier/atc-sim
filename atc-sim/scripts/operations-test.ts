@@ -10,6 +10,8 @@ import { advanceToDecision } from "../src/sim/flow";
 import { spawnArrival, spawnDeparture } from "../src/sim/aircraft";
 import { runwayWind, windLimits, windRestriction } from "../src/sim/operations";
 import { runwayBlockReason } from "../src/sim/runway";
+import { getAirport } from "../src/data/airports";
+import { droops, windsockSpot } from "../src/views/windsock";
 import { EnvironmentModel } from "../src/views/environment-model";
 import type { Aircraft, OperationDef } from "../src/sim/types";
 
@@ -166,11 +168,19 @@ test("Snapshots ändern die Simulation nicht, Kontrolle und Wetter stimmen in je
 
 test("Fahrzeug und Sperrzeichen nur bei echter Sperrung, der Windsack folgt dem Wind und ruht in der Pause", () => {
   const world = fixture(); const scene = new EnvironmentModel(); scene.update(world);
-  const before = scene.root.children.map((item) => item.visible); assert.equal(before.filter(Boolean).length, 3);
+  const before = scene.root.children.map((item) => item.visible); assert.equal(before.filter(Boolean).length, 1);
   to(world, 60); world.startInspection("check"); scene.update(world); assert(scene.root.children.every((item) => item.visible));
   const matrices = scene.root.children.map((item) => [item.position.toArray(), item.rotation.toArray()]); scene.update(world);
   assert.deepEqual(scene.root.children.map((item) => [item.position.toArray(), item.rotation.toArray()]), matrices);
-  to(world, 210); scene.update(world); assert.equal(scene.root.children.filter((item) => item.visible).length, 3);
+  to(world, 210); scene.update(world); assert.equal(scene.root.children.filter((item) => item.visible).length, 1);
+});
+test("Windsack hängt bei Flaute fast senkrecht, je 3 Knoten hebt sich ein Streifen, ab 15 Knoten steht er waagerecht", () => {
+  assert(droops(0).every((angle) => angle > 75)); assert.deepEqual(droops(15), [0, 0, 0, 0, 0]); assert.deepEqual(droops(30), [0, 0, 0, 0, 0]); assert(droops(14).some((angle) => angle > 5));
+  for (let kt = 0; kt < 15; kt++) { const now = droops(kt), next = droops(kt + 1); now.forEach((angle, i) => { assert(next[i]! <= angle); if (i) assert(angle >= now[i - 1]!, "nach hinten hängt er mehr durch"); }); }
+  for (const id of ["edld", "k1t7"] as const) {
+    const airport = getAirport(id), { threshold: a, end: b, lengthM } = airport.runways[0]!, spot = windsockSpot(airport), away = Math.abs((spot.x - a.x) * (b.y - a.y) - (spot.y - a.y) * (b.x - a.x)) / Math.hypot(b.x - a.x, b.y - a.y);
+    assert(away > 15 && away < 250 && Math.hypot(spot.x - (a.x + b.x) / 2, spot.y - (a.y + b.y) / 2) < lengthM / 2, `${id}: Windsack ${away.toFixed(0)} m neben der Piste`);
+  }
 });
 
 test("Beide Strategien schaffen die Schicht, Vorziehen spart Verspätung und Durchstarten", () => {

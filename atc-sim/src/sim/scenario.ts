@@ -178,7 +178,7 @@ function compose(config: ScenarioConfig, rng: Rng): Omit<LevelDef, "id" | "name"
   const uninvited = outside.filter((_, i) => i % 4 === 2), ppr = outside.filter((flight) => !uninvited.includes(flight)).map((flight) => flight.callsign), sky = live ? live.visibilityM < CLEAR_M || live.rain ? [{ atMin: 0, visibilityM: live.visibilityM, rain: live.rain }] : [] : skyOf(config.sight, rng);
   return {
     airportId: config.airport, startClockMin: config.startClockMin, durationMin: DURATION_MIN, typicalMin: Math.round(flights.at(-1)!.atMin + 13), runwayId,
-    wind: live ? { dirDeg: live.dirDeg, speedKt: live.windKt, ...(live.gustKt && { gustKt: live.gustKt }) } : { dirDeg: config.windDirDeg, speedKt: config.windKt }, ...(live && { clouds: live.clouds, measuredAt: live.measuredAt, ...(live.temperatureC !== undefined && { temperatureC: live.temperatureC }) }), maxAircraft: 12, targetMovements: Math.max(1, Math.floor((flights.length - uninvited.length) * .9)),
+    wind: live ? { dirDeg: live.dirDeg, speedKt: live.windKt, ...(live.gustKt && { gustKt: live.gustKt }) } : { dirDeg: config.windDirDeg, speedKt: config.windKt }, ...(live && { clouds: live.clouds, measuredAt: live.measuredAt, ...(live.temperatureC !== undefined && { temperatureC: live.temperatureC }), ...(live.pressureHpa !== undefined && { pressureHpa: live.pressureHpa }) }), maxAircraft: 12, targetMovements: Math.max(1, Math.floor((flights.length - uninvited.length) * .9)),
     ...(sky.length && { sky }), ...(ppr.length && { ppr }), flights,
   };
 }

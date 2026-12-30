@@ -15,7 +15,11 @@ import { Scene3D, type ViewMode } from "../views/scene3d";
 import { readTurning, writeTurning } from "./storage";
 import { GroundMap, Radar, RouteEditor, selectedAircraft } from "./maps";
 import { PprNote } from "./ppr-note";
-import { CommandStrip, FlightList, Operations, RadioLog, TopBar } from "./panels";
+import { CommandStrip, Operations, RadioLog, TopBar } from "./panels";
+import { StripBoard } from "./strip-board";
+import { TrafficMonitor } from "./traffic";
+import { EnvironmentBar } from "./environment-bar";
+import { ALL, MONITORS, nextShown, readShown, toggled, writeShown, type Monitor } from "./monitors";
 import { Backdrop, MainMenu, type Screen } from "./menu";
 import { Options, type Quality } from "./options";
 import { weatherAccess } from "../data/weather-services";
@@ -90,10 +94,9 @@ export default function App() {
   const [toastTone, setToastTone] = useState("info");
   const [compactPane, setCompactPane] = useState<string | null>("flights");
   const [operationFocus, setOperationFocus] = useState(0);
-  const [focused, setFocused] = useState(() => { try { return new URLSearchParams(location.search).get("focus") === "1" || localStorage.getItem("final-vector.focus") === "true"; } catch { return false; } });
+  const [shown, setShown] = useState(readShown), { monitors } = shown, [compact, setCompact] = useState(innerWidth <= 760);
   const [turning, setTurning] = useState(readTurning), turningRef = useRef(turning); turningRef.current = turning;
   const changeTurning = (on: boolean) => { setTurning(on); writeTurning(on); };
-  const [focusPane, setFocusPane] = useState<string | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const appRef = useRef<HTMLDivElement>(null);
   const labelsRef = useRef<HTMLDivElement>(null);
@@ -114,7 +117,9 @@ export default function App() {
   useEffect(() => { unpaused.current = false; }, [session]);
   useEffect(() => { if (session && !paused) unpaused.current = true; }, [session, paused]);
   pausedRef.current = paused; speedRef.current = speed; viewRef.current = view;
-  useEffect(() => { try { localStorage.setItem("final-vector.focus", String(focused)); } catch { /* View remains available without storage. */ } }, [focused]);
+  useEffect(() => writeShown(shown), [shown]);
+  useEffect(() => { const resize = () => setCompact(innerWidth <= 760); window.addEventListener("resize", resize); return () => window.removeEventListener("resize", resize); }, []);
+  const showMonitors = (next: readonly Monitor[]) => setShown((old) => ({ ...old, monitors: next })), toggleRadio = () => setShown((old) => ({ ...old, radio: !old.radio }));
 
   const showToast = (text: string, tone = "info") => {
     setToast(text);
@@ -150,7 +155,6 @@ export default function App() {
     const { world, levelId: id } = next, level = world.level;
     audio.clear(); audio.restoreCast();
     setCompactPane(innerWidth <= 760 && level.lesson ? null : "flights");
-    setFocusPane(null);
     setReview(null); reviewRef.current = null; setReviewPlaying(false); playedRadio.current = 0;
     setLevelId(id); setScreen(level.airportId === CLASSIC ? "classic" : "sector"); setOptionsOpen(false); setSession(next); setSnap(world.snapshot());
     setPaused(startPaused); setSpeed(DEFAULT_SPEED); setView("tower"); setToast(null); setRouteOpen(false); setHelpOpen(false); setPlanOpen(false);
@@ -278,7 +282,8 @@ export default function App() {
       else if (action === "turnWith") { if (once && viewRef.current === "follow") changeTurning(!turningRef.current); }
       else if (action === "help") { if (once) openHelp(); }
       else if (action === "nextRequest" && once) { const next = decisionFlights(world)[0]; if (next) pick(next.id); }
-      else if (action === "focus" && once && innerWidth > 760) { setFocused((value) => !value); setLayoutEditing(false); setFocusPane(null); }
+      else if (action === "focus" && once && innerWidth > 760) { setShown((old) => ({ ...old, monitors: nextShown(old.monitors) })); setLayoutEditing(false); }
+      else if (action === "radioMonitor" && once) { if (innerWidth > 760) toggleRadio(); else setCompactPane((pane) => pane === "radio" ? null : "radio"); }
       else if (action === "clearance" && once && running) { const ac = world.find(world.selectedId!)!; const command = recommendedCommand(world, ac); if (command) issue(command.command); }
       else if ((action === "permit" || action === "deny") && once && running) { const ac = world.find(world.selectedId!)!; const option = ac.pendingClearance ? undefined : world.commandOptions(ac).find((item) => item.hotkey && RULING_KEYS[item.hotkey] === action); if (option) issue(option.command); }
       else if (action === "nextFlight") {
@@ -336,10 +341,10 @@ export default function App() {
     const observer = new ResizeObserver(() => { if (frame === null) frame = requestAnimationFrame(() => { frame = null; measure(); }); });
     measure(); observer.observe(panel); return () => { observer.disconnect(); if (frame !== null) cancelAnimationFrame(frame); };
   }, [session, selected?.id, review]);
-  function issue(command: Command) {
+  function issue(command: Command, id = activeWorld.current?.selectedId) {
     const world = activeWorld.current;
-    if (!world || reviewRef.current || !world.selectedId) return;
-    const ac = world.find(world.selectedId); if (!ac) return;
+    if (!world || reviewRef.current || !id) return;
+    const ac = world.find(id); if (!ac) return;
     const result = world.issue(ac.id, command);
     if (!result.ok) { showToast(result.reason, "danger"); audio.cue("alert"); }
     else { showToast(`${T.app.sent(ac.callsign)}${result.warning ? ` · ⚠ ${result.warning}` : ""}`, result.warning ? "warning" : "success"); audio.cue("command"); }
@@ -415,23 +420,26 @@ export default function App() {
   const place = session ? LEVELS.findIndex((level) => level.id === session.levelId) : -1, next = place < 0 || LEVELS[place + 1]?.airportId !== LEVELS[place]!.airportId ? null : LEVELS[place + 1];
   const openScreen = (id: Screen) => { if (id !== "main") { const config = forScreen(id, scenario); if (config !== scenario) changeScenario(config); setLevelId(fitting(id, levelId)); } setScreen(id); };
 
-  return <div ref={appRef} className={`app ${session ? "in-session" : "in-menu"} ${review ? "review-mode" : ""} ${selected || review ? "has-selection" : ""} ${focused ? "focus-mode" : ""} focus-${focusPane ?? "none"} compact-${compactPane ?? "none"}`}><DialogFocus /><div className="stage" ref={stageRef} role="img" aria-label={T.access.scene} /><div className="labels" ref={labelsRef} aria-hidden="true" />
+  const trafficShown = compact ? compactPane === "traffic" : monitors.includes("traffic");
+  const operations = (listed: boolean) => session && snap && world && <Operations listed={listed} world={world} snap={snap} onPick={pick} onPlan={review ? () => {} : openPlan} onInspect={startInspection} readOnly={!!review} focusToken={operationFocus} />;
+
+  return <div ref={appRef} className={`app ${session ? "in-session" : "in-menu"} ${review ? "review-mode" : ""} ${selected || review ? "has-selection" : ""} ${compact || monitors.length ? "" : "focus-mode"} ${shown.radio ? "radio-open" : ""} compact-${compactPane ?? "none"}`}><DialogFocus /><div className="stage" ref={stageRef} role="img" aria-label={T.access.scene} /><div className="labels" ref={labelsRef} aria-hidden="true" />
     {session && snap && world && <main className="session-main">
-      <TopBar hasTower={!!world.idx.def.tower} readOnly={!!review} onSafety={() => { const nextMode: SafetyMode = world.safetyMode === "guarded" ? "consequence" : "guarded"; if (world.setSafetyMode(nextMode).ok) { if (!world.level.lesson) { setSafetyMode(nextMode); try { localStorage.setItem("final-vector.safety", nextMode); } catch {} } setSnap(world.snapshot()); } }} snap={snap} paused={review ? !reviewPlaying : paused} speed={speed} view={view} onPause={() => review ? setReviewPlaying((value) => !value) : setPaused((value) => !value)} onSpeed={setSpeed} onView={(value) => { setView(value); sceneRef.current?.setView(value); }} onBack={backToMenu} onHelp={openHelp} onOptions={openOptions} editing={layoutEditing} onLayout={() => { setFocused(false); setFocusPane(null); setLayoutEditing((value) => !value); }} onReset={() => { setLayoutEditing(false); setLayoutReset((value) => value + 1); }} onAdvance={advance} canAdvance={!review && snap.status === "running" && decisionFlights(world).length === 0} sound={soundControl} quality={quality} onQuality={() => changeQuality()} focused={focused} onFocus={() => { setFocused((value) => !value); setFocusPane(null); setLayoutEditing(false); }} />
-      <div className="scene-caption"><span className="live-dot" />{review ? T.app.replay : T.app.live} / {view === "follow" && !selected ? T.app.chooseToFollow : T.app.caption[view === "tower" && !world.idx.def.tower ? "overview" : view]}{view === "follow" && <label className="camera-turn" title={withKeys(T.app.turnWithTitle)}><input type="checkbox" checked={turning} onChange={(event) => { changeTurning(event.target.checked); event.target.blur(); }} />{T.app.turnWith}</label>}<span><span className="caption-name">{world.idx.def.icao} · {world.level.name}{world.idx.def.source && " · "}</span><DataSource airport={world.idx.def} />{world.level.measuredAt !== undefined && weatherAccess(world.idx.def) && <span className="weather-credit"> · <WeatherSource service={weatherAccess(world.idx.def)!.service} /> {fmtMeasured(world.level.measuredAt)}</span>}</span></div>
-      <PprNote world={world} />
-      {focused && <div className="scene-tools" aria-label={T.app.tools}>{[["ground", T.app.ground], ["radar", T.app.radar], ["radio", T.app.radio]].map(([id, label]) => <button key={id} className={focusPane === id ? "on" : ""} aria-expanded={focusPane === id} onClick={() => setFocusPane((value) => value === id ? null : id!)}>{label}</button>)}<span>{withKeys(T.app.restoreWorkspace)}</span></div>}
-      <Operations world={world} snap={snap} onPick={pick} onPlan={review ? () => {} : openPlan} onInspect={startInspection} readOnly={!!review} focusToken={operationFocus} /><WorkspaceWindow id="flights" editing={layoutEditing} resetToken={layoutReset}><FlightList world={world} snap={snap} onPick={pick} /></WorkspaceWindow>
+      <TopBar hasTower={!!world.idx.def.tower} readOnly={!!review} onSafety={() => { const nextMode: SafetyMode = world.safetyMode === "guarded" ? "consequence" : "guarded"; if (world.setSafetyMode(nextMode).ok) { if (!world.level.lesson) { setSafetyMode(nextMode); try { localStorage.setItem("final-vector.safety", nextMode); } catch {} } setSnap(world.snapshot()); } }} snap={snap} paused={review ? !reviewPlaying : paused} speed={speed} view={view} onPause={() => review ? setReviewPlaying((value) => !value) : setPaused((value) => !value)} onSpeed={setSpeed} onView={(value) => { setView(value); sceneRef.current?.setView(value); }} onBack={backToMenu} onHelp={openHelp} onOptions={openOptions} editing={layoutEditing} onLayout={() => setLayoutEditing((value) => !value)} onReset={() => { setLayoutEditing(false); setLayoutReset((value) => value + 1); }} onAdvance={advance} canAdvance={!review && snap.status === "running" && decisionFlights(world).length === 0} sound={soundControl} quality={quality} onQuality={() => changeQuality()} />
+      <div className="scene-top"><div className="scene-caption"><span className="live-dot" />{review ? T.app.replay : T.app.live} / {view === "follow" && !selected ? T.app.chooseToFollow : T.app.caption[view === "tower" && !world.idx.def.tower ? "overview" : view]}{view === "follow" && <label className="camera-turn" title={withKeys(T.app.turnWithTitle)}><input type="checkbox" checked={turning} onChange={(event) => { changeTurning(event.target.checked); event.target.blur(); }} />{T.app.turnWith}</label>}<span><span className="caption-name">{world.idx.def.icao} · {world.level.name}{world.idx.def.source && " · "}</span><DataSource airport={world.idx.def} />{world.level.measuredAt !== undefined && weatherAccess(world.idx.def) && <span className="weather-credit"> · <WeatherSource service={weatherAccess(world.idx.def)!.service} /> {fmtMeasured(world.level.measuredAt)}</span>}</span></div><EnvironmentBar world={world} snap={snap} /><div className="scene-notices">{!trafficShown && operations(false)}<PprNote world={world} /></div>
+        {!review && paused && snap.status === "running" && !routeOpen && !helpOpen && !planOpen && !optionsOpen && <div className="pause-banner"><b>{T.app.paused}</b><span>{session.resumed && !unpaused.current ? T.app.pausedResume : session.world.level.handover && !unpaused.current ? T.app.pausedHandover : session.world.level.lesson ? withKeys(T.app.pausedLesson) : T.app.pausedNote}</span><button onClick={() => setPaused(false)}>{T.app.continue}</button></div>}</div>
+      <div className="monitor-switch" role="group" aria-label={T.monitors.title}><div>{MONITORS.map((id) => <button key={id} data-monitor={id} className={monitors.includes(id) ? "on" : ""} aria-pressed={monitors.includes(id)} title={T.monitors.toggle(T.app[id])} onClick={() => showMonitors(toggled(monitors, id))}>{T.app[id]}</button>)}</div><button className="monitors-all" title={withKeys(T.monitors.allTitle)} onClick={() => showMonitors(ALL)}>{withKeys(T.monitors.allButton)}</button></div>
+      <WorkspaceWindow id="flights" editing={layoutEditing} resetToken={layoutReset}><StripBoard world={world} snap={snap} shift={saveKey(levelId, world.level.seed, world.radioPreset)} onPick={pick} onCmd={(id, command) => issue(command, id)} upcoming={!trafficShown} readOnly={!!review} /></WorkspaceWindow>
       <div className={`workbench ${selected || review ? "with-selection" : ""}`}>
-        <WorkspaceWindow id="ground" editing={layoutEditing} resetToken={layoutReset}><GroundMap world={world} snap={snap} onPick={pick} onOpenRoute={review ? () => {} : openRoute} /></WorkspaceWindow>
-        <WorkspaceWindow id="radar" editing={layoutEditing} resetToken={layoutReset}><Radar world={world} snap={snap} onPick={pick} /></WorkspaceWindow>
-        <WorkspaceWindow id="radio" editing={layoutEditing} resetToken={layoutReset}><RadioLog snap={snap} world={world} audio={audio} /></WorkspaceWindow>
+        {(compact || monitors.includes("ground")) && <WorkspaceWindow id="ground" editing={layoutEditing} resetToken={layoutReset}><GroundMap world={world} snap={snap} onPick={pick} onOpenRoute={review ? () => {} : openRoute} /></WorkspaceWindow>}
+        {(compact || monitors.includes("radar")) && <WorkspaceWindow id="radar" editing={layoutEditing} resetToken={layoutReset}><Radar world={world} snap={snap} onPick={pick} /></WorkspaceWindow>}
+        {trafficShown && <WorkspaceWindow id="traffic" editing={layoutEditing} resetToken={layoutReset}><TrafficMonitor world={world} snap={snap} onPick={pick}>{operations(true)}</TrafficMonitor></WorkspaceWindow>}
       </div>
-      <nav className="mobile-navigation" aria-label={T.app.panels}>{[["flights", T.app.flights], ["radar", T.app.radar], ["ground", T.app.ground], ["radio", T.app.radio]].map(([id, label]) => <button key={id} className={compactPane === id ? "on" : ""} aria-pressed={compactPane === id} onClick={() => setCompactPane((current) => current === id ? null : id!)}>{label}</button>)}{snap.operations.length > 0 && <button className={`mobile-operations ${compactPane === "operations" ? "on" : ""} ${snap.operations.some((event) => event.stage === "active" || event.stage === "announced" || event.stage === "pending") ? "has-event" : ""}`} aria-controls="operation-board" aria-pressed={compactPane === "operations"} onClick={() => { setCompactPane("operations"); setOperationFocus((value) => value + 1); }}>{T.app.operations}<small>{snap.operations.filter((event) => event.stage === "active" || event.stage === "announced" || event.stage === "pending").length || "·"}</small></button>}</nav>
-      {!review && (selected ? <CommandStrip ac={selected} snap={snap} world={world} options={world.commandOptions(selected)} onCmd={issue} onPlanRoute={openRoute} /> : <div className="hint">{T.strip.none} · <kbd>{keyLabel("nextRequest")}</kbd> {T.strip.nextTodo} · <kbd>{keyLabel("nextFlight")}</kbd> {T.strip.cycle}</div>)}
+      {(compact ? compactPane === "radio" : shown.radio) ? <WorkspaceWindow id="radio" editing={layoutEditing} resetToken={layoutReset}><RadioLog snap={snap} world={world} audio={audio} onFold={compact ? () => setCompactPane(null) : toggleRadio} /></WorkspaceWindow> : !compact && <button className="radio-chip" title={withKeys(T.monitors.radioShow)} onClick={toggleRadio}>{withKeys(T.monitors.radioChip)}</button>}
+      <nav className="mobile-navigation" aria-label={T.app.panels}>{[["flights", T.app.flights], ["radar", T.app.radar], ["ground", T.app.ground], ["traffic", T.app.traffic], ["radio", T.app.radio]].map(([id, label]) => <button key={id} className={compactPane === id ? "on" : ""} aria-pressed={compactPane === id} onClick={() => setCompactPane((current) => current === id ? null : id!)}>{label}</button>)}{snap.operations.length > 0 && <button className={`mobile-operations ${compactPane === "operations" ? "on" : ""} ${snap.operations.some((event) => event.stage === "active" || event.stage === "announced" || event.stage === "pending") ? "has-event" : ""}`} aria-controls="operation-board" aria-pressed={compactPane === "operations"} onClick={() => { setCompactPane("operations"); setOperationFocus((value) => value + 1); }}>{T.app.operations}<small>{snap.operations.filter((event) => event.stage === "active" || event.stage === "announced" || event.stage === "pending").length || "·"}</small></button>}</nav>
+      {!review && (selected ? <CommandStrip ac={selected} snap={snap} world={world} options={world.commandOptions(selected)} onCmd={(command) => issue(command)} onPlanRoute={openRoute} /> : <div className="hint">{T.strip.none}<span className="hint-keys"> · <kbd>{keyLabel("nextRequest")}</kbd> {T.strip.nextTodo} · <kbd>{keyLabel("nextFlight")}</kbd> {T.strip.cycle}</span></div>)}
       {!selected && !review && <ShiftGoals snap={snap} world={world} />}
-      {!review && paused && snap.status === "running" && !routeOpen && !helpOpen && !planOpen && !optionsOpen && <div className="pause-banner"><b>{T.app.paused}</b><span>{session.resumed && !unpaused.current ? T.app.pausedResume : session.world.level.handover && !unpaused.current ? T.app.pausedHandover : session.world.level.lesson ? withKeys(T.app.pausedLesson) : T.app.pausedNote}</span><button onClick={() => setPaused(false)}>{T.app.continue}</button></div>}
-      {routeOpen && <RouteEditor world={session.world} snap={snap} onPick={pick} onClose={closeOverlay} onCmd={issue} />}
+      {routeOpen && <RouteEditor world={session.world} snap={snap} onPick={pick} onClose={closeOverlay} onCmd={(command) => issue(command)} />}
       {helpOpen && <Help onClose={closeOverlay} />}
       {planOpen && <RunwayPlan world={session.world} snap={snap} onClose={closeOverlay} onPick={pick} onChange={changePlan} onReorder={reorderPlan} />}
       {review && <ReplayTransport record={review.record} start={session.world.startedAt} time={snap.time} playing={reviewPlaying} onPlay={() => { if (review.ended) seekReview(session.world.startedAt); setReviewPlaying((value) => !value); }} onSeek={seekReview} onClose={closeReview} />}

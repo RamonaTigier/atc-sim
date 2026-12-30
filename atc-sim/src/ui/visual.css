@@ -11,41 +11,19 @@
 .ac-label .cs { color:var(--text); font-weight:500; }.ac-label:not(.sel):not(.conflict) .meta { display:none; }
 .ac-label.sel { background:color-mix(in srgb,var(--raised) 95%,transparent); border-color:var(--accent); box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 10%,transparent),0 3px 9px #0003; }
 .ac-label.sel .cs { color:var(--text); }.ac-label.sel .meta { color:var(--text); }
-.ac-label::after { content:""; position:absolute; top:100%; left:50%; height:var(--leader-height,8px); border-left:1px solid color-mix(in srgb,var(--accent) 40%,transparent); pointer-events:none; }
+.leaders { position:absolute; inset:0; pointer-events:none; }.leaders i { position:absolute; top:0; left:0; border-left:1px solid color-mix(in srgb,var(--accent) 65%,transparent); }
 .ac-label.conflict { background:color-mix(in srgb,var(--danger) 22%,var(--panel)); border-color:var(--caution); }
 .scene-caption { color:#e8f0ef; text-shadow:0 1px 3px #0a1a24,0 1px 7px #0a1a24; }
 .scene-caption>span:last-child { color:#e0e9e8; }
-.scene-tools { display:none; }
-@media(min-width:761px) {
-  .focus-mode { --side-width:224px; }
-  .focus-mode .stage,.focus-mode .labels { left:12px; }
-  .focus-mode .scene-caption { left:26px; right:calc(var(--side-width) + 38px); }
-  .focus-mode .operations { left:26px; right:calc(var(--side-width) + 37px); }
-  .focus-mode .workbench { display:none; }
-  .focus-mode .workspace-window[data-window="flights"] { display:contents !important; }
-  .focus-mode .workspace-window[data-window="flights"]>.flights { position:absolute; inset:auto; top:calc(var(--bar-height) + 12px); right:12px; width:var(--side-width); height:auto; max-height:calc(100vh - var(--bar-height) - 40px); }
-  .focus-mode.has-selection .workspace-window[data-window="flights"]>.flights { max-height:calc(100vh - var(--bar-height) - var(--command-height,196px) - 36px); }
-  .focus-mode .scene-tools { position:absolute; display:flex; align-items:center; gap:5px; left:26px; bottom:130px; z-index:6; padding:5px; border:1px solid var(--border); border-radius:7px; background:color-mix(in srgb,var(--sidebar) 92%,transparent); box-shadow:0 3px 14px #0002; }
-  .focus-mode.has-selection .scene-tools { bottom:calc(var(--command-height,196px) + 40px); }
-  .scene-tools button { font-size:calc(11px*var(--text-scale)); min-height:30px; padding:5px 12px; background:transparent; border-color:transparent; color:var(--text); }
-  .scene-tools button.on { background:var(--select); border-color:color-mix(in srgb,var(--accent) 40%,transparent); }.scene-tools>span { font-size:calc(9px*var(--text-scale)); color:var(--muted); padding:0 7px; }
-  .focus-ground .workbench,.focus-radar .workbench,.focus-radio .workbench { display:block; top:calc(var(--bar-height) + 130px); left:26px; width:285px; bottom:auto; z-index:7; }
-  .focus-mode .workbench .workspace-window { display:none; }
-  .focus-ground .workspace-window[data-window="ground"],.focus-radar .workspace-window[data-window="radar"],.focus-radio .workspace-window[data-window="radio"] { display:block; position:static !important; width:auto !important; height:auto !important; }
-  .focus-mode .workbench .panel { position:relative; height:auto; max-height:calc(100vh - var(--bar-height) - var(--command-height,196px) - 195px); overflow:auto; }
-  .focus-mode .workbench .ground-svg { height:180px; }.focus-mode .workbench .radar svg { height:230px; }.focus-mode .workbench .radio { height:225px; }
-  .focus-mode .session-main>.shift-goals { left:12px; }
-  .focus-mode.review-mode .scene-tools { bottom:calc(var(--command-height,196px) + 40px); }
-}
-@media(min-width:1600px) { :root { --side-width:272px; }.focus-mode { --side-width:240px; } }
+@media(min-width:1600px) { :root { --side-width:272px; }}
 @media(max-width:1380px) { .top-brand { display:none; } }
 @media(max-width:1100px) { :root { --side-width:224px; } }
-@media(max-width:760px) { .focus-button,.scene-tools { display:none !important; }.strip { padding:10px 12px; }.ac-label { font-size:calc(9px*var(--text-scale)); } }
+@media(max-width:760px) { .strip { padding:10px 12px; }.ac-label { font-size:calc(9px*var(--text-scale)); } }
 /* Arrow and stripe tell arrivals and departures apart, colour alone would not be enough. */
-.ac-label { font-size:calc(11.5px*var(--text-scale)); background:color-mix(in srgb,var(--sidebar) 90%,transparent); border-color:var(--border); border-left:3px solid var(--accent); }.ac-label .cs { font-weight:650; color:var(--text); }.ac-label.dep { border-left-color:var(--caution); }
+.ac-label { font-size:calc(11.5px*var(--text-scale)); background:var(--sidebar); border-color:var(--border); border-left:3px solid var(--accent); }.ac-label .cs { font-weight:650; color:var(--text); }.ac-label.dep { border-left-color:var(--caution); }
 .cmd-group .cmd kbd { margin-right:6px; }
 .ac-label.arr .cs::before { content:"↙ "; color:var(--text); }.ac-label.glider .cs::before { content:"◇ "; color:var(--caution); }.ac-label.visitor .cs::before { content:"◈ "; color:var(--danger); }.ac-label.dep .cs::before { content:"↗ "; color:var(--caution); }
-.ac-label::after { border-left-color:color-mix(in srgb,var(--accent) 65%,transparent); }.ac-label.sel { border-color:var(--accent); }.ac-label.conflict { border-color:var(--caution); }
+.ac-label.sel { border-color:var(--accent); }.ac-label.conflict { border-color:var(--caution); }
 @media(max-width:760px) { .ac-label { font-size:calc(10px*var(--text-scale)); } }
 
 /* Chase camera: turn with the aircraft or not */

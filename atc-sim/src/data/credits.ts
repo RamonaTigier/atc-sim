@@ -2,7 +2,7 @@ import { GAME } from "../about";
 
 /** Everything the game is built on or asks for data. Texts for the ids are in the language files. */
 export interface CreditDef { id: CreditId; name: string; url?: string; license?: { name: string; url: string } }
-export type CreditId = "developer" | "original" | "content" | "osm" | "overpass" | "dwd" | "brightsky" | "nws" | "faa" | "voices" | "three" | "react" | "vite" | "ourairports" | "openaip";
+export type CreditId = "developer" | "original" | "content" | "osm" | "overpass" | "dwd" | "brightsky" | "nws" | "faa" | "voices" | "three" | "react" | "vite" | "caveat" | "ourairports" | "openaip";
 const MIT = { name: "MIT", url: "https://opensource.org/license/mit" }, ODBL = { name: "ODbL 1.0", url: "https://opendatacommons.org/licenses/odbl/1-0/" };
 
 export const CREDITS: { id: "game" | "online" | "included" | "libraries" | "tools"; items: CreditDef[] }[] = [
@@ -26,6 +26,7 @@ export const CREDITS: { id: "game" | "online" | "included" | "libraries" | "tool
     { id: "three", name: "three.js", url: "https://threejs.org/", license: MIT },
     { id: "react", name: "React", url: "https://react.dev/", license: MIT },
     { id: "vite", name: "Vite", url: "https://vite.dev/", license: MIT },
+    { id: "caveat", name: "Caveat", url: "https://github.com/googlefonts/caveat", license: { name: "SIL OFL 1.1", url: "https://openfontlicense.org/" } },
   ] },
   { id: "tools", items: [
     { id: "ourairports", name: "OurAirports", url: "https://ourairports.com/data/" },

@@ -3,6 +3,7 @@ import { GliderField, TOW_LINK_M } from "../sim/gliders";
 import type { Aircraft } from "../sim/types";
 import type { World } from "../sim/world";
 import { angleDiff } from "../sim/units";
+import { TICK } from "../sim/constants";
 import type { Vec2 } from "../sim/vec";
 
 type HookOf = (ac: Aircraft) => THREE.Vector3 | null;
@@ -20,7 +21,7 @@ const shadowed = (root: THREE.Object3D) => root.traverse((object) => { if (objec
 
 /** Small field tractor. The bonnet points along +x. */
 function makeTractor() {
-  const root = new THREE.Group(), paint = standard(0x3f6b8a, .42), dark = standard(0x202427, .85), glass = standard(0x2a4757, .15, .2), rim = standard(0xc9cdcf, .6), wheels: { group: THREE.Group; radius: number; steers: boolean }[] = [];
+  const root = new THREE.Group(), paint = standard(0xe2661c, .42), dark = standard(0x202427, .85), glass = standard(0x2a4757, .15, .2), rim = standard(0xc9cdcf, .6), wheels: { group: THREE.Group; radius: number; steers: boolean }[] = [];
   const box = (w: number, h: number, d: number, material: THREE.Material, x: number, y: number) => { const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material); mesh.position.set(x, y, 0); root.add(mesh); };
   box(1.35, .5, .66, paint, .75, .98); box(1.2, .1, .5, paint, .7, 1.26); box(.06, .4, .55, dark, 1.45, .95); box(1.1, .3, .9, dark, -.35, .7); box(.07, .7, .07, dark, .95, 1.55); box(.5, .1, .1, dark, -1.15, .45);
   // Cab: glass between four posts, with a roof
@@ -60,6 +61,7 @@ export class TowCrew {
   private hdg = 0;
   private speed = 0;
   private stride = 0;
+  private pace = 0;
   private path: Vec2[] = [];
   private job = "";
   private last: number | null = null;
@@ -78,9 +80,10 @@ export class TowCrew {
 
   /** `share` is how far the picture is between the last two steps of the simulation. */
   update(world: World, hookOf: HookOf, share = 1): void {
-    const passed = this.last === null || world.time < this.last ? Infinity : world.time - this.last, jumped = passed > JUMP_SEC; this.last = world.time;
+    // Counted in the time of the picture. The simulation moves in tenths of a second, and legs that only move in those look like gliding.
+    const now = world.time - TICK + share * TICK, passed = this.last === null || now < this.last - TICK ? Infinity : Math.max(0, now - this.last), jumped = passed > JUMP_SEC; this.last = now;
     const gliders = this.field.gliders, moving = gliders.find((ac) => ac.route && ["towed", "queued"].includes(ac.glider!.stage)), landed = moving ? undefined : gliders.find((ac) => ac.glider!.stage === "landing" && ac.gs === 0);
-    this.drive(moving, landed, hookOf, share, jumped ? 0 : passed, jumped); this.walk(world, moving, hookOf, jumped ? 0 : passed, jumped);
+    this.drive(moving, landed, hookOf, share, jumped ? 0 : passed, jumped); this.walk(world, moving, hookOf, share, jumped ? 0 : passed, jumped);
     this.tractor.beacon.emissiveIntensity = (moving || landed) && Math.floor(world.time * 2.5) % 2 === 0 ? 2.2 : .15;
   }
 
@@ -92,7 +95,7 @@ export class TowCrew {
 
   private drive(moving: Aircraft | undefined, landed: Aircraft | undefined, hookOf: HookOf, share: number, passed: number, jumped: boolean): void {
     const { root, wheels } = this.tractor, at: Vec2 = { x: root.position.x, y: -root.position.z }, ac = moving ?? landed, hook = ac ? hookOf(ac) : null, { field } = this;
-    const tug = moving?.glider!.tug, arrived = !!tug && tug.speed === 0 && tug.way.minS > tug.way.total - 1, pulls = !!tug && !arrived, hitch = ac && hook && !arrived ? this.hitch(ac, share) : null;
+    const tug = moving?.glider!.tug, pulls = !!tug, hitch = ac && hook ? this.hitch(ac, share) : null;
     const job = hitch ? `${landed || moving?.glider!.stage === "towed" ? "fetch" : "bring"} ${ac!.id}` : "home";
     if (job !== this.job) {
       this.job = job; const along = (at.x - field.launchPoint.x) * field.dir.x + (at.y - field.launchPoint.y) * field.dir.y, side = (at.x - field.launchPoint.x) * field.out.x + (at.y - field.launchPoint.y) * field.out.y;
@@ -123,7 +126,7 @@ export class TowCrew {
     const line = this.rope.geometry.getAttribute("position") as THREE.BufferAttribute, a = radians(this.hdg); line.setXYZ(0, hook!.x, hook!.y, hook!.z); line.setXYZ(1, root.position.x - Math.cos(a) * 1.4, .45, root.position.z + Math.sin(a) * 1.4); line.needsUpdate = true;
   }
 
-  private walk(world: World, moving: Aircraft | undefined, hookOf: HookOf, passed: number, jumped: boolean): void {
+  private walk(world: World, moving: Aircraft | undefined, hookOf: HookOf, share: number, passed: number, jumped: boolean): void {
     const { root, legs, arms } = this.helper, { field } = this, cable = field.cable(world.time), start = headingOf(field.dir.x, field.dir.y), brought = moving?.glider!.stage === "queued" ? moving : undefined;
     const waiting = cable?.lying ? cable.glider : undefined, flying = field.gliders.find((ac) => ac.glider!.stage === "launch"), wing = brought ?? waiting ?? flying;
     let goal = field.fromStart(...WAITING), facing = start + 60, holds = false, carries = false;
@@ -131,11 +134,11 @@ export class TowCrew {
     // The cable is not back yet: wait where its end will lie.
     else if (!wing && field.gliders.some((ac) => ac.glider!.stage === "queued" && !ac.route && Math.hypot(ac.pos.x - field.launchPoint.x, ac.pos.y - field.launchPoint.y) < .5)) { goal = field.fromStart(8, 1.7); facing = start; }
     // At the lower wing tip: beside the glider while it is moved, at the start until it has left.
-    else if (wing) { const from = wing === flying ? field.launchPoint : wing.pos, a = (wing === flying ? start : wing.hdg) * Math.PI / 180; goal = { x: from.x + Math.sin(a) * .1 + Math.cos(a) * 7.55, y: from.y + Math.cos(a) * .1 - Math.sin(a) * 7.55 }; facing = wing === flying ? start : wing.hdg; holds = wing.glider!.stage === "cleared" || wing.gs > .05 && wing !== flying; }
+    else if (wing) { const from = wing === flying ? field.launchPoint : { x: wing.lastPos.x + (wing.pos.x - wing.lastPos.x) * share, y: wing.lastPos.y + (wing.pos.y - wing.lastPos.y) * share }, a = (wing === flying ? start : wing.hdg) * Math.PI / 180; goal = { x: from.x + Math.sin(a) * .1 + Math.cos(a) * 7.55, y: from.y + Math.cos(a) * .1 - Math.sin(a) * 7.55 }; facing = wing === flying ? start : wing.hdg; holds = wing.glider!.stage === "cleared" || wing.gs > .05 && wing !== flying; }
     const at: Vec2 = { x: root.position.x, y: -root.position.z }, way = { x: goal.x - at.x, y: goal.y - at.y }, left = Math.hypot(way.x, way.y), haste = left > 6 ? WALK_SPEED * 1.7 : WALK_SPEED, beside = holds && !!brought && left < 1.5, step = jumped ? left : Math.min(left, (beside ? 6 : haste) * passed);
     const hdg = 90 - root.rotation.y * 180 / Math.PI, wanted = step > .004 && !beside && !carries ? headingOf(way.x, way.y) : facing;
     const next = left > .001 ? { x: at.x + way.x / left * step, y: at.y + way.y / left * step } : at; this.put(root, next, jumped ? facing : hdg + angleDiff(wanted, hdg) * Math.min(1, passed * 6));
-    this.stride += step * 3.1; const pace = passed > 0 ? Math.min(1, step / passed / 1.2) : 0, swing = Math.sin(this.stride) * .6 * pace; legs[0]!.rotation.z = swing; legs[1]!.rotation.z = -swing;
+    this.stride += step * 3.1; if (passed > 0) this.pace += (Math.min(1, step / passed / 1.2) - this.pace) * Math.min(1, passed * 8); const swing = Math.sin(this.stride) * .6 * this.pace; legs[0]!.rotation.z = swing; legs[1]!.rotation.z = -swing;
     arms[0]!.rotation.z = carries ? .9 : holds && left < 1.5 ? 1.35 : -swing * .8; arms[1]!.rotation.z = carries ? .9 : swing * .8;
   }
 

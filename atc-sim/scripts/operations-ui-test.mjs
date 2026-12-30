@@ -74,7 +74,7 @@ try {
   for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]]) {
     await page.setViewport({ width, height }); await settle();
     if (width === 390) await clickText(".mobile-navigation button", "Lage");
-    const fits = await page.evaluate(() => { const r = document.querySelector(".operation-board").getBoundingClientRect(), strip = document.querySelector(".strip").getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= strip.top && document.documentElement.scrollWidth <= innerWidth; });
+    const fits = await page.evaluate(() => { const r = document.querySelector(".operation-board").getBoundingClientRect(), strip = document.querySelector(".strip").getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && Math.min(r.bottom, document.querySelector(".operation-board").closest(".traffic")?.getBoundingClientRect().bottom ?? Infinity) <= strip.top && document.documentElement.scrollWidth <= innerWidth; });
     assert(fits, `Ereignisanzeige läuft über oder verdeckt Freigaben ${width}×${height}`);
     assert.equal(await page.$eval(".operation-item", (el) => getComputedStyle(el).display), "block", "Ereigniszeile darf den Wetterstil nicht erben");
     assert.equal(await page.$("vite-error-overlay"), null, "keine Fehlermeldung von Vite erlaubt");

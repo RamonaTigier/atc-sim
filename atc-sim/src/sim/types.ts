@@ -282,6 +282,8 @@ export interface LevelDef {
   clouds?: number;
   /** Air temperature. Without a value a usual one is drawn from the shift. */
   temperatureC?: number;
+  /** Air pressure at sea level in hPa. Without a value a usual one is drawn from the shift. For display only. */
+  pressureHpa?: number;
   /** Real weather: time of the measurement in minutes since 1970, UTC */
   measuredAt?: number;
   lesson?: boolean;

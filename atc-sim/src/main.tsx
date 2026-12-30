@@ -10,6 +10,7 @@ import "./ui/visual.css";
 import "./ui/strips.css";
 import "./ui/menu.css";
 import "./ui/accessibility.css";
+import "./ui/workspace.css";
 
 clearOldStorage(localStorage);
 restoreLanguage();

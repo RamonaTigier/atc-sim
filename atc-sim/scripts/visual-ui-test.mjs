@@ -23,19 +23,21 @@ try {
     Scene3D.prototype.update = function (...args) { const result = original.apply(this, args); window.visualScene = this; return result; };
   });
   await page.waitForFunction(() => !!window.visualScene);
-  const focused = await area(); assert(focused > .54, `Szene im Fokus zu klein: ${focused}`);
+  const focused = await area(); assert(focused > .48, `Szene im Fokus zu klein: ${focused}`);
   await page.screenshot({ path: ".tmp/visual-day-focus.png" });
   await page.$eval(".stage", (el) => el.scrollIntoView());
   await (await page.$(".stage")).screenshot({ path: ".tmp/visual-day-scene.png" });
-  await page.click(".focus-button"); await settle(); const normal = await area(); assert(focused > normal * 1.2);
+  await page.click(".monitors-all"); await settle(); const normal = await area(); assert(focused > normal * 1.2);
   await page.screenshot({ path: ".tmp/visual-day-workbench.png" });
-  await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press("v"); await settle();
-  assert.equal(await page.$eval(".focus-button", (el) => el.getAttribute("aria-pressed")), "true");
-  for (const [label, selector] of [["Boden", ".ground-panel"], ["Radar", ".radar"], ["Funk", ".radio"]]) {
-    await clickText(".scene-tools button", label); await settle();
-    assert(await page.$eval(selector, (el) => { const r = el.getBoundingClientRect(); return r.width > 100 && r.height > 100 && r.bottom < document.querySelector(".strip").getBoundingClientRect().top; }));
-    await clickText(".scene-tools button", label);
-  }
+  // V: all, each one alone, none, and all again. The buttons mix freely, R shows and hides the radio.
+  const shown = () => page.evaluate(() => [[".ground-panel", "Boden"], [".radar", "Radar"], [".traffic", "Traffic"], [".radio", "Funk"]].filter(([selector]) => { const box = document.querySelector(selector)?.getBoundingClientRect(); return box && box.width > 100 && box.height > 60; }).map(([, name]) => name).join());
+  const press = async (key) => { await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press(key); await settle(); return shown(); };
+  assert.equal(await shown(), "Boden,Radar,Traffic"); assert.deepEqual([await press("v"), await press("v"), await press("v"), await press("v")], ["Boden", "Radar", "Traffic", ""]); assert(Math.abs(await area() - focused) < .01);
+  assert.match(await page.$eval(".monitors-all", (el) => el.textContent), /Alle Monitore \(V\)/); assert.deepEqual(await page.$$eval("[data-monitor]", (all) => all.map((el) => el.getAttribute("aria-pressed"))), ["false", "false", "false"]);
+  assert.equal(await press("r"), "Funk"); assert(await page.$eval(".radio", (el) => { const r = el.getBoundingClientRect(), board = document.querySelector(".flights").getBoundingClientRect(), strip = document.querySelector(".strip").getBoundingClientRect(); return r.right <= board.left && r.bottom <= strip.top - 20 && r.left > innerWidth / 3; }), "Funk steht unten rechts über dem Bild, darunter bleibt Platz");
+  await page.click(".radio-fold"); await settle(); await page.click(".radio-chip"); await settle(); assert.equal(await shown(), "Funk"); await press("r");
+  await page.click("[data-monitor=ground]"); await page.click("[data-monitor=traffic]"); await settle(); assert.equal(await shown(), "Boden,Traffic"); assert.equal(await page.$(".scene-top .operations"), null, "mit Traffic stehen oben keine Meldungen"); await page.click("[data-monitor=traffic]"); await settle(); assert(await page.$(".scene-top .operations"));
+  await page.click(".monitors-all"); await settle(); assert.equal(await shown(), "Boden,Radar,Traffic"); for (let i = 0; i < 4; i++) await press("v"); assert.equal(await shown(), "");
   assert(await page.$eval(".recommended-command", (el) => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest(".recommended-command") !== null; }));
   const audit = await page.evaluate(() => {
     const s = window.visualScene, airport = s.scene.children.find((o) => o.children.some((child) => child.name === "terrain"));
@@ -63,12 +65,12 @@ try {
   console.log("✓ Sparsam schaltet Spiegelung und Relief ab, alte Daten werden frei, zurück auf Mittel klappt");
   await page.evaluate(() => localStorage.setItem("final-vector.window.v1.flights", JSON.stringify({ x: 330, y: 160, width: 315, height: 270 })));
   await page.reload(); await page.waitForSelector(".focus-mode .topbar");
-  assert(await page.$eval(".flights", (el) => { const r = el.getBoundingClientRect(); return r.right > innerWidth - 20 && r.width === 224; }));
-  await page.click(".focus-button"); await settle();
+  assert(await page.$eval(".flights", (el) => { const r = el.getBoundingClientRect(); return r.x === 330 && r.width === 315; }), "ohne Monitore bleibt die Liste, wo der Spieler sie hingestellt hat");
+  await page.click(".monitors-all"); await settle();
   assert(await page.$eval(".flights", (el) => { const r = el.getBoundingClientRect(); return r.x === 330 && r.width === 315; }));
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("final-vector.window.v1.flights")).x), 330);
-  await page.click(".focus-button"); await settle();
-  console.log("✓ Bewegliche Flugliste steht im Fokus an ihrem Platz und kehrt danach zurück");
+  for (let i = 0; i < 4; i++) await press("v");
+  console.log("✓ Bewegliche Kontrollstreifen bleiben bei jeder Wahl der Monitore an ihrem Platz");
   await page.setViewport({ width: 390, height: 844 }); await settle();
   if (!(await page.$eval(".flights", (el) => el.getBoundingClientRect().width > 0))) await clickText(".mobile-navigation button", "Flüge");
   await settle(); await page.click(".flights .row");

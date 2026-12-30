@@ -122,7 +122,7 @@ try {
   await page.goto(`${base}/?level=ground-school&mode=standard&lite=1`); await wait(".mobile-navigation"); await pause();
   await clickText(".flights .row", "KST101"); await wait(".recommended-command");
   assert.equal(await page.$eval(".flights", (el) => getComputedStyle(el).display), "none");
-  for (const [label, selector] of [["Radar", ".radar"], ["Boden", ".ground-panel"], ["Funk", ".radio"]]) {
+  for (const [label, selector] of [["Radar", ".radar"], ["Boden", ".ground-panel"], ["Traffic", ".traffic"], ["Funk", ".radio"]]) {
     await clickText(".mobile-navigation button", label); await page.waitForFunction((selector) => document.querySelector(selector).getBoundingClientRect().width > 0, {}, selector);
     await clickText(".mobile-navigation button", label); await settle();
   }
