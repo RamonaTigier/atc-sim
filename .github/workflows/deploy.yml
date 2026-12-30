@@ -31,7 +31,7 @@ jobs:
         run: npm run accept
         working-directory: atc-sim
       - name: Build (GitHub Pages braucht den Basispfad /atc-sim/)
-        run: npx vite build --base=/atc-sim/
+        run: npm run build:public -- --base=/atc-sim/
         working-directory: atc-sim
       - uses: actions/upload-pages-artifact@v3
         with:

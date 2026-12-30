@@ -66,7 +66,7 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-Unter Windows geht es auch ohne Befehle: `Start_ATC-Sim.ps1` im Hauptordner öffnet ein Menü zum Spielen, Prüfen, Bauen und für Flugplatzdaten. Enter startet das Spiel, fehlende Pakete installiert das Skript selbst. `.\Start_ATC-Sim.ps1 -Aktion Spiel` startet es ohne Menü.
+Unter Windows geht es auch ohne Befehle: `Start_ATC-Sim.ps1` im Hauptordner öffnet ein Menü zum Spielen, Prüfen und Bauen. Enter startet das Spiel, fehlende Pakete installiert das Skript selbst. `.\Start_ATC-Sim.ps1 -Aktion Spiel` startet es ohne Menü.
 
 Der Entwicklungsserver ist nur auf dem eigenen Rechner erreichbar. Um das Spiel im eigenen WLAN auf dem Handy oder einem anderen PC zu testen, `npm run dev:lan` starten und dort `http://<eigene-IP>:5173` öffnen (unter Windows node.exe für private Netzwerke freigeben). In fremden Netzen nicht verwenden.
 
@@ -82,21 +82,11 @@ npm run accept     # Typprüfung + alle Logiktests, ohne Browser
 npm run ui:test    # Tests im Browser, benötigt Chrome/Edge; vorher in einem zweiten Terminal npm run dev starten
 ```
 
-Die einzelnen Testgruppen (`sim` / `gameplay` / `planning` / `challenge` / `edge` / `experience` / `operations` / `decisions` / `control` / `i18n` / `save` / `radio` / `view` / `stations` / `airfield` / `glider` / `everyday` / `fog` / `sources`) und die zugehörigen Browsertests beschreibt [atc-sim/README.md](atc-sim/README.md).
+Die einzelnen Testgruppen (`sim` / `gameplay` / `planning` / `challenge` / `edge` / `experience` / `operations` / `decisions` / `control` / `i18n` / `save` / `radio` / `view` / `stations` / `airfield` / `glider` / `everyday` / `fog` / `private`) und die zugehörigen Browsertests beschreibt [atc-sim/README.md](atc-sim/README.md).
 
-## Flugplatz importieren
+## Flugplätze
 
-Im Menü von `Start_ATC-Sim.ps1` die Punkte 9 und 10, oder zwei Befehle im Ordner `atc-sim/`, hier für Schwarze Heide (EDLD):
-
-```bash
-npm run airport:fetch -- --icao edld
-npm run airport:import -- ../../atc-sim-json/edld/osm.geojson scripts/airports/edld.profile.json src/data/airports/edld.json
-```
-
-1. `airport:fetch` lädt Stammdaten von [OurAirports](https://ourairports.com/data/) (gemeinfrei) und die Karte aus [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL 1.0). Das Ergebnis liegt in `atc-sim-json/` neben dem Repository, nicht darin.
-2. `airport:import` baut daraus zusammen mit einem Profil die Flughafendatei des Spiels.
-
-Das Profil enthält, was keine Karte weiß: Rollrichtungen, Parkpositionen, An- und Abflugpunkte und Funk. Für jeden neuen Platz muss es einmal angelegt werden. Namen, Adressen und Telefonnummern aus der Karte werden nicht gespeichert. Vorhandene Dateien ersetzen beide Befehle nur nach Rückfrage, der alte Stand liegt danach in `atc-sim-json/_backup/`. Die Daten sind nur für das Spiel gedacht, nicht für die echte Luftfahrt. Alle Optionen stehen in der [Anleitung für Inhalte](docs/CONTENT-GUIDE.md), Abschnitt 1.8.
+Im Repository liegen Kestrel, Kestrel Airpark, Schwarze Heide, Essen-Mülheim und Siegerland, Mönchengladbach und Niederrhein sind geplant. Weitere Plätze können außerhalb in `atc-sim-json/spiel/` neben dem Repository liegen. Lokale Builds nehmen sie dann mit, ein Build aus dem Repository allein enthält sie nicht. Aufbau und Regeln stehen in der [Anleitung für Inhalte](docs/CONTENT-GUIDE.md), Abschnitt 1.
 
 ## Bedienung in Kürze
 
@@ -124,7 +114,7 @@ atc-sim/src/content/ eigene Inhalte von CAMASS, nicht unter MIT
 atc-sim/src/i18n/    alle Texte: de.ts (Vorlage) und en.ts
 atc-sim/src/views/   3D-Szene mit three.js
 atc-sim/src/ui/      Oberfläche mit React
-atc-sim/scripts/     Tests, Screenshot-Skripte und Flugplatz-Import
+atc-sim/scripts/     Tests, Screenshot-Skripte und Prüfung auf private Dateien
 docs/                Entwürfe, Fahrplan und Konkurrenzanalyse
 ```
 

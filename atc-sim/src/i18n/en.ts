@@ -953,6 +953,7 @@ export const en: Messages = {
     title: "Credits",
     license: "License:",
     group: { game: "Game", online: "Services the game uses", included: "Data included", libraries: "Libraries and fonts", tools: "Tools for new airfields" },
+    airport: "Map of the airfield, extended for the game:",
     terms: { content: "All rights reserved", overpass: "Free access, data under ODbL 1.0", brightsky: "Free access, data from Deutscher Wetterdienst", nws: "Open data, free to use", voices: "Part of the browser", faa: "Public domain", ourairports: "Public domain" },
     text: {
       developer: "Further development as Final Vector. © 2026 CAMASS, the code is under the MIT License.",

@@ -115,7 +115,7 @@ function joinRings(parts: Vec2[][]): Vec2[][] {
   return done;
 }
 
-/** Same flat plane as `scripts/import-osm.ts`, so roads meet the airport where they should. */
+/** Same flat plane as the import of the airport files, so roads meet the airport where they should. */
 export function toLocal({ lat, lon }: { lat: number; lon: number }): (p: { lat: number; lon: number }) => Vec2 {
   const phi = lat * Math.PI / 180, perLat = 111132.95 - 559.85 * Math.cos(2 * phi) + 1.18 * Math.cos(4 * phi), perLon = 111412.88 * Math.cos(phi) - 93.5 * Math.cos(3 * phi);
   return (p) => ({ x: (p.lon - lon) * perLon, y: (p.lat - lat) * perLat });

@@ -95,6 +95,8 @@ import myport from "./myport.json";
 export const AIRPORTS = { kestrel: kestrel as AirportDef, myport: myport as AirportDef };
 ```
 
+Die Kennung außerdem in `scripts/public-airports.ts` eintragen, sonst bricht `npm run public:check` ab.
+
 ### 1.7 Funkfrequenzen
 
 ```json
@@ -120,60 +122,18 @@ export const AIRPORTS = { kestrel: kestrel as AirportDef, myport: myport as Airp
 
 ### 1.8 Echter Platz aus OpenStreetMap
 
-1. Daten holen (in `atc-sim/`): `npm run airport:fetch -- --icao edld`. Das Ergebnis liegt in `atc-sim-json/edld/` neben dem Repository, siehe unten.
-2. Ein Profil nach dem Muster `scripts/airports/edld.profile.json` anlegen. Darin steht, was die Karte nicht weiß: Funk, Rollrichtungen, Parkpositionen, An- und Abflugpunkte, Gebäudehöhen, Dächer, Wald und Felder. Die Grenze aus der Karte erscheint als Zaun. Kreuzt sie Rollwege, wie bei Wohnhäusern am Flugplatz, gehört `"fence": false` zu `airport`, `ground:test` prüft das. Positionen sind `[längs, südlich]` in Metern ab dem ersten Pistenende.
-3. `npm run airport:import -- ../../atc-sim-json/<icao>/osm.geojson scripts/airports/<icao>.profile.json src/data/airports/<icao>.json`
-4. Registrieren (1.6), Lizenz in `src/data/airports/LICENSE.md` und `LICENSE` ergänzen.
+Die Dateien echter Plätze entstehen mit eigenen Werkzeugen, die nicht zu diesem Repository gehören. Sie bauen aus der Karte von OpenStreetMap und einem Profil die Flughafendatei. Eine erzeugte Datei nicht von Hand ändern, die nächste Umwandlung überschreibt sie.
 
-Sonderfälle im Profil, Beispiele in `edle.profile.json` und `edgs.profile.json`:
+- Kommen Flächen oder Umrisse aus OpenStreetMap, steht die Datei unter der ODbL 1.0. Dann gehören dazu: `source` in der Datei, ein Eintrag in `src/data/airports/LICENSE.md` und in `LICENSE`. Credits und Quellenangabe im Spiel folgen von selbst aus `source`.
+- Keine Namen von Firmen und Vereinen, keine Adressen und Telefonnummern.
+- `scenery` enthält Gebäude, Flächen und Umgebung. `scenery.fence: false` lässt den Zaun weg, wenn die Grenze Rollwege kreuzt, `ground:test` prüft das.
+- Parkpositionen 23 bis 26 m von der Rollspur entfernt und je Knoten nur eine, sonst blockieren sich Flugzeuge in Zufallsschichten.
 
-- `buildings.withinM`: Gebäude, die weiter von der Platzgrenze weg liegen, bleiben draußen. In der Stadt hält das die Datei klein.
-- `tower.at` als [Meter längs der Piste, Meter südlich davon]: Fuß des Turms, falls die Karte ihn nicht zeigt.
-- Ist der Platz in OpenStreetMap nur ein Punkt, rechnet `airport:fetch` den Umriss 60 m um Pisten, Rollwege und Vorfelder. Mit `"fence": false` steht dort kein Zaun.
-- Parkpositionen 23 bis 26 m von der Rollspur entfernt setzen und je Knoten nur eine, sonst blockieren sich Flugzeuge in Zufallsschichten.
+**Öffentlich oder privat**
 
-Der Umwandler übernimmt nur Geometrie. Die erzeugte Datei nicht von Hand ändern, sondern das Profil. Sie steht unter der ODbL 1.0.
-
-**Was `airport:fetch` liefert**
-
-| Datei | Inhalt | Quelle und Lizenz |
-|---|---|---|
-| `base.json` | Name, Lage, Höhe, Pisten, Frequenzen, Funkfeuer und Flugplätze im Umkreis von 25 NM | OurAirports, gemeinfrei |
-| `osm.geojson` | Platzumriss, Pisten, Rollwege, Vorfelder, Gebäude, Rollhalte, Lampen, PAPI, Windsack (fehlt er, schätzt `src/views/windsock.ts` einen Platz). Eingabe für `airport:import` | OpenStreetMap, ODbL 1.0 |
-| `sources.json` | Quelle, Lizenz und Abrufdatum je Datei | |
-
-| Option | Wirkung |
-|---|---|
-| `--out <Ordner>` | anderes Ziel. Ordner im Repository lehnt das Skript ab |
-| `--margin <Meter>` | Umgebung außerhalb der Platzgrenze. Ohne Angabe 800 an kleinen Plätzen, sonst 300. In Städten kleiner wählen, sonst kommen über tausend Häuser mit |
-| `--refresh` | OurAirports-Tabellen neu laden. Sonst gelten sie einen Tag, sie liegen in `atc-sim-json/_cache/` |
-| `--overpass <URL>` | anderer Overpass-Server |
-| `--overwrite` | vorhandene Daten ohne Rückfrage ersetzen, gilt auch für `airport:import`. Gesichert wird trotzdem |
-
-- `radio` in `base.json` enthält nur Frequenzen des Platzes und dient als Vorlage für das Profil. Frequenzen, die sich viele Plätze teilen (etwa „Langen Information“), stehen mit `regional: true` unter `otherFrequencies`.
-- Das Profil hat Vorrang. OurAirports ist lückenhaft: Bei EDLD fehlt die versetzte Schwelle, und der Belag ist falsch. Unterschiede zwischen beiden Quellen meldet das Skript als „Hinweis“.
-- Namen, Betreiber, Adressen und Telefonnummern aus OpenStreetMap entfernt das Skript vor dem Speichern. Ein Export von Hand über overpass-turbo.eu geht weiterhin, enthält diese Angaben aber und gehört nie ins Repository.
-- Gibt es schon Daten, fragen `airport:fetch` und `airport:import` nach. Ohne Zustimmung bleibt alles, wie es ist. Vor dem Ersetzen kommt der alte Stand nach `atc-sim-json/_backup/<icao>/` oder `_backup/import/`, je Vorgang in einen eigenen Ordner mit Datum und Uhrzeit. Alte Sicherungen löscht niemand automatisch.
-- Viele Plätze auf einmal: `create-airport-JSONs.ps1` im Hauptordner sucht je Land oder Bundesland einen Platz ähnlich EDLE. Ohne Angabe entsteht nur die Liste `atc-sim-json/auswahl.csv`, `-Land DE -Holen` lädt die Daten für alle Bundesländer, `-Anzahl 5` begrenzt den Lauf.
-- Beides geht auch über das Menü von `Start_ATC-Sim.ps1`, Punkte 8 bis 10.
-- Fällt OpenStreetMap aus, wird nur `base.json` erneuert, eine vorhandene `osm.geojson` bleibt.
-- Nicht enthalten sind An- und Abflugverfahren, Betriebszeiten, Rollrichtungen und Parkpositionen.
-- `npm run sources:test` prüft Umwandlung und Import ohne Netz.
-
-**Profil berechnen, ansehen und korrigieren**
-
-| Aufruf in `atc-sim/` | Wirkung |
-|---|---|
-| `npm run airport:extra -- --icao edle` | holt FAA (USA) oder openAIP (übrige Länder): Funk, Seite der Platzrunde, versetzte Schwellen. `airport:fetch` macht das selbst, sobald es kann |
-| `npm run airport:profile -- --icao edle` | berechnet `atc-sim-json/edle/profil.json` und lässt je Richtung sechs Probeflüge laufen. `--all` nimmt jeden Platz ohne Profil, `--recalculate` ersetzt ein vorhandenes |
-| `npm run airport:edit -- --icao edle` | zeigt das Profil im Browser zum Korrigieren. Auch über `Flugplatz-Profile.ps1` |
-
-- openAIP braucht einen kostenlosen Schlüssel. Er steht in `atc-sim-json/openaip-key.txt`, also außerhalb des Repositorys.
-- `status` im Profil nennt je Teil `berechnet` oder `geprüft`. Der Import übernimmt das in die Flughafendatei.
-- Daten von openAIP (CC BY-NC 4.0) stehen nur in `openaip.json` und `profil.openaip.json`. Sie dürfen nie in eine Datei mit OpenStreetMap-Daten (ODbL). `withOverlay()` legt sie erst im Speicher darüber.
-- Der Import nimmt auch `../../atc-sim-json/<icao>/profil.json` als Profil. Danach wie oben registrieren.
-- Berechnet wird für eine befestigte Piste und kleine Flugzeuge (Positionen der Größe `S`).
-- `npm run profile:test` prüft alles ohne Netz.
+- Ins Repository dürfen nur Plätze, die in `scripts/public-airports.ts` stehen. `npm run public:check` bricht sonst ab, auch in `accept`, in jedem Build und in der CI.
+- Alle anderen liegen außerhalb in `atc-sim-json/spiel/<icao>/`, je Platz `airport.json` (wie oben) und `content.json` mit Schichten und Texten. Das Format steht in `src/data/private-airports.ts`, `scripts/private-airports.ts` prüft es beim Start.
+- Ist der Ordner da, enthalten Entwicklungsserver, `npm run build` und `npm run build:itch` diese Plätze samt Quellenangabe in Credits und `airport-data/`. `npm run dev:public` und `npm run build:public` lassen sie weg.
 
 ### 1.9 Segelflug
 
@@ -183,7 +143,7 @@ Der Umwandler übernimmt nur Geometrie. Die erzeugte Datei nicht von Hand änder
 - `area: { center, topM }`: Gebiet zum Kreisen und größte Höhe über dem Platz
 - `lights`: Orte der gelben Warnlichter
 
-Die Schicht bestimmt mit `gliders: [{ callsign, launchesMin, flightMin }]`, wer wann startet und wie lange er oben bleibt. Zwischen zwei Starts braucht die Winde etwa zweieinhalb Minuten. Der Umwandler nimmt die Bahnen aus der Karte (`TKOF` und `LDG`), Gebiet und Lichter stehen im Profil.
+Die Schicht bestimmt mit `gliders: [{ callsign, launchesMin, flightMin }]`, wer wann startet und wie lange er oben bleibt. Zwischen zwei Starts braucht die Winde etwa zweieinhalb Minuten. 
 
 ---
 
@@ -209,7 +169,7 @@ Die Schicht bestimmt mit `gliders: [{ callsign, launchesMin, flightMin }]`, wer 
 - `toraM` an einer Pistenrichtung: Startstrecke, falls sie kürzer als die Piste ist. Typen mit längerem `takeoffRollM` dürfen dort nicht im Flugplan stehen.
 - `surface` an einer Pistenrichtung: `"asphalt"` (Standard) oder `"grass"`. Gras verlängert Start- und Landestrecke, nass noch mehr.
 - `heliport.routes: [{ name, hold, notWithGliders }]`: Jeder Weg hat einen eigenen Wartepunkt, `route` am Hubschrauber wählt ihn, sonst gilt der erste offene. `yields: true` lässt Hubschrauber warten, solange ein Motorflugzeug im Endanflug, auf der Piste oder gerade gestartet ist.
-- Bei echten Plätzen gehören diese Angaben ins Profil unter `airport` oder nach `scripts/airports/<icao>.rules.json`, sonst überschreibt sie der nächste Import. Die Regeldatei gilt vor dem Profil und übersteht eine Neuberechnung. Hubschrauberwege stehen dort als Himmelsrichtung und Entfernung vom Hubschrauberplatz der Karte.
+- Bei echten Plätzen gehören diese Angaben in die Regeldatei der Werkzeuge, sonst überschreibt sie der nächste Import.
 
 ### 1.11 Seed-Modus und Schriftzug
 

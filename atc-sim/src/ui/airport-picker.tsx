@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getAirport, type AirportId } from "../data/airports";
+import { privateInfo } from "../data/private-airports";
 import { countryName, regionName } from "../data/regions";
 import { T, language } from "../i18n";
 import { NO_FILTER, countriesOf, findAirports, regionsOf } from "./airport-search";
@@ -21,7 +22,7 @@ export function AirportPicker({ ids, selected, onPick }: { ids: readonly Airport
     </div>
     <div className="airport-count"><span role="status">{words.count(found.length, airports.length)}</span>{filtered && <button className="ghost" onClick={() => setFilter(NO_FILTER)}>{words.reset}</button>}</div>
     <div className="airport-picker" role="group" aria-label={T.main.airport} ref={list}>
-      {found.map(({ id, name, icao, country, region }) => <button key={id} data-airport={id} className={id === selected ? "on" : ""} aria-pressed={id === selected} onClick={() => onPick(id as AirportId)}><b>{name} <small>{icao}</small></b><span>{T.main.airportInfo[id] ?? [region && regionName(region), country && countryName(country)].filter(Boolean).join(", ")}</span></button>)}
+      {found.map(({ id, name, icao, country, region }) => <button key={id} data-airport={id} className={id === selected ? "on" : ""} aria-pressed={id === selected} onClick={() => onPick(id as AirportId)}><b>{name} <small>{icao}</small></b><span>{T.main.airportInfo[id] ?? privateInfo(id) ?? [region && regionName(region), country && countryName(country)].filter(Boolean).join(", ")}</span></button>)}
       {!found.length && <p className="airport-none">{words.none}</p>}
     </div>
   </section>;

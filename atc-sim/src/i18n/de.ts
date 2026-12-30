@@ -965,6 +965,7 @@ export const de = {
     title: "Credits",
     license: "Lizenz:",
     group: { game: "Spiel", online: "Dienste, die das Spiel nutzt", included: "Enthaltene Daten", libraries: "Bibliotheken und Schriften", tools: "Werkzeuge für neue Flugplätze" },
+    airport: "Karte des Platzes, für das Spiel ergänzt:",
     terms: { content: "Alle Rechte vorbehalten", overpass: "Zugang frei, Daten unter ODbL 1.0", brightsky: "Zugang frei, Daten vom Deutschen Wetterdienst", nws: "Offene Daten, frei nutzbar", voices: "Teil des Browsers", faa: "Gemeinfrei", ourairports: "Gemeinfrei" },
     text: {
       developer: "Weiterentwicklung als Final Vector. © 2026 CAMASS, der Code steht unter der MIT-Lizenz.",

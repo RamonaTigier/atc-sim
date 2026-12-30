@@ -2,6 +2,15 @@
 
 Versionen folgen dem Muster Major.Minor.Patch. Nach 0.3.0 erhöht jede neue Version wieder nur den Patch. Die Nummer steht in `atc-sim/package.json`.
 
+## 0.3.10 (2026-12-30)
+
+- Die Werkzeuge zum Erstellen neuer Flugplätze samt Profilen, Platzregeln und Tests gehören nicht mehr zu diesem Repository. Die Befehle `airport:*`, `sources:test` und `profile:test`, `create-airport-JSONs.ps1` und `Flugplatz-Profile.ps1` entfallen hier, ebenso die Flugplatzpunkte im Menü von `Start_ATC-Sim.ps1`. Kestrel, Kestrel Airpark, Schwarze Heide, Essen-Mülheim und Siegerland bleiben im Spiel.
+- Neu: Das Spiel nimmt weitere Flugplätze aus `atc-sim-json/spiel/` neben dem Repository auf, falls der Ordner da ist. Ohne ihn baut und testet es wie bisher. `npm run build:public` und `npm run dev:public` lassen sie immer weg, die CI baut damit.
+- Neu: `npm run public:check` bricht ab, wenn ein nicht freigegebener Platz, ein Profil, Rohdaten oder ein Schlüssel im Repository liegt. Die Prüfung läuft in `accept`, in jedem Build und als Hook vor dem Commit (`.githooks`).
+- Neu: Die Credits nennen für jeden Flugplatz mit Kartendaten Quelle und Lizenz. Builds mit weiteren Plätzen legen deren Daten und Lizenz unter `airport-data/` ab.
+- Lizenzhinweise klargestellt: Alle Flughafendateien mit Kartendaten stehen unter der ODbL, auch künftige.
+- Auf niedrigen Bildschirmen bleibt der Startknopf auch bei mehr als vier Flugplätzen im Bild.
+
 ## 0.3.9 (2026-12-30)
 
 - Neu: Flugplatz Essen-Mülheim (EDLE) mit Piste 06/24, Platzrunde nördlich der Piste, Info-Funk auf 119,755 MHz und 259 Gebäuden. Drei Schichten: morgens, zur Mittagszeit und am Abend.
@@ -9,7 +18,6 @@ Versionen folgen dem Muster Major.Minor.Patch. Nach 0.3.0 erhöht jede neue Vers
 - Beide Plätze haben Seed-Modus, eigene Szenarien, aktuelles Wetter und Umgebung aus OpenStreetMap wie Schwarze Heide. Geschätzt oder berechnet sind Parkpositionen, Turm- und Gebäudehöhen, die Zeitfenster für angemeldete Landungen und in Siegerland die Höhe der Platzrunde.
 - Neu: Hinweis in den Optionen unter „Ton“, wenn weniger als vier Stimmen in der Funksprache installiert sind. Die Anleitung dazu gibt es für Windows, macOS, Linux, Android und iPhone/iPad, das eigene System ist vorausgewählt.
 - Neu: Drei Boxen im Hauptmenü: das nächste geplante Feature, die Neuigkeiten dieser Version und die bekannten Fehler, mit Verweisen zum Melden auf GitHub.
-- Import: Plätze, die in OpenStreetMap nur ein Punkt sind, bekommen einen berechneten Umriss. Im Profil neu sind `buildings.withinM` und `tower.at`.
 - Prüfungen: beide Plätze in `airfield:test` mit je 40 Zufallsschichten, Menü und Stimmen-Anleitung in `layout:ui:test`. `i18n:test` verlangt, dass die Boxen zur Version passen.
 
 ## 0.3.8 (2026-12-30)

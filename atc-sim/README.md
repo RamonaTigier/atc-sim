@@ -47,11 +47,10 @@ npm run everyday:test # Betriebszeiten, Lärmschutz, Nachtanflug, Platzrunden, H
 npm run everyday:ui:test # Entscheidungen mit J und K, Hubschrauber, Schirme und Nacht im Browser
 npm run fog:test # Schlechte Sicht: Entscheidungspunkt, Mindestsicht, Abstände, Warten, Zufallsschichten
 npm run fog:ui:test # Anzeige von Sicht, Regeln und Vorhersage im Browser
-npm run sources:test # Umwandlung der Internetdaten und Import, ohne Netz
-npm run airport:fetch -- --icao edld # Daten eines Flugplatzes aus dem Internet holen, siehe ../docs/CONTENT-GUIDE.md §1.8
-npm run airport:import # OpenStreetMap-Export in Flughafendaten umwandeln, siehe ../docs/CONTENT-GUIDE.md §1.8
+npm run private:test # Private Plätze: Einbindung, Quellenpflicht, Prüfung des Repositorys
+npm run public:check # nichts Privates im Repository, siehe „Öffentliche und private Flugplätze“
 npm run surroundings:test # Umgebungsdaten: Abfrage, Umwandlung, keine Namen
-npm run scenario:test # Eigene Szenarien und Seeds: Codes, Grenzen, 117 Schichten mit dem Bot
+npm run scenario:test # Eigene Szenarien und Seeds: Codes, Grenzen, 189 Schichten mit dem Bot
 npm run weather:test # Aktuelles Wetter: Umrechnung, Code, Spielstand, 120 Schichten mit dem Bot, ohne Netz
 npm run weather:ui:test # Laden, Ablehnen und Ausfall des Wetterdienstes im Browser, ohne Netz
 npm run strips:test  # Kennzeichen, Flugplatzsuche, Zustände der Flugstreifen, PPR-Zettel
@@ -169,22 +168,19 @@ Deutsch ist voreingestellt, in den Optionen lässt sich Englisch wählen. Die Wa
 - **Sichtbarer Betrieb**: Der Windsack folgt Richtung und Stärke des simulierten Winds. Bei Kontrollen erscheinen Sperrzeichen auf Karte und Piste, das Fahrzeug fährt nur während der echten Sperrung. Pause und Sprünge in der Wiederholung nutzen dieselbe Simulationszeit.
 - Wirbelschleppen, Bremswerte und Sollzeiten sind Spielparameter. Prüfung, Umsetzung und weitere Physik: [Simulation und Steuerung](../docs/ATC-PHYSICS-AND-CONTROL.md). Lückenanalyse und weiterer Plan: `../docs/ATC-PLAYABILITY-PLAN.md`.
 
-## Flugplatz importieren
+## Öffentliche und private Flugplätze
 
-| Schritt | Befehl oder Datei | Ergebnis |
-|---|---|---|
-| 1. Daten holen | `npm run airport:fetch -- --icao edle --margin 100` | `atc-sim-json/edle/` neben dem Repository mit `base.json`, `osm.geojson` und `sources.json` |
-| 2. Profil anlegen | `scripts/airports/edle.profile.json` nach dem Muster von `edld.profile.json` | Funk, Rollrichtungen, Parkpositionen, An- und Abflugpunkte, Gebäudehöhen |
-| 3. Umwandeln | `npm run airport:import -- ../../atc-sim-json/edle/osm.geojson scripts/airports/edle.profile.json src/data/airports/edle.json` | Flughafendatei des Spiels |
-| 4. Eintragen | `../docs/CONTENT-GUIDE.md` §1.6 und Lizenzhinweise | Der Platz steht im Spiel zur Verfügung |
+| Befehl | Enthaltene Plätze |
+|---|---|
+| `npm run dev`, `npm run build`, `npm run build:itch` | alle aus dem Repository und, falls vorhanden, die aus `atc-sim-json/spiel/` neben dem Repository |
+| `npm run dev:public`, `npm run build:public` | nur die aus dem Repository, ebenso jeder Build auf GitHub |
+| `npm run public:check` | bricht ab, wenn ein nicht freigegebener Platz, ein Profil, Rohdaten oder ein Schlüssel im Repository liegt |
 
-- Vorhandene Dateien ersetzen `airport:fetch` und `airport:import` nur nach Rückfrage. Der alte Stand liegt danach in `atc-sim-json/_backup/` neben dem Repository. `--overwrite` überspringt die Frage, nicht die Sicherung.
-- Beide Befehle stehen auch im Menü von `Start_ATC-Sim.ps1` (Punkte 9 und 10).
-- `--margin` legt fest, wie viele Meter Umgebung außerhalb der Platzgrenze mitkommen. In Städten klein wählen, sonst werden es über tausend Gebäude.
-- „Hinweis“ am Ende nennt Unterschiede zwischen OurAirports und OpenStreetMap. Maßgeblich ist das Profil.
+- Freigegeben sind die Plätze in `scripts/public-airports.ts`.
+- Die Prüfung läuft in `accept`, in jedem Build und in der CI. Vor jedem Commit läuft sie, wenn du einmal `git config core.hooksPath .githooks` ausführst.
+- Builds mit privaten Plätzen nennen deren Quellen in den Credits und legen Daten und Lizenz unter `airport-data/` ab.
+- Browsertests erwarten nur die öffentlichen Plätze. Gibt es private, vorher `npm run dev:public` starten.
 - Alle npm-Befehle laufen in diesem Ordner, nicht in der Wurzel des Repositorys. Meldet npm `Could not read package.json`, zuerst `cd atc-sim` ausführen.
-- Aufbau: `scripts/fetch-airport.ts` lädt und speichert, `scripts/airport-sources.ts` wandelt um, `scripts/import-osm.ts` baut die Flughafendatei, `scripts/overwrite.ts` fragt vor dem Überschreiben und sichert. `npm run sources:test` prüft alles ohne Netz.
-- Quellen, Lizenzen und alle Optionen: `../docs/CONTENT-GUIDE.md` §1.8.
 
 ## Verzeichnisse
 
@@ -199,7 +195,7 @@ src/content/  eigene Inhalte von CAMASS, nicht unter MIT
 src/i18n/     Texte auf Deutsch und Englisch
 src/views/    three.js-Szene
 src/ui/       React-Oberfläche
-scripts/      Tests ohne Browser, Abruf und Import von Flugplätzen
+scripts/      Tests ohne Browser, Einbindung privater Plätze, Prüfung des Repositorys
 ```
 
 ## Testparameter

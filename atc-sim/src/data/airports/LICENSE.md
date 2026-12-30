@@ -7,9 +7,8 @@
 | `k1t7.json` | [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `edle.json` | [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `edgs.json` | [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
-| `../../../scripts/airports/k1t7.profile.json` | ebenfalls ODbL 1.0, weil es sich auf dieselben Kartendaten bezieht |
-| `../../../scripts/airports/edld.profile.json` | ebenfalls ODbL 1.0, weil es sich auf dieselben Kartendaten bezieht |
-| `../../../scripts/airports/edle.profile.json`, `edgs.profile.json` | ebenfalls ODbL 1.0, weil sie sich auf dieselben Kartendaten beziehen |
+
+Weitere Plätze mit Kartendaten, etwa Mönchengladbach (`edln.json`) und Niederrhein (`edlv.json`), stehen ebenso unter der ODbL und nie unter MIT. Mit jedem kommt hier ein Eintrag und ein eigener Abschnitt dazu. Die Profile unter `scripts/airports/` in früheren Commits stehen ebenfalls unter der ODbL. Builds mit Plätzen von außerhalb des Repositorys legen deren Daten und Lizenz unter `airport-data/` ab.
 
 ## Schwarze Heide (`edld.json`)
 

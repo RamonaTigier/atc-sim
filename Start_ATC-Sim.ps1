@@ -1,31 +1,25 @@
 ﻿<#
 .SYNOPSIS
-    Menü für Final Vector: Air Traffic Control Strategy: spielen, prüfen, bauen und Flugplatzdaten holen.
+    Menü für Final Vector: Air Traffic Control Strategy: spielen, prüfen und bauen.
 .DESCRIPTION
     Ohne Angabe erscheint ein Menü, Enter startet das Spiel. Mit -Aktion läuft genau eine Aufgabe,
     zum Beispiel für eine Verknüpfung: .\Start_ATC-Sim.ps1 -Aktion Spiel
 
-    Fehlende Pakete werden vorher installiert. Vorhandene Flugplatzdaten werden nur nach Rückfrage
-    ersetzt, der alte Stand liegt danach unter atc-sim-json\_backup neben dem Projektordner.
+    Fehlende Pakete werden vorher installiert. Liegen private Flugplätze in atc-sim-json\spiel neben dem
+    Projektordner, sind sie im Spiel und in jedem Build enthalten, außer in „Öffentlicher Build“.
     Strg+C beendet das Spiel und das Skript.
 .EXAMPLE
-    .\Start_ATC-Sim.ps1 -Aktion Daten -Icao edle -Umkreis 100
+    .\Start_ATC-Sim.ps1 -Aktion Build
 #>
 param(
-    [ValidateSet('Menue', 'Spiel', 'WLAN', 'Pruefen', 'Test', 'Browsertest', 'Build', 'Vorschau', 'Uebersicht', 'Daten', 'Import', 'Itch', 'Schluessel')]
-    [string]$Aktion = 'Menue',
-    # Vierstelliger ICAO-Code für Daten und Import
-    [string]$Icao = '',
-    # Meter Umgebung außerhalb der Platzgrenze, leer = Standard des Skripts
-    [string]$Umkreis = ''
+    [ValidateSet('Menue', 'Spiel', 'WLAN', 'Pruefen', 'Test', 'Browsertest', 'Build', 'BuildOeffentlich', 'Vorschau', 'Itch', 'Schluessel')]
+    [string]$Aktion = 'Menue'
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 $appDir = Join-Path $PSScriptRoot 'atc-sim'
 $dataDir = Join-Path (Split-Path $PSScriptRoot -Parent) 'atc-sim-json'
-$profileDir = Join-Path $appDir 'scripts/airports'
-$airportDir = Join-Path $appDir 'src/data/airports'
 # Fester Port: Spielstände und Bestwerte hängen im Browser an dieser Adresse.
 $port = 5173
 $url = "http://localhost:$port/"
@@ -94,9 +88,10 @@ function Invoke-NpmScript([string]$Name, [string[]]$Arguments = @()) {
     if ($LASTEXITCODE -ne 0) { throw "npm run $Name ist fehlgeschlagen. Details stehen oben." }
 }
 
-function Start-Server {
+# Browsertests laufen nur mit den öffentlichen Plätzen, sonst stimmen die erwarteten Zahlen nicht.
+function Start-Server([string]$Mode = 'development') {
     Initialize-Tools
-    $script:server = Start-Process -FilePath $script:node -ArgumentList 'node_modules/vite/bin/vite.js', '--port', $port, '--strictPort' -WorkingDirectory $appDir -NoNewWindow -PassThru
+    $script:server = Start-Process -FilePath $script:node -ArgumentList 'node_modules/vite/bin/vite.js', '--port', $port, '--strictPort', '--mode', $Mode -WorkingDirectory $appDir -NoNewWindow -PassThru
     $null = $script:server.Handle # Sonst fehlt in Windows PowerShell 5.1 später der Exitcode.
     $deadline = (Get-Date).AddSeconds($startTimeoutSec)
     while (-not (Test-Game)) {
@@ -146,18 +141,18 @@ function Start-BrowserTest {
     if (-not $name) { return }
     $own = -not (Test-Game)
     try {
-        if ($own) { Write-Host 'Starte den Server für den Test ...' -ForegroundColor Cyan; Start-Server }
+        if ($own) { Write-Host 'Starte den Server für den Test ...' -ForegroundColor Cyan; Start-Server 'public' }
         Invoke-NpmScript $name
     }
     finally { if ($own) { Stop-Server } }
 }
 
-function Start-Build {
+function Start-Build([string]$Script) {
     if ((Test-Path (Join-Path $appDir 'dist')) -and -not (Confirm-Step 'Der letzte Build in atc-sim\dist wird ersetzt. Fortfahren?')) {
         Write-Host 'Abgebrochen, es wurde nichts geändert.'
         return
     }
-    Invoke-NpmScript 'build'
+    Invoke-NpmScript $Script
 }
 
 function Start-Preview {
@@ -167,7 +162,7 @@ function Start-Preview {
 }
 
 function Start-ItchBuild {
-    if (-not (Test-Path (Join-Path $dataDir 'save-keys.json'))) { throw 'Es fehlt ein eigener Schlüssel für die Spielstände. Bitte zuerst Punkt 12 ausführen.' }
+    if (-not (Test-Path (Join-Path $dataDir 'save-keys.json'))) { throw 'Es fehlt ein eigener Schlüssel für die Spielstände. Bitte zuerst Punkt 10 ausführen.' }
     Invoke-NpmScript 'build:itch'
 }
 
@@ -179,85 +174,19 @@ function New-SaveKey {
     Invoke-NpmScript 'save:key'
 }
 
-function Read-Icao {
-    $code = $Icao
-    if (-not $code) { $code = Read-Host 'ICAO-Code des Flugplatzes, zum Beispiel edle' }
-    $code = $code.Trim().ToLowerInvariant()
-    if ($code -notmatch '^[a-z0-9]{4}$') { throw 'Der Code besteht aus genau vier Buchstaben oder Ziffern, zum Beispiel EDLD oder K1T7.' }
-    return $code
-}
-
-function Get-AirportFiles([string]$Code) {
-    return [pscustomobject]@{
-        Code    = $Code.ToUpperInvariant()
-        Map     = Join-Path $dataDir "$Code/osm.geojson"
-        Profile = Join-Path $profileDir "$Code.profile.json"
-        Game    = Join-Path $airportDir "$Code.json"
-    }
-}
-
-function Show-Airports {
-    $codes = @()
-    if (Test-Path $dataDir) { $codes += Get-ChildItem $dataDir -Directory | Where-Object { $_.Name -match '^[a-z0-9]{4}$' } | ForEach-Object { $_.Name } }
-    if (Test-Path $profileDir) { $codes += Get-ChildItem $profileDir -Filter '*.profile.json' | ForEach-Object { $_.Name -replace '\.profile\.json$', '' } }
-    $codes = @($codes | ForEach-Object { $_.ToLowerInvariant() } | Sort-Object -Unique)
-    if (-not $codes.Count) { Write-Host 'Es gibt noch keine Daten echter Flugplätze.'; return }
-    $state = { param($path) if (Test-Path $path) { (Get-Item $path).LastWriteTime.ToString('dd.MM.yyyy HH:mm') } else { 'fehlt' } }
-    Write-Host ''
-    Write-Host ('  {0,-6} {1,-18} {2,-18} {3,-18}' -f 'Platz', 'Karte', 'Profil', 'Flughafendatei')
-    foreach ($code in $codes) {
-        $files = Get-AirportFiles $code
-        Write-Host ('  {0,-6} {1,-18} {2,-18} {3,-18}' -f $files.Code, (& $state $files.Map), (& $state $files.Profile), (& $state $files.Game))
-    }
-    Write-Host ''
-    Write-Host "Abgerufene Daten: $dataDir"
-}
-
-# Die Rückfrage vor dem Überschreiben stellt das npm-Skript, sie gilt deshalb auch ohne dieses Menü.
-function Get-AirportData {
-    $code = Read-Icao
-    $margin = $Umkreis
-    if (-not $margin -and -not $Icao) { $margin = Read-Host 'Umkreis in Metern (0 bis 5000, in Städten etwa 100), Enter = Standard' }
-    $margin = $margin.Trim()
-    if ($margin -and ($margin -notmatch '^\d{1,4}$' -or [int]$margin -gt 5000)) { throw 'Der Umkreis muss eine ganze Zahl von 0 bis 5000 sein.' }
-    $arguments = @('--icao', $code)
-    if ($margin) { $arguments += '--margin'; $arguments += $margin }
-    Invoke-NpmScript 'airport:fetch' $arguments
-    if (-not (Test-Path (Get-AirportFiles $code).Profile)) {
-        Write-Host ''
-        Write-Host "Für $($code.ToUpperInvariant()) fehlt noch das Profil: atc-sim\scripts\airports\$code.profile.json" -ForegroundColor Yellow
-        Write-Host 'Muster ist edld.profile.json, die Schritte stehen in docs\CONTENT-GUIDE.md, Abschnitt 1.8.'
-    }
-}
-
-function Import-Airport {
-    $code = Read-Icao
-    $files = Get-AirportFiles $code
-    if (-not (Test-Path $files.Map)) { throw "Für $($files.Code) gibt es noch keine Karte. Bitte zuerst die Daten holen." }
-    if (-not (Test-Path $files.Profile)) { throw "Für $($files.Code) fehlt das Profil: $($files.Profile). Muster ist edld.profile.json, siehe docs\CONTENT-GUIDE.md, Abschnitt 1.8." }
-    # Relative Pfade: So stören Leerzeichen im Projektordner npm nicht.
-    Invoke-NpmScript 'airport:import' @("../../atc-sim-json/$code/osm.geojson", "scripts/airports/$code.profile.json", "src/data/airports/$code.json")
-    $index = Join-Path $airportDir 'index.ts'
-    if ((Test-Path $files.Game) -and (Get-Content $index -Raw -Encoding UTF8) -notmatch [regex]::Escape("./$code.json")) {
-        Write-Host "Der Platz ist noch nicht im Spiel eingetragen, siehe docs\CONTENT-GUIDE.md, Abschnitt 1.6." -ForegroundColor Yellow
-    }
-}
-
 $actions = @{
     Spiel       = { Start-Game }
     WLAN        = { Write-Host 'Nur im eigenen Netz verwenden. Auf dem anderen Gerät http://<eigene-IP>:5173 öffnen, beenden mit Strg+C.' -ForegroundColor Yellow; Invoke-NpmScript 'dev:lan' }
     Pruefen     = { Invoke-NpmScript 'accept'; Write-Host 'Alle Prüfungen bestanden.' -ForegroundColor Green }
     Test        = { $name = Select-Test $false; if ($name) { Invoke-NpmScript $name } }
     Browsertest = { Start-BrowserTest }
-    Build       = { Start-Build }
+    Build       = { Start-Build 'build' }
+    BuildOeffentlich = { Start-Build 'build:public' }
     Vorschau    = { Start-Preview }
-    Uebersicht  = { Show-Airports }
-    Daten       = { Get-AirportData }
-    Import      = { Import-Airport }
     Itch        = { Start-ItchBuild }
     Schluessel  = { New-SaveKey }
 }
-$menu = @{ '1' = 'Spiel'; '2' = 'WLAN'; '3' = 'Pruefen'; '4' = 'Test'; '5' = 'Browsertest'; '6' = 'Build'; '7' = 'Vorschau'; '8' = 'Uebersicht'; '9' = 'Daten'; '10' = 'Import'; '11' = 'Itch'; '12' = 'Schluessel' }
+$menu = @{ '1' = 'Spiel'; '2' = 'WLAN'; '3' = 'Pruefen'; '4' = 'Test'; '5' = 'Browsertest'; '6' = 'Build'; '7' = 'BuildOeffentlich'; '8' = 'Vorschau'; '9' = 'Itch'; '10' = 'Schluessel' }
 
 function Show-Menu {
     Write-Host ''
@@ -271,14 +200,11 @@ function Show-Menu {
     Write-Host '     4  Einzelnen Test ausführen'
     Write-Host '     5  Browsertest ausführen'
     Write-Host '  Veröffentlichen'
-    Write-Host '     6  Build erstellen'
-    Write-Host '     7  Build ansehen'
-    Write-Host '    11  ZIP für itch.io erstellen'
-    Write-Host '    12  Neuen Schlüssel für Spielstände anlegen'
-    Write-Host '  Flugplätze'
-    Write-Host '     8  Übersicht der vorhandenen Daten'
-    Write-Host '     9  Daten eines Flugplatzes aus dem Internet holen'
-    Write-Host '    10  Flughafendatei für das Spiel erzeugen'
+    Write-Host '     6  Build erstellen, mit privaten Flugplätzen, falls vorhanden'
+    Write-Host '     7  Öffentlicher Build, nur Flugplätze aus dem Repository'
+    Write-Host '     8  Build ansehen'
+    Write-Host '     9  ZIP für itch.io erstellen'
+    Write-Host '    10  Neuen Schlüssel für Spielstände anlegen'
     Write-Host ''
     Write-Host '     0  Beenden'
     Write-Host ''

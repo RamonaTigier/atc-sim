@@ -1,0 +1,2 @@
+# Shell-Skripte brauchen auch unter Windows einfache Zeilenenden
+.githooks/* text eol=lf

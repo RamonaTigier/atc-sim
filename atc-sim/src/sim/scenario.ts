@@ -1,4 +1,5 @@
 import { AIRPORTS, CLASSIC, REAL_AIRPORTS, getAirport, type AirportId } from "../data/airports";
+import { privateTable, type FieldTraffic } from "../data/private-airports";
 import { T } from "../i18n";
 import { AIRLINES, ARRIVAL_ENTRIES, CHALLENGE_ID, CHALLENGE_VERSION, challengeSeedHash, createChallenge, normalizeChallengeSeed } from "./challenge";
 import { hasLiveSight, isLiveCode, packLive, unpackLive, type LiveWeather } from "./live-weather";
@@ -33,11 +34,11 @@ export interface ScenarioConfig { airport: AirportId; startClockMin: number; tra
 export const DEFAULT_SCENARIO: ScenarioConfig = { airport: REAL_AIRPORTS[0]!, startClockMin: 9 * 60, traffic: "normal", windDirDeg: 270, windKt: 8, sight: "clear", variant: 1 };
 
 /** Types that have to cope with the wind. Light aircraft bear less of it. */
-const TYPES: Record<AirportId, readonly string[]> = { kestrel: ["AT72", "A320", "B77W"], edld: ["UL", "SEP", "MEP"], k1t7: ["UL", "SEP", "MEP"], edle: ["UL", "SEP", "MEP"], edgs: ["SEP", "MEP"] };
+const TYPES: Record<AirportId, readonly string[]> = { kestrel: ["AT72", "A320", "B77W"], edld: ["UL", "SEP", "MEP"], k1t7: ["UL", "SEP", "MEP"], edle: ["UL", "SEP", "MEP"], edgs: ["SEP", "MEP"],
+  ...privateTable(({ content }) => content.traffic.noUltralights ? ["SEP", "MEP"] : ["UL", "SEP", "MEP"]) };
 /** Runways with complete arrival and taxi routes */
-const RUNWAYS: Record<AirportId, readonly string[]> = { kestrel: ["27"], edld: ["26", "08"], k1t7: ["31", "13"], edle: ["24", "06"], edgs: ["31", "13"] };
-/** Traffic of the airfields: stands that never block each other, and where flights come from per runway */
-interface FieldTraffic { stands: readonly string[]; /** Microlights only by arrangement: they stay out of generated traffic */ noUltralights?: boolean; runways: Record<string, { main: string; side: string; straightIn: string; final: string }> }
+const RUNWAYS: Record<AirportId, readonly string[]> = { kestrel: ["27"], edld: ["26", "08"], k1t7: ["31", "13"], edle: ["24", "06"], edgs: ["31", "13"], ...privateTable(({ content }) => Object.keys(content.traffic.runways)) };
+/** Traffic of the airfields */
 const FIELDS: Partial<Record<AirportId, FieldTraffic>> = {
   // W2 stays empty, because its only way out leads past W1.
   edld: { stands: ["P1", "P2", "P3", "P4", "P5", "W1"],
@@ -48,6 +49,7 @@ const FIELDS: Partial<Record<AirportId, FieldTraffic>> = {
     runways: { 31: { main: "RENNEROD", side: "MARIENBERG", straightIn: "DRIEDORF", final: "F31" }, 13: { main: "DAADEN", side: "MARIENBERG", straightIn: "NEUNKIRCHEN", final: "F13" } } },
   k1t7: { stands: ["W1", "W2", "W3", "W4", "W5", "W6"],
     runways: { 13: { main: "CANYON", side: "WIMBERLEY", straightIn: "SISTERDALE", final: "F13" }, 31: { main: "BLANCO", side: "WIMBERLEY", straightIn: "BRACKEN", final: "F31" } } },
+  ...privateTable(({ content }) => content.traffic),
 };
 
 /** The runway most into the wind that every type may use, or nothing if there is none. */

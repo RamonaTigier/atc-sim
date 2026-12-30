@@ -38,7 +38,7 @@ test("Kartendaten nennen Quelle und Lizenz, die Hinweise liegen bei", () => {
 });
 
 test("Keine Firmen, Vereine, Telefonnummern oder Adressen in den Flughafendaten", () => {
-  for (const file of ["../src/data/airports/edld.json", "./airports/edld.profile.json"]) {
+  for (const file of ["../src/data/airports/edld.json"]) {
     const text = read(file); assert.doesNotMatch(text, /GmbH|mbH|e\. ?V\.|verein|gemeinschaft|gesellschaft|aircraft\.com|"(name|operator|phone|email|website|addr[^"]*)":\s*"[^"]*(www|@|\+49)|\+49|@/i, file);
   }
 });
@@ -117,10 +117,10 @@ test("Echter Kestrel: beide Richtungen, Höhe über Meer, Quelle und Hommage", (
   for (let along = 0; along <= 918; along += 5) assert(!covers({ x: east.runway.threshold.x + east.dir.x * along, y: east.runway.threshold.y + east.dir.y * along }, 6));
   for (const way of kestrel.scenery!.taxiways) way.slice(1).forEach((b, i) => { for (let t = 0; t <= 1; t += .02) assert(!covers({ x: way[i]!.x + (b.x - way[i]!.x) * t, y: way[i]!.y + (b.y - way[i]!.y) * t }, 3.7)); });
   assert.equal(spokenText("N142KX"), "November eins vier zwo Kilo X-Ray");
-  for (const file of ["../src/data/airports/k1t7.json", "./airports/k1t7.profile.json"]) assert.doesNotMatch(read(file), /GmbH|LLC|"(name|operator|phone|website)":\s*"[^"]*(www|@)|@/, file);
+  for (const file of ["../src/data/airports/k1t7.json"]) assert.doesNotMatch(read(file), /GmbH|LLC|"(name|operator|phone|website)":\s*"[^"]*(www|@)|@/, file);
 });
 const inRing = (x: number, y: number, ring: { x: number; y: number }[]) => ring.reduce((hit, a, i) => { const b = ring[(i + 1) % ring.length]!; return (a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x ? !hit : hit; }, false);
-/** Which side the circuit lies on, and where flights come from, for the airfields that were added with the profile tools */
+/** Which side the circuit lies on, and where flights come from */
 const ADDED = {
   edle: { id: "edle", name: "Essen-Mülheim", mhz: "119.755", sides: { "06": "left", 24: "right" }, side: "nördlich", plans: { 24: ["NORDOST", "OBERHAUSEN", "STEELE"], "06": ["OBERHAUSEN", "NORDOST", "WEST"] }, stands: ["P1", "P2", "P4", "P6", "P7", "P8"], types: ["UL", "SEP", "SEPL", "MEP"] },
   edgs: { id: "edgs", name: "Siegerland", mhz: "120.38", sides: { 13: "right", 31: "left" }, side: "südwestlich", plans: { 31: ["RENNEROD", "MARIENBERG", "DRIEDORF"], 13: ["DAADEN", "MARIENBERG", "NEUNKIRCHEN"] }, stands: ["P1", "P2", "P3", "P5", "P7", "P9"], types: ["SEP", "SEPL", "MEP"] },
@@ -130,7 +130,7 @@ for (const place of Object.values(ADDED)) {
   test(`${place.name}: beide Richtungen vollständig, Platzrunde ${place.side}, Funk, Quelle und keine fremden Namen`, () => {
     for (const [id, side] of Object.entries(place.sides)) { const idx = buildAirport(airport, id); assert.equal(idx.runway.circuit?.side, side); assert.equal(idx.radio.service, "info"); assert.equal(idx.radio.mhz("INFO").trim(), place.mhz); }
     assert.equal(airport.source?.license, "ODbL-1.0"); assert.equal(airport.country, "DE"); assert(airport.tower); assert(own.length >= 3);
-    for (const file of [`../src/data/airports/${place.id}.json`, `./airports/${place.id}.profile.json`]) assert.doesNotMatch(read(file), /GmbH|mbH|e\. ?V\.|verein|gemeinschaft|gesellschaft|openaip|"(operator|phone|email|website|addr[^"]*)":|\+49|@/i, file);
+    for (const file of [`../src/data/airports/${place.id}.json`]) assert.doesNotMatch(read(file), /GmbH|mbH|e\. ?V\.|verein|gemeinschaft|gesellschaft|openaip|"(operator|phone|email|website|addr[^"]*)":|\+49|@/i, file);
     for (const file of ["../../LICENSE", "../src/data/airports/LICENSE.md"]) assert.match(read(file), new RegExp(`${place.id}\\.json`), file);
   });
   test(`${place.name}: kein Gebäude auf Rollwegen, Parkpositionen oder der Piste`, () => {

@@ -66,7 +66,7 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-On Windows you can also run `Start_ATC-Sim.ps1` in the main folder. It opens a menu (German) for playing, testing, building and airfield data. Enter starts the game, missing packages are installed automatically. `.\Start_ATC-Sim.ps1 -Aktion Spiel` starts it without the menu.
+On Windows you can also run `Start_ATC-Sim.ps1` in the main folder. It opens a menu (German) for playing, testing and building. Enter starts the game, missing packages are installed automatically. `.\Start_ATC-Sim.ps1 -Aktion Spiel` starts it without the menu.
 
 The dev server is only reachable from your own computer. To test on a phone or another PC in your own Wi-Fi, run `npm run dev:lan` and open `http://<your-ip>:5173` there (on Windows, allow node.exe on private networks). Do not use it on networks you do not trust.
 
@@ -84,19 +84,9 @@ npm run ui:test    # browser tests, needs Chrome/Edge; start npm run dev in a se
 
 The individual suites and browser tests are described in [atc-sim/README.md](atc-sim/README.md) (German).
 
-## Importing an airfield
+## Airfields
 
-Items 9 and 10 in the menu of `Start_ATC-Sim.ps1`, or two commands in the `atc-sim/` folder, shown here for Schwarze Heide (EDLD):
-
-```bash
-npm run airport:fetch -- --icao edld
-npm run airport:import -- ../../atc-sim-json/edld/osm.geojson scripts/airports/edld.profile.json src/data/airports/edld.json
-```
-
-1. `airport:fetch` loads basic data from [OurAirports](https://ourairports.com/data/) (public domain) and the map from [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL 1.0). The result goes to `atc-sim-json/` next to the repository, not into it.
-2. `airport:import` combines the map with a profile and writes the airport file of the game.
-
-The profile holds what no map knows: taxi directions, stands, arrival and departure points and radio. Every new airfield needs one. Names, addresses and phone numbers from the map are not stored. Both commands ask before replacing existing files and keep the old state in `atc-sim-json/_backup/`. The data is meant for the game only, not for real aviation. All options are listed in the [content guide](docs/CONTENT-GUIDE.md), section 1.8 (German).
+The repository contains Kestrel, Kestrel Airpark, Schwarze Heide, Essen-Mülheim and Siegerland, Mönchengladbach and Niederrhein are planned. More airfields can lie outside in `atc-sim-json/spiel/` next to the repository. Local builds then include them, a build from the repository alone does not. The format and rules are described in the [content guide](docs/CONTENT-GUIDE.md), section 1 (German).
 
 ## Controls
 
@@ -122,7 +112,7 @@ atc-sim/src/content/ own content by CAMASS, not under MIT
 atc-sim/src/i18n/    all text: de.ts (template) and en.ts
 atc-sim/src/views/   three.js 3D scene
 atc-sim/src/ui/      React interface
-atc-sim/scripts/     tests, screenshot scripts and airfield import
+atc-sim/scripts/     tests, screenshot scripts and the check for private files
 docs/                design documents, roadmap and competitor research (German)
 ```
 
