@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { R, T, language, radioHome, radioLanguage } from "../i18n";
 import { VOLUMES, type RadioAudio, type SoundSettings } from "./audio";
 import { XRAY_SOUNDS, spokenText, type XraySound } from "./speech";
+import { HELP_PAGES, SYSTEMS, fewVoices, systemOf, type System } from "./voice-help";
 import { shortName, type VoiceInfo } from "./voices";
 
 interface Props { settings: SoundSettings; audio: RadioAudio; onChange: (settings: SoundSettings) => void }
@@ -56,13 +57,28 @@ export function SoundControl({ settings, audio, onChange }: Props) {
   </div>;
 }
 
+/** A hint if several crews would sound alike, and steps for every system behind a button */
+function VoiceHelp({ count }: { count: number }) {
+  const [open, setOpen] = useState(false), [system, setSystem] = useState<System>(() => systemOf(navigator.userAgent, navigator.maxTouchPoints)), few = fewVoices(count), help = T.voiceHelp;
+  return <div className={`voice-help ${few ? "few" : ""}`}>
+    {few && <p className="voice-few">{help.few(count, radioLanguage())}</p>}
+    <button className="ghost" aria-expanded={open} onClick={() => setOpen((value) => !value)}>{open ? help.close : help.open}</button>
+    {open && <div className="voice-guide">
+      <div className="choice" role="group" aria-label={help.system}>{SYSTEMS.map((id) => <button key={id} data-system={id} className={id === system ? "on" : ""} aria-pressed={id === system} onClick={() => setSystem(id)}>{help.systems[id]}</button>)}</div>
+      <ol>{help.steps[system](radioLanguage()).map((step) => <li key={step}>{step}</li>)}</ol>
+      <p>{help.browser}</p>{system === "windows" && <p>{help.edge}</p>}
+      <p><a href={HELP_PAGES[system]} target="_blank" rel="noreferrer">{help.page}</a></p>
+    </div>}
+  </div>;
+}
+
 /** The player's voice as controller, with a sample call. */
 export function OwnVoice({ settings, audio, onChange }: Props) {
   const voices = useVoices(audio);
-  if (!voices.length) return <div className="own-voice"><p>{T.sound.noVoice}</p></div>;
+  if (!voices.length) return <><div className="own-voice"><p>{T.sound.noVoice}</p></div><VoiceHelp count={0} /></>;
   const own = audio.ownVoice(voices)!, silent = settings.master * settings.voice === 0;
   const choose = (uri: string) => { onChange({ ...settings, own: { ...settings.own, [radioLanguage()]: uri } }); if (!silent) sample(audio); };
-  return <div className="own-voice">
+  return <><div className="own-voice">
     <label htmlFor="own-voice">{T.voice.own}</label>
     <select id="own-voice" value={own.voiceURI} onChange={(event) => choose(event.target.value)}>{voices.map((voice) => <option key={voice.voiceURI} value={voice.voiceURI}>{voiceLabel(voice)}</option>)}</select>
     <button className="ghost" disabled={silent} onClick={() => sample(audio)}>▶ {T.voice.sample}</button>
@@ -70,5 +86,5 @@ export function OwnVoice({ settings, audio, onChange }: Props) {
     {radioLanguage() === "de" && <><label htmlFor="xray-sound">{T.voice.xray}</label>
       <select id="xray-sound" value={settings.xray} onChange={(event) => { onChange({ ...settings, xray: event.target.value as XraySound }); if (!silent) sample(audio, "D-EKXY"); }}>{XRAY_SOUNDS.map((sound) => <option key={sound}>{sound}</option>)}</select>
       <button className="ghost xray-sample" disabled={silent} onClick={() => sample(audio, "D-EKXY")}>▶ {T.voice.sample}</button><p>{T.voice.xrayNote}</p></>}
-  </div>;
+  </div><VoiceHelp count={voices.length} /></>;
 }

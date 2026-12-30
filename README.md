@@ -36,7 +36,7 @@ Die ursprüngliche MIT-Lizenz und alle Urheberrechtsvermerke bleiben erhalten.
 - **Sicherheitsprüfungen**: Pistenbelegung, reservierte Landungen, Wirbelschleppen-Abstand und Reserve im Startfenster. Unzulässige Freigaben werden abgefangen und mit Grund erklärt.
 - **Pistenplan mit Vergleich**: Reihenfolge von Anflügen und Abflügen durch Ziehen ändern, voraussichtliche Belegung und Verspätung vergleichen. Noch nicht freigegebene Flüge lassen sich folgenlos probeweise tauschen.
 - **Betriebsereignisse**: Pistenkontrollen und Böen werden angekündigt. Kontrollen kannst du in eine Lücke vorziehen. Seitenwindgrenzen hängen von Pistenrichtung und Flugzeugtyp ab.
-- **Zwei echte Plätze**: Kestrel Airpark in Texas (K1T7), ein Wohnflugplatz mit Hallen am Rollweg, und Schwarze Heide (EDLD) mit seinen Gebäuden, Betrieb auf 08 und 26, Platzrunde, Kleinflugzeugen, Segelflug an der Winde, Hubschraubern und Fallschirmspringern. Betriebszeiten, Voranmeldung und Lärmschutz entscheiden mit.
+- **Vier echte Plätze**: Kestrel Airpark in Texas (K1T7), ein Wohnflugplatz mit Hallen am Rollweg, und Schwarze Heide (EDLD) mit seinen Gebäuden, Betrieb auf 08 und 26, Platzrunde, Kleinflugzeugen, Segelflug an der Winde, Hubschraubern und Fallschirmspringern. Dazu Essen-Mülheim (EDLE) mit Piste 06/24 und Siegerland (EDGS) mit Piste 13/31. Betriebszeiten, Voranmeldung und Lärmschutz entscheiden mit.
 - **Eigenes Szenario**: Im Offenen Sektor Flugplatz, Uhrzeit, Verkehr, Wind und Sicht selbst einstellen. Gleicher Code bedeutet gleicher Flugplan.
 - **Beladung und Strecken**: Passagiere, Fracht, Post und Treibstoff werden je Flug ausgelost. Gewicht, Temperatur, Wind und Belag bestimmen, wie viel Piste ein Flugzeug braucht. Boarding dauert mal kurz, mal lang.
 - **Credits**: Im Hauptmenü stehen alle Mitwirkenden, Dienste und Lizenzen.
@@ -140,11 +140,11 @@ Simulation, Darstellung und Oberfläche sind strikt getrennt. Echtzeit, Vorspule
 
 ## Lizenz
 
-Der Code steht unter [MIT](LICENSE). Titelbild, Name und Logo „Final Vector“ und die Schichten auf Schwarze Heide gehören CAMASS, [alle Rechte vorbehalten](atc-sim/src/content/LICENSE.md). Eigene Fassungen des Spiels brauchen eigene Inhalte und einen eigenen Namen.
+Der Code steht unter [MIT](LICENSE). Titelbild, Name und Logo „Final Vector“ und die Schichten der deutschen Plätze gehören CAMASS, [alle Rechte vorbehalten](atc-sim/src/content/LICENSE.md). Eigene Fassungen des Spiels brauchen eigene Inhalte und einen eigenen Namen.
 
 - Ursprüngliches Projekt [atc-sim](https://github.com/starlake4G/atc-sim): © 2026 starlake4G
 - Weiterentwicklung als Final Vector: © 2026 CAMASS
-- Kartendaten des Flugplatzes Schwarze Heide: © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), Lizenz [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), siehe [Lizenz der Flughafendaten](atc-sim/src/data/airports/LICENSE.md)
+- Kartendaten der Flugplätze Schwarze Heide, Essen-Mülheim, Siegerland und Kestrel Airpark: © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), Lizenz [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), siehe [Lizenz der Flughafendaten](atc-sim/src/data/airports/LICENSE.md)
 - Aktuelles Wetter: Quelle [Deutscher Wetterdienst](https://www.dwd.de/copyright), abgerufen über [Bright Sky](https://brightsky.dev/), Werte umgerechnet und gerundet. Für die USA [National Weather Service](https://www.weather.gov/). Die Messungen werden beim Spielen geladen und liegen nicht im Repository.
 
 Alle Hinweise und der Lizenztext müssen in jeder Kopie erhalten bleiben. Ein Build legt sie deshalb als `LICENSE.txt` ab, die Lizenzen der Bibliotheken als `THIRD-PARTY-LICENSES.md`.

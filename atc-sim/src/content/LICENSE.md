@@ -7,6 +7,9 @@
 | `final-vector.svg` | Titelbild mit Schriftzug und Logo |
 | `schwarze-heide.ts` | Schichten auf Schwarze Heide: Ablauf, Flugpläne, Aufgaben |
 | `schwarze-heide-texts.ts` | Namen und Beschreibungen dieser Schichten |
+| `essen-muelheim.ts`, `siegerland.ts` | Schichten in Essen-Mülheim und Siegerland: Ablauf, Flugpläne, Aufgaben |
+| `airfield-texts.ts` | Namen und Beschreibungen dieser Schichten |
+| `news-texts.ts` | Vorschau, Neuigkeiten und bekannte Fehler im Hauptmenü |
 
 Neue Grafiken, Musik, Klänge und Geschichten von CAMASS kommen ebenfalls in diesen Ordner und in diese Tabelle.
 

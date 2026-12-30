@@ -1,4 +1,6 @@
 import type { LiveWeather } from "../sim/live-weather";
+import { airfieldsDe } from "../content/airfield-texts";
+import { newsDe } from "../content/news-texts";
 import { heideDe } from "../content/schwarze-heide-texts";
 
 /**
@@ -525,7 +527,7 @@ export const de = {
     cues: "Signale",
     aircraft: "Flugzeuge",
     ambience: "Umgebung",
-    noVoice: "Dieser Browser hat keine deutsche Stimme. Du hörst nur Signale. Stimmen lassen sich in den Windows-Einstellungen unter „Sprachausgabe“ hinzufügen, Edge bringt eigene mit.",
+    noVoice: "Dieser Browser hat keine deutsche Stimme. Du hörst nur Signale. Wie du Stimmen hinzufügst, steht in den Optionen unter „Ton“.",
   },
 
   voice: {
@@ -538,6 +540,38 @@ export const de = {
     soundOff: "Im Spiel ist der Ton noch aus.",
     useOnline: "Online-Stimmen verwenden",
     onlineNote: "Der Text der Funksprüche geht dabei an den Anbieter, bei Edge an Microsoft.",
+  },
+
+  /** How to install more voices. `radio` is the language on the radio. */
+  voiceHelp: {
+    few: (n: number, radio: "de" | "en") => `${n === 0 ? "Keine" : `Nur ${n}`} ${radio === "de" ? "deutsche" : "englische"}${n === 0 ? "n" : ""} Stimme${n === 1 ? "" : "n"} gefunden. Ab vier klingt der Funk lebendig, dann hat fast jede Crew ihre eigene.`,
+    open: "Anleitung: mehr Stimmen installieren",
+    close: "Anleitung schließen",
+    system: "Betriebssystem",
+    systems: { windows: "Windows", macos: "macOS", linux: "Linux", android: "Android", ios: "iPhone und iPad" },
+    steps: {
+      windows: (radio: "de" | "en") => ["Öffne Einstellungen, dann „Zeit und Sprache“ und dort „Spracherkennung“.", "Wähle unter „Stimmen verwalten“ den Knopf „Stimmen hinzufügen“.", radio === "de" ? "Nimm Deutsch (Deutschland), dazu gern Österreich und Schweiz." : "Nimm Englisch (Vereinigtes Königreich) und Englisch (USA), dazu gern Irland und Australien.", "Warte, bis Windows die Stimmen geladen hat."],
+      macos: (radio: "de" | "en") => ["Öffne Systemeinstellungen, dann „Bedienungshilfen“ und dort „Lesen & Sprechen“, in älteren Versionen „Gesprochene Inhalte“.", "Öffne das Menü „Systemstimme“ und wähle „Stimmen verwalten“.", `Lade mehrere Stimmen unter ${radio === "de" ? "Deutsch" : "Englisch"}. Siri-Stimmen erscheinen im Browser meist nicht.`],
+      linux: (radio: "de" | "en") => ["Installiere die Pakete speech-dispatcher und espeak-ng, unter Debian und Ubuntu mit: sudo apt install speech-dispatcher espeak-ng", `Prüfe mit „spd-say -L“, ob Stimmen für ${radio === "de" ? "Deutsch (de)" : "Englisch (en)"} dabei sind.`, "Als Snap oder Flatpak installierte Browser finden die Stimmen oft nicht. Nimm dann das Paket deiner Distribution."],
+      android: (radio: "de" | "en") => ["Öffne Einstellungen, dann „Bedienungshilfen“ und dort „Sprachausgabe“. Bei Samsung steht sie unter „Allgemeine Verwaltung“.", "Tippe auf das Zahnrad neben der Google-Sprachausgabe und auf „Sprachdaten installieren“.", `Lade ${radio === "de" ? "Deutsch" : "Englisch, am besten mehrere Regionen"}.`],
+      ios: (radio: "de" | "en") => ["Öffne Einstellungen, dann „Bedienungshilfen“ und dort „Lesen & Sprechen“, in älteren Versionen „Gesprochene Inhalte“.", `Tippe auf „Stimmen“ und dann auf ${radio === "de" ? "Deutsch" : "Englisch"}.`, "Lade mehrere Stimmen über das Wolkensymbol."],
+    },
+    browser: "Starte danach den Browser neu. Nicht jeder Browser zeigt jede Stimme, und die Menüs können je nach Version etwas anders heißen.",
+    edge: "Ohne Installation geht es mit Microsoft Edge: Er bringt viele Online-Stimmen mit. Der Text der Funksprüche geht dabei an Microsoft.",
+    page: "Offizielle Hilfeseite",
+  },
+
+  news: {
+    title: "Neuigkeiten",
+    next: "Als Nächstes geplant",
+    plan: "Ein Plan, kein Termin.",
+    fresh: "Neu in",
+    changes: "Alle Änderungen",
+    known: "Bekannte Fehler",
+    knownTitle: (n: number): string => n ? "Daran arbeiten wir noch" : "Zurzeit ist nichts bekannt",
+    report: "Fehler melden",
+    issues: "Alle Meldungen",
+    content: newsDe,
   },
 
   /** Words the radio voices use for digits. */
@@ -971,7 +1005,7 @@ export const de = {
     back: "Hauptmenü",
     skip: "Taste oder Klick: weiter",
     airport: "Flugplatz",
-    airportInfo: { k1t7: "Texas, USA: Wohnflugplatz mit Hallen am Rollweg", edld: "Niederrhein: Verkehrslandeplatz mit Info-Funk" } as Record<string, string>,
+    airportInfo: { k1t7: "Texas, USA: Wohnflugplatz mit Hallen am Rollweg", edld: "Niederrhein: Verkehrslandeplatz mit Info-Funk", edle: "Ruhrgebiet: Stadtflugplatz unter dem Luftraum von Düsseldorf", edgs: "Westerwald: Bergplatz auf 599 m mit langer Piste" } as Record<string, string>,
   },
 
   signs: {
@@ -1278,6 +1312,7 @@ export const de = {
   level: {
     fog: { name: "Schicht 2 · Nebelbank", description: "Eine Nebelbank zieht über Kestrel. Gib Landungen früher frei, plane größere Lücken und lass Flüge warten, bis ihre Mindestsicht wieder reicht. Jets brauchen weniger Sicht als Turboprops." },
     ...heideDe,
+    ...airfieldsDe,
     tutorial: { name: "Übung 1 · Erste Landung", description: "Vom Auswählen des Fluges bis zu Landung, Abrollen und Parken. Ein einzelnes Flugzeug, die Übung endet danach sofort." },
     groundSchool: { name: "Übung 2 · Abflug am Boden", description: "Pushback freigeben, Rollroute ansehen, Turm rufen lassen, starten und übergeben. Der komplette Ablauf eines Abflugs." },
     intersection: { name: "Übung 3 · Wer darf zuerst?", description: "Zwei Abflüge und ein Anflug teilen sich eine Piste. Du entscheidest, wer zuerst dran ist." },

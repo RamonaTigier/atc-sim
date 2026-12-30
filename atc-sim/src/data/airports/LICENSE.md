@@ -5,8 +5,11 @@
 | `kestrel.json` | MIT, siehe `LICENSE` im Hauptordner. Erfundener Flughafen des ursprünglichen Spiels. |
 | `edld.json` | [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `k1t7.json` | [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| `edle.json` | [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| `edgs.json` | [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `../../../scripts/airports/k1t7.profile.json` | ebenfalls ODbL 1.0, weil es sich auf dieselben Kartendaten bezieht |
 | `../../../scripts/airports/edld.profile.json` | ebenfalls ODbL 1.0, weil es sich auf dieselben Kartendaten bezieht |
+| `../../../scripts/airports/edle.profile.json`, `edgs.profile.json` | ebenfalls ODbL 1.0, weil sie sich auf dieselben Kartendaten beziehen |
 
 ## Schwarze Heide (`edld.json`)
 
@@ -25,6 +28,24 @@ Enthält Informationen aus OpenStreetMap, © OpenStreetMap-Mitwirkende, <https:/
 - **Aus OpenStreetMap:** Lage von Piste und Rollwegen sowie Umrisse der Gebäude.
 - **Aus Daten der FAA (gemeinfrei):** Bezeichnungen der Piste, Frequenz, Platzhöhe.
 - **Von CAMASS ergänzt:** Rollrichtungen, Parkpositionen, Ein- und Abflugpunkte (nach Orten der Gegend benannt, keine veröffentlichten Meldepunkte), Gebäudehöhen, Dächer und der Schriftzug im Gras.
+- **Weggelassen:** Namen von Firmen und Vereinen, Adressen, Telefonnummern.
+
+## Essen-Mülheim (`edle.json`)
+
+Enthält Informationen aus OpenStreetMap, © OpenStreetMap-Mitwirkende, <https://www.openstreetmap.org/copyright>. Abgerufen am 28.12.2026.
+
+- **Aus OpenStreetMap:** Lage von Piste, Rollwegen, Vorfeld und Hubschrauberplatz, Platzgrenze sowie Umrisse der Gebäude bis 200 m außerhalb davon.
+- **Aus Daten von OurAirports (gemeinfrei):** Frequenz, Platzhöhe, versetzte Schwelle.
+- **Von CAMASS ergänzt:** Platzregeln, Rollrichtungen, Parkpositionen, Ein- und Abflugpunkte (nach Orten der Gegend benannt, keine veröffentlichten Meldepunkte), Lage und Höhe der Turmkanzel, Gebäudehöhen und Dächer. Vieles davon ist berechnet oder geschätzt.
+- **Weggelassen:** Namen von Firmen und Vereinen, Adressen, Telefonnummern. Daten von openAIP sind nicht enthalten.
+
+## Siegerland (`edgs.json`)
+
+Enthält Informationen aus OpenStreetMap, © OpenStreetMap-Mitwirkende, <https://www.openstreetmap.org/copyright>. Abgerufen am 30.12.2026.
+
+- **Aus OpenStreetMap:** Lage von Piste, Grasbahnen, Rollwegen und Vorfeldern sowie Umrisse der Gebäude. Die Karte kennt den Platz nur als Punkt, die Platzgrenze ist deshalb gerechnet und erscheint nicht als Zaun.
+- **Aus Daten von OurAirports (gemeinfrei):** Frequenzen, Platzhöhe.
+- **Von CAMASS ergänzt:** Seite der Platzrunde und Betriebszeiten nach den öffentlichen Angaben des Flughafens, Rollrichtungen, Parkpositionen, Ein- und Abflugpunkte (nach Orten der Gegend benannt, keine veröffentlichten Meldepunkte), Höhe des Turms, Gebäudehöhen und Dächer. Vieles davon ist berechnet oder geschätzt.
 - **Weggelassen:** Namen von Firmen und Vereinen, Adressen, Telefonnummern.
 
 ## Umgebung, die das Spiel selbst lädt

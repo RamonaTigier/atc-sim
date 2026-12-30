@@ -1,3 +1,5 @@
+import { airfieldsEn } from "../content/airfield-texts";
+import { newsEn } from "../content/news-texts";
 import { heideEn } from "../content/schwarze-heide-texts";
 import type { Messages } from "./de";
 
@@ -515,7 +517,7 @@ export const en: Messages = {
     cues: "Signals",
     aircraft: "Aircraft",
     ambience: "Surroundings",
-    noVoice: "This browser has no English voice, so you only hear signals. You can add voices in the Windows settings under “Speech”. Edge comes with its own.",
+    noVoice: "This browser has no English voice, so you only hear signals. The options explain under “Sound” how to add voices.",
   },
 
   voice: {
@@ -528,6 +530,37 @@ export const en: Messages = {
     soundOff: "Sound is still off in the game.",
     useOnline: "Use online voices",
     onlineNote: "This sends the text of radio calls to the provider, which is Microsoft in Edge.",
+  },
+
+  voiceHelp: {
+    few: (n, radio) => `${n === 0 ? "No" : n === 1 ? "Only 1" : `Only ${n}`} ${radio === "de" ? "German" : "English"} ${n === 1 ? "voice" : "voices"} found. From four on the radio comes alive, because almost every crew has its own.`,
+    open: "Guide: install more voices",
+    close: "Close guide",
+    system: "Operating system",
+    systems: { windows: "Windows", macos: "macOS", linux: "Linux", android: "Android", ios: "iPhone and iPad" },
+    steps: {
+      windows: (radio) => ["Open Settings, then “Time & language” and there “Speech”.", "Under “Manage voices” choose “Add voices”.", radio === "de" ? "Take German (Germany), and Austria and Switzerland if you like." : "Take English (United Kingdom) and English (United States), and Ireland and Australia if you like.", "Wait until Windows has loaded the voices."],
+      macos: (radio) => ["Open System Settings, then “Accessibility” and there “Read & Speak”, in older versions “Spoken Content”.", "Open the menu “System voice” and choose “Manage Voices”.", `Download several voices under ${radio === "de" ? "German" : "English"}. Siri voices usually do not show up in browsers.`],
+      linux: (radio) => ["Install the packages speech-dispatcher and espeak-ng, on Debian and Ubuntu with: sudo apt install speech-dispatcher espeak-ng", `Check with “spd-say -L” whether there are voices for ${radio === "de" ? "German (de)" : "English (en)"}.`, "Browsers installed as Snap or Flatpak often do not find the voices. Use the package of your distribution then."],
+      android: (radio) => ["Open Settings, then “Accessibility” and there “Text-to-speech output”. On Samsung devices it is under “General management”.", "Tap the gear next to the Google engine and then “Install voice data”.", `Download ${radio === "de" ? "German" : "English, best in several regions"}.`],
+      ios: (radio) => ["Open Settings, then “Accessibility” and there “Read & Speak”, in older versions “Spoken Content”.", `Tap “Voices” and then ${radio === "de" ? "German" : "English"}.`, "Download several voices with the cloud symbol."],
+    },
+    browser: "Restart the browser afterwards. Not every browser shows every voice, and the menus may be named a little differently in your version.",
+    edge: "Microsoft Edge works without installing anything: it comes with many online voices. The text of the radio calls then goes to Microsoft.",
+    page: "Official help page",
+  },
+
+  news: {
+    title: "News",
+    next: "Planned next",
+    plan: "A plan, not a date.",
+    fresh: "New in",
+    changes: "All changes",
+    known: "Known problems",
+    knownTitle: (n) => n ? "Still on our list" : "Nothing known right now",
+    report: "Report a problem",
+    issues: "All reports",
+    content: newsEn,
   },
 
   speech: {
@@ -960,7 +993,7 @@ export const en: Messages = {
     back: "Main menu",
     skip: "Press a key or click to continue",
     airport: "Airport",
-    airportInfo: { k1t7: "Texas, USA: residential airpark with hangars on the taxiway", edld: "Lower Rhine: airfield with radio information" },
+    airportInfo: { k1t7: "Texas, USA: residential airpark with hangars on the taxiway", edld: "Lower Rhine: airfield with radio information", edle: "Ruhr area: city airfield below the airspace of Düsseldorf", edgs: "Westerwald: hilltop airfield at 1966 ft with a long runway" },
   },
 
   signs: {
@@ -1267,6 +1300,7 @@ export const en: Messages = {
   level: {
     fog: { name: "Shift 2 · Fog Bank", description: "A fog bank drifts across Kestrel. Clear landings earlier, plan larger gaps and let flights wait until their minimum visibility is back. Jets need less than turboprops." },
     ...heideEn,
+    ...airfieldsEn,
     tutorial: { name: "Lesson 1 · First landing", description: "From selecting the flight to landing, vacating and parking. A single aircraft, and the lesson ends right after." },
     groundSchool: { name: "Lesson 2 · Ground departure", description: "Approve pushback, preview the taxi route, contact Tower, take off and hand off. The complete flow of a departure." },
     intersection: { name: "Lesson 3 · Who goes first?", description: "Two departures and one arrival share a runway. You decide who goes first." },

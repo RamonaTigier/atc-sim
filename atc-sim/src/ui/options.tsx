@@ -39,7 +39,7 @@ function MapRow({ airport, onChanged }: { airport: AirportDef; onChanged: () => 
   useEffect(() => { if (state !== "failed") return; const timer = window.setInterval(() => tick((value) => value + 1), 5_000); return () => clearInterval(timer); }, [state]);
   const text = state === "loading" ? T.options.mapLoading : state === "failed" ? T.options.mapFailed : !data ? T.options.mapNone
     : T.options.mapStored(data.houses.length.toLocaleString(language()), `${(JSON.stringify(data).length / 1_048_576).toLocaleString(language(), { maximumFractionDigits: 1 })} MB`, new Date(data.mapDate ?? data.loadedAt).toLocaleDateString(language()));
-  return <div className="map-row"><div><b>{airport.name} · {airport.icao}</b><span role="status">{text}</span></div>
+  return <div className="map-row" data-map={airport.icao.toLowerCase()}><div><b>{airport.name} · {airport.icao}</b><span role="status">{text}</span></div>
     <button disabled={state === "loading" || !mayRetry(airport.id)} onClick={() => { load(); }}>{data ? T.options.refresh : T.options.load}</button>
     <button className="ghost" disabled={!data || state === "loading"} onClick={() => { void deleteSurroundings(airport.id).then(() => { setData(null); setState("idle"); onChanged(); }); }}>{T.options.delete}</button></div>;
 }

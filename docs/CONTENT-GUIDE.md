@@ -125,6 +125,13 @@ export const AIRPORTS = { kestrel: kestrel as AirportDef, myport: myport as Airp
 3. `npm run airport:import -- ../../atc-sim-json/<icao>/osm.geojson scripts/airports/<icao>.profile.json src/data/airports/<icao>.json`
 4. Registrieren (1.6), Lizenz in `src/data/airports/LICENSE.md` und `LICENSE` ergänzen.
 
+Sonderfälle im Profil, Beispiele in `edle.profile.json` und `edgs.profile.json`:
+
+- `buildings.withinM`: Gebäude, die weiter von der Platzgrenze weg liegen, bleiben draußen. In der Stadt hält das die Datei klein.
+- `tower.at` als [Meter längs der Piste, Meter südlich davon]: Fuß des Turms, falls die Karte ihn nicht zeigt.
+- Ist der Platz in OpenStreetMap nur ein Punkt, rechnet `airport:fetch` den Umriss 60 m um Pisten, Rollwege und Vorfelder. Mit `"fence": false` steht dort kein Zaun.
+- Parkpositionen 23 bis 26 m von der Rollspur entfernt setzen und je Knoten nur eine, sonst blockieren sich Flugzeuge in Zufallsschichten.
+
 Der Umwandler übernimmt nur Geometrie. Die erzeugte Datei nicht von Hand ändern, sondern das Profil. Sie steht unter der ODbL 1.0.
 
 **Was `airport:fetch` liefert**

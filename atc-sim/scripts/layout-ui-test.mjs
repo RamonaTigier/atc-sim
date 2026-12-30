@@ -31,6 +31,20 @@ try {
   }
   console.log(`✓ Keine überlappenden Texte in ${views} Ansichten: fünf Fenstergrößen, drei Schriftgrößen, alle Monitore, mit und ohne Funk`);
 
+  // The main menu with its three boxes, top and bottom. While scrolling, the display button may cover something for a moment.
+  let menus = 0;
+  for (const menu of ["main", "options"]) for (const text of [100, 130, 150]) for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 768], [390, 844]]) {
+    await page.setViewport({ width, height }); await page.goto(`${base}/?menu=${menu}`); await wait(menu === "main" ? ".news" : ".voice-help"); if (menu === "options") await page.click(".voice-help > button");
+    await page.evaluate((text) => { document.documentElement.dataset.text = String(text); document.documentElement.style.setProperty("--text-scale", String(text / 100)); }, text); await settle(500);
+    for (const end of [false, true]) {
+      const moved = await page.evaluate((selector, end) => { const el = document.querySelector(selector); if (end) el.scrollTop = el.scrollHeight; return el.scrollTop > 0; }, menu === "main" ? ".main-overlay" : ".options-modal", end); await settle(120);
+      const found = await overlaps(page, menu === "main" ? { area: "body", behind: moved ? ".backdrop,.access-button" : ".backdrop" } : { area: ".options-modal", behind: ".options-head" }); menus++;
+      if (found.length) await shoot("failure"); assert.deepEqual(found, [], `Menü ${menu} ${width}×${height}, Schrift ${text} %`);
+    }
+    assert(await page.evaluate(() => [...document.querySelectorAll(".news-card,.voice-guide,.main-overlay")].every((el) => el.scrollWidth <= el.clientWidth + 1) && document.documentElement.scrollWidth <= innerWidth), `Menü ${menu} ${width}, Schrift ${text} %: nichts läuft quer`);
+  }
+  console.log(`✓ Hauptmenü mit drei Boxen und Stimmen-Anleitung: ${menus} Ansichten ohne Überlappung`);
+
   await open("level=heide-morning&fast=300&bot=1&paused=1", 1440, 900);
   const place = await page.evaluate(() => { const box = (selector) => document.querySelector(selector).getBoundingClientRect(), note = box(".ppr-note"), stage = box(".stage"); return { right: stage.right - note.right, half: note.left > stage.left + stage.width / 2, top: note.top - stage.top, font: getComputedStyle(document.querySelector(".ppr-list li")).fontFamily, loaded: document.fonts.check("17px Caveat") }; });
   assert(place.half && place.right >= 0 && place.right < 40 && place.top < 160, `PPR-Liste oben rechts: ${JSON.stringify(place)}`); assert.match(place.font, /^Caveat/); assert(place.loaded);

@@ -40,14 +40,14 @@ test("Außerhalb der Betriebszeit sind die meisten Gäste angemeldet", () => {
   const level = createScenario({ ...DEFAULT_SCENARIO, airport: "edld", startClockMin: 1230, traffic: "high" }), arrivals = level.flights.filter((flight) => flight.kind === "arr"); assert(level.ppr!.length >= arrivals.length / 2 && level.ppr!.length < arrivals.length);
   assert.equal(createScenario({ ...DEFAULT_SCENARIO, airport: "edld" }).ppr, undefined); assert.equal(createScenario({ ...DEFAULT_SCENARIO, airport: "kestrel", startClockMin: 1380 }).ppr, undefined);
 });
-test("Jede Mischung ist zu schaffen: 117 Schichten quer durch alle Einstellungen", () => {
+test("Jede Mischung ist zu schaffen: 189 Schichten quer durch alle Einstellungen", () => {
   let count = 0, flawless = 0;
   for (const airport of airports) for (const traffic of TRAFFIC) for (const sight of SIGHTS) for (let i = 0; i < 3; i++) if (sightPossible(airport, sight)) {
     const wind = winds(airport), times = startTimes(airport), [windDirDeg, windKt] = wind[(count * 7 + i) % wind.length]!, config: ScenarioConfig = { airport, traffic, sight, windDirDeg, windKt, startClockMin: times[count * 11 % times.length]!, variant: count + 1 }; count++;
     const level = createScenario(config), world = play(new World(level, { mode: airport === "kestrel" && i % 2 ? "assisted" : "standard", safetyMode: "guarded" }));
     assert.equal(world.status, "finished", level.seed); assert(world.score.landings + world.score.takeoffs >= level.targetMovements, `${level.seed}: Ziel verfehlt`); assert(world.time < level.durationMin * 60 - 1, `${level.seed}: nicht fertig geworden`); if (!world.score.violations) flawless++;
   }
-  assert.equal(count, 117); assert(flawless >= 113, `${flawless} ohne Verstoß`);
+  assert.equal(count, 189); assert(flawless >= 183, `${flawless} ohne Verstoß`);
 });
 test("Der erfundene Platz steht nur in der Klassik, die echten im Offenen Sektor", () => {
   assert.equal(CLASSIC, "kestrel"); assert.deepEqual([...REAL_AIRPORTS].sort(), airports.filter((id) => id !== "kestrel").sort()); assert.equal(DEFAULT_SCENARIO.airport, "k1t7");

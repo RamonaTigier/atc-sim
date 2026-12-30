@@ -2,8 +2,8 @@
 import type { FlightPlanDef, LevelDef } from "../sim/types";
 import { T } from "../i18n";
 
-/** Small aircraft at an airfield without control. They fly the circuit south of the field unless a route is given for a straight-in approach. */
-const light = (callsign: string, typeId: string, kind: "arr" | "dep", atMin: number, where: string, arrivalRoute?: string[]): FlightPlanDef => ({
+/** Small aircraft at an airfield without control. They fly the circuit unless a route is given for a straight-in approach. */
+export const light = (callsign: string, typeId: string, kind: "arr" | "dep", atMin: number, where: string, arrivalRoute?: string[]): FlightPlanDef => ({
   callsign, airline: callsign, typeId, kind, atMin, ...(kind === "dep" ? { standId: where } : { entryFix: where, arrivalRoute }),
 });
 const FIELD_LESSON: LevelDef = {

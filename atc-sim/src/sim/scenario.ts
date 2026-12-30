@@ -33,15 +33,19 @@ export interface ScenarioConfig { airport: AirportId; startClockMin: number; tra
 export const DEFAULT_SCENARIO: ScenarioConfig = { airport: REAL_AIRPORTS[0]!, startClockMin: 9 * 60, traffic: "normal", windDirDeg: 270, windKt: 8, sight: "clear", variant: 1 };
 
 /** Types that have to cope with the wind. Light aircraft bear less of it. */
-const TYPES: Record<AirportId, readonly string[]> = { kestrel: ["AT72", "A320", "B77W"], edld: ["UL", "SEP", "MEP"], k1t7: ["UL", "SEP", "MEP"] };
+const TYPES: Record<AirportId, readonly string[]> = { kestrel: ["AT72", "A320", "B77W"], edld: ["UL", "SEP", "MEP"], k1t7: ["UL", "SEP", "MEP"], edle: ["UL", "SEP", "MEP"], edgs: ["SEP", "MEP"] };
 /** Runways with complete arrival and taxi routes */
-const RUNWAYS: Record<AirportId, readonly string[]> = { kestrel: ["27"], edld: ["26", "08"], k1t7: ["31", "13"] };
+const RUNWAYS: Record<AirportId, readonly string[]> = { kestrel: ["27"], edld: ["26", "08"], k1t7: ["31", "13"], edle: ["24", "06"], edgs: ["31", "13"] };
 /** Traffic of the airfields: stands that never block each other, and where flights come from per runway */
-interface FieldTraffic { stands: readonly string[]; runways: Record<string, { main: string; side: string; straightIn: string; final: string }> }
+interface FieldTraffic { stands: readonly string[]; /** Microlights only by arrangement: they stay out of generated traffic */ noUltralights?: boolean; runways: Record<string, { main: string; side: string; straightIn: string; final: string }> }
 const FIELDS: Partial<Record<AirportId, FieldTraffic>> = {
   // W2 stays empty, because its only way out leads past W1.
   edld: { stands: ["P1", "P2", "P3", "P4", "P5", "W1"],
     runways: { 26: { main: "DINSLAKEN", side: "BOTTROP", straightIn: "GLADBECK", final: "F26" }, "08": { main: "GLADBECK", side: "BOTTROP", straightIn: "DINSLAKEN", final: "F08" } } },
+  edle: { stands: ["P1", "P2", "P4", "P6", "P7", "P8"],
+    runways: { 24: { main: "NORDOST", side: "OBERHAUSEN", straightIn: "STEELE", final: "F24" }, "06": { main: "OBERHAUSEN", side: "NORDOST", straightIn: "WEST", final: "F06" } } },
+  edgs: { noUltralights: true, stands: ["P1", "P2", "P3", "P5", "P7", "P9"],
+    runways: { 31: { main: "RENNEROD", side: "MARIENBERG", straightIn: "DRIEDORF", final: "F31" }, 13: { main: "DAADEN", side: "MARIENBERG", straightIn: "NEUNKIRCHEN", final: "F13" } } },
   k1t7: { stands: ["W1", "W2", "W3", "W4", "W5", "W6"],
     runways: { 13: { main: "CANYON", side: "WIMBERLEY", straightIn: "SISTERDALE", final: "F13" }, 31: { main: "BLANCO", side: "WIMBERLEY", straightIn: "BRACKEN", final: "F31" } } },
 };
@@ -131,16 +135,16 @@ function airliners(config: ScenarioConfig, rng: Rng): FlightPlanDef[] {
 /** Small aircraft at an airfield: circuits from both sides, twins straight in. */
 function smallAircraft(config: ScenarioConfig, runwayId: string, rng: Rng): FlightPlanDef[] {
   const [arrivals, departures, gap] = { low: [4, 3, 4], normal: [6, 5, 2.9], high: [8, 6, 2.2] }[config.traffic] as [number, number, number];
-  const step = gap * (config.sight === "haze" || config.sight === "clearing" ? 1.2 : 1), { stands: all, runways } = FIELDS[config.airport]!, from = runways[runwayId]!, stands = shuffled(rng, all), flights: FlightPlanDef[] = [];
+  const step = gap * (config.sight === "haze" || config.sight === "clearing" ? 1.2 : 1), { stands: all, runways, noUltralights } = FIELDS[config.airport]!, light = noUltralights ? ["SEP", "SEPL"] : ["SEP", "SEPL", "UL"], from = runways[runwayId]!, stands = shuffled(rng, all), flights: FlightPlanDef[] = [];
   const registration = registrar(rng, getAirport(config.airport).country === "US" ? "US" : "DE");
   const add = (kind: "arr" | "dep", typeId: string, atMin: number, where: Partial<FlightPlanDef>) => { const callsign = registration(getType(typeId)); flights.push({ callsign, airline: callsign, typeId, kind, atMin, ...where }); };
   const twin = config.traffic === "low" ? -1 : rng.int(2, arrivals - 2);
   for (let i = 0; i < arrivals; i++) {
     const atMin = minute(rng, i * step, 8);
     if (i === twin) add("arr", "MEP", atMin, { entryFix: from.straightIn, arrivalRoute: [from.final] });
-    else { const typeId = rng.pick(["SEP", "SEPL", "UL"]); add("arr", typeId, atMin, { entryFix: typeId === "UL" || rng.next() < .3 ? from.side : from.main }); }
+    else { const typeId = rng.pick(light); add("arr", typeId, atMin, { entryFix: typeId === "UL" || rng.next() < .3 ? from.side : from.main }); }
   }
-  for (let i = 0; i < departures; i++) add("dep", i === 2 ? "MEP" : rng.pick(["SEP", "SEPL", "UL"]), i ? minute(rng, i * step * 1.1 + .8, 10) : .5, { standId: stands[i]! });
+  for (let i = 0; i < departures; i++) add("dep", i === 2 ? "MEP" : rng.pick(light), i ? minute(rng, i * step * 1.1 + .8, 10) : .5, { standId: stands[i]! });
   return flights;
 }
 

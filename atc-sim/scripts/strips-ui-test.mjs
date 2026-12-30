@@ -16,10 +16,10 @@ const open = async (query) => { await page.goto(`${base}/?${query}&lite=1`); awa
 const pick = (callsign) => page.evaluate((cs) => [...document.querySelectorAll(".row")].find((row) => row.textContent.includes(cs)).click(), callsign);
 
 try {
-  // 200 airports, added before the menu opens
+  // 196 invented airports beside the four real ones, added before the menu opens
   await page.goto(`${base}/`); await wait(".splash,.main-menu"); await page.evaluate(async () => {
     const { AIRPORTS, REAL_AIRPORTS } = await import("/src/data/airports/index.ts"), states = ["BY", "NI", "HE", "SN", "TH"];
-    for (let i = 0; i < 198; i++) { const id = `t${i}`, at = i % 4; AIRPORTS[id] = { ...AIRPORTS.edld, id, icao: `${at === 3 ? "KT" : "ED"}${String(i).padStart(3, "0")}`, name: i === 57 ? "Übungsplatz Süd" : `Probefeld ${i}`, country: at === 3 ? "US" : "DE", region: at === 3 ? "US-CA" : `DE-${states[i % 5]}` }; REAL_AIRPORTS.push(id); }
+    for (let i = 0; i < 196; i++) { const id = `t${i}`, at = i % 4; AIRPORTS[id] = { ...AIRPORTS.edld, id, icao: `${at === 3 ? "KT" : "ED"}${String(i).padStart(3, "0")}`, name: i === 57 ? "Übungsplatz Süd" : `Probefeld ${i}`, country: at === 3 ? "US" : "DE", region: at === 3 ? "US-CA" : `DE-${states[i % 5]}` }; REAL_AIRPORTS.push(id); }
   });
   await page.keyboard.press("Space"); await wait(".main-menu"); await page.click(".entry-sector"); await wait(".airport-picker"); assert.equal((await page.$$(".airport-picker button")).length, 200); assert.match(await text(".airport-count"), /200 Flugplätze/);
   const typing = await page.evaluate(async () => {
@@ -32,7 +32,7 @@ try {
   await page.type(search, "uebung"); assert.deepEqual(await names(), ["t57"]); assert.match(await text(".airport-count"), /1 von 200/); await page.keyboard.press("Escape"); assert.equal(await page.$eval(search, (el) => el.value), ""); assert(await page.$(".airport-picker"), "Escape leert zuerst die Suche");
   await page.type(search, "edld"); assert.deepEqual(await names(), ["edld"]); await page.keyboard.press("Enter"); assert.equal(await page.$eval("[data-airport=edld]", (el) => el.getAttribute("aria-pressed")), "true"); assert.match(await text(".scenario-stats"), /EDLD/);
   await page.keyboard.press("Escape"); assert.equal(await page.$eval("#airport-region", (el) => el.disabled), true); await page.select("#airport-country", "DE"); assert.deepEqual((await page.$$eval("#airport-region option", (items) => items.map((item) => item.textContent))).slice(1), ["Bayern", "Hessen", "Niedersachsen", "Nordrhein-Westfalen", "Sachsen", "Thüringen"]);
-  await page.select("#airport-region", "DE-NW"); assert.deepEqual(await names(), ["edld"]); await page.select("#airport-country", "US"); assert.equal(await page.$eval("#airport-region", (el) => el.value), ""); assert((await names()).includes("k1t7")); await shoot("airports");
+  await page.select("#airport-region", "DE-NW"); assert.deepEqual((await names()).sort(), ["edgs", "edld", "edle"]); await page.select("#airport-country", "US"); assert.equal(await page.$eval("#airport-region", (el) => el.value), ""); assert((await names()).includes("k1t7")); await shoot("airports");
   await page.type(search, "zzz"); assert.match(await text(".airport-none"), /Kein Flugplatz/); await page.click(".airport-count button"); assert.equal((await names()).length, 200);
   await page.setViewport({ width: 390, height: 844 }); await settle(); assert(await noOverflow()); await shoot("airports-phone"); await page.setViewport({ width: 1280, height: 720 });
   console.log(`✓ Flugplatzauswahl: 200 Plätze, Suche, Land, Bundesland, auch auf dem Handy (langsamster Tastendruck ${Math.round(typing)} ms)`);

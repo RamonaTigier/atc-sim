@@ -9,4 +9,5 @@ export const GAME = {
   developer: "CAMASS",
   original: "atc-sim",
   originalAuthor: "starlake4G",
+  repository: "https://github.com/RamonaTigier/atc-sim",
 } as const;

@@ -2,6 +2,16 @@
 
 Versionen folgen dem Muster Major.Minor.Patch. Nach 0.3.0 erhöht jede neue Version wieder nur den Patch. Die Nummer steht in `atc-sim/package.json`.
 
+## 0.3.9 (2026-12-30)
+
+- Neu: Flugplatz Essen-Mülheim (EDLE) mit Piste 06/24, Platzrunde nördlich der Piste, Info-Funk auf 119,755 MHz und 259 Gebäuden. Drei Schichten: morgens, zur Mittagszeit und am Abend.
+- Neu: Flugplatz Siegerland (EDGS) mit Piste 13/31, Platzrunde südwestlich der Piste, Info-Funk auf 120,380 MHz, ATIS auf 128,705 MHz und 61 Gebäuden. Drei Schichten, eine davon auf Piste 13. Ultraleichte fliegen dort nicht, weil sie eine Genehmigung brauchen.
+- Beide Plätze haben Seed-Modus, eigene Szenarien, aktuelles Wetter und Umgebung aus OpenStreetMap wie Schwarze Heide. Geschätzt oder berechnet sind Parkpositionen, Turm- und Gebäudehöhen, die Zeitfenster für angemeldete Landungen und in Siegerland die Höhe der Platzrunde.
+- Neu: Hinweis in den Optionen unter „Ton“, wenn weniger als vier Stimmen in der Funksprache installiert sind. Die Anleitung dazu gibt es für Windows, macOS, Linux, Android und iPhone/iPad, das eigene System ist vorausgewählt.
+- Neu: Drei Boxen im Hauptmenü: das nächste geplante Feature, die Neuigkeiten dieser Version und die bekannten Fehler, mit Verweisen zum Melden auf GitHub.
+- Import: Plätze, die in OpenStreetMap nur ein Punkt sind, bekommen einen berechneten Umriss. Im Profil neu sind `buildings.withinM` und `tower.at`.
+- Prüfungen: beide Plätze in `airfield:test` mit je 40 Zufallsschichten, Menü und Stimmen-Anleitung in `layout:ui:test`. `i18n:test` verlangt, dass die Boxen zur Version passen.
+
 ## 0.3.8 (2026-12-30)
 
 - Neu: Aufteilung der Monitore. Links stehen Boden, Radar und der neue Monitor „Traffic“ mit Anflügen, Abflügen und Meldungen. V schaltet durch: alle, jeden einzeln, keinen. Drei Tasten stellen sie frei zusammen, „Alle Monitore (V)“ darunter ist immer da. Ist Traffic zu sehen, bleibt das 3D-Bild oben frei von Meldungen. Die Wahl bleibt gemerkt.

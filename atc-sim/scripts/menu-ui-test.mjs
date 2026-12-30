@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import puppeteer from "puppeteer-core";
 import { testBase as base } from "./test-base.mjs";
 import { mapReply } from "./test-map.mjs";
@@ -32,12 +32,17 @@ try {
 
   assert.deepEqual(await page.$$eval(".main-entry b", (items) => items.map((item) => item.textContent)), ["Karriere", "Offener Sektor", "Kestrel Klassik", "Optionen", "Credits"]);
   assert.equal(await page.$eval(".entry-career", (el) => el.disabled), true); assert.match(await text(".entry-career"), /späteren Version/); assert.match(await text(".credits"), /CAMASS.*starlake4G.*MIT/); await sleep(500); await page.screenshot({ path: ".tmp/main-menu.png" });
+  const { version } = JSON.parse(readFileSync("package.json", "utf8")), cards = await page.$$eval(".news-card", (items) => items.map((item) => item.textContent)); assert.equal(cards.length, 3);
+  assert.match(cards[0], /Als Nächstes geplant.*Ein Plan, kein Termin/); assert.match(cards[1], new RegExp(`Neu in v${version.replaceAll(".", "\\.")}`)); assert.match(cards[2], /Bekannte Fehler.*Fehler melden.*Alle Meldungen/);
+  assert.deepEqual(await page.$$eval(".news-known a", (links) => links.map((link) => link.href)), ["https://github.com/RamonaTigier/atc-sim/issues/new", "https://github.com/RamonaTigier/atc-sim/issues"]); assert(await page.$$eval(".news a", (links) => links.every((link) => link.target === "_blank" && /noreferrer/.test(link.rel))));
+  console.log("✓ Drei Boxen: Vorschau, Neuigkeiten dieser Version, bekannte Fehler mit Verweis zum Melden");
   await page.click(".entry-credits"); await wait(".credits-modal"); assert.match(await text(".credits-modal"), /CAMASS.*starlake4G.*OpenStreetMap.*ODbL 1\.0.*Overpass API.*Deutscher Wetterdienst.*CC BY 4\.0.*Bright Sky.*National Weather Service.*three\.js.*MIT.*React/s); assert(await page.$$eval(".credits-modal a", (links) => links.length > 14 && links.every((link) => /^https:/.test(link.href) && link.target === "_blank" && /noreferrer/.test(link.rel)))); assert(await noOverflow());
   await sleep(300); await page.screenshot({ path: ".tmp/credits.png" }); await page.setViewport({ width: 390, height: 844 }); await sleep(200); assert(await noOverflow()); await page.screenshot({ path: ".tmp/credits-phone.png" }); await page.setViewport({ width: 1280, height: 720 }); await page.keyboard.press("Escape"); await wait(".main-menu"); await page.goto(`${base}/?menu=credits`); await wait(".credits-modal"); await page.click(".credits-modal .primary"); await wait(".main-menu"); await page.goto(base); await wait(".splash"); await page.click(".splash"); await wait(".main-menu");
   console.log("✓ Credits: Mitwirkende, Dienste und Lizenzen mit Verweisen");
   await page.click(".entry-classic"); assert.equal((await page.$$(".card")).length, 11); assert.equal(await page.$(".airport-picker"), null); await page.keyboard.press("Escape"); await wait(".main-menu");
-  await page.click(".entry-sector"); assert.equal((await page.$$(".card")).length, 2); assert.match(await text(".airport-picker .on"), /K1T7/); await page.click("[data-airport=edld]"); assert.equal((await page.$$(".card")).length, 10); assert(!/Drei Ströme/.test(await text(".cards"))); await page.click(".menu-back"); await wait(".main-menu");
-  console.log("✓ Hauptmenü: Karriere gesperrt, Kestrel Klassik, beide echten Flugplätze, zurück mit Knopf und Escape");
+  await page.click(".entry-sector"); assert.equal((await page.$$(".card")).length, 2); assert.match(await text(".airport-picker .on"), /K1T7/); await page.click("[data-airport=edld]"); assert.equal((await page.$$(".card")).length, 10); assert(!/Drei Ströme/.test(await text(".cards")));
+  for (const id of ["edle", "edgs"]) { await page.click(`[data-airport=${id}]`); assert.equal((await page.$$(".card")).length, 5, id); } await page.click(".menu-back"); await wait(".main-menu");
+  console.log("✓ Hauptmenü: Karriere gesperrt, Kestrel Klassik, alle vier echten Flugplätze, zurück mit Knopf und Escape");
 
   await page.click(".entry-classic"); await clickText(".card", "Eigenes Szenario"); await wait(".scenario-builder");
   await page.select("#scenario-direction", "90"); assert.deepEqual(await options("#scenario-wind"), ["3", "8"]); assert.match(await text(".scenario-builder"), /zu viel/); await page.select("#scenario-sight", "fog"); await page.select("#scenario-time", "1260"); await page.select("#scenario-traffic", "high");
@@ -61,14 +66,14 @@ try {
   const visit = async () => { await page.goto(`${base}/?level=heide-weekend&mode=standard&paused=1`); await wait(".topbar"); await watch(); await page.waitForFunction(() => window.scene); };
   const around = () => page.evaluate(() => window.scene.scene.getObjectsByProperty("name", "surroundings").length);
   server = "busy"; await visit(); await page.waitForFunction(() => /ließ sich nicht laden/.test(document.querySelector(".toast")?.textContent ?? "")); assert.equal(asked.length, 2); assert.notEqual(asked[0].url, asked[1].url); assert.equal(await around(), 0);
-  await visit(); await sleep(800); assert.equal(asked.length, 2, "Nach einem Fehlschlag hat der Server Ruhe"); await page.click(".options-button"); await wait(".map-row"); assert.match(await text(".map-row"), /frühestens nach zwei Minuten/); assert.equal(await page.$eval(".map-row button", (el) => el.disabled), true);
+  await visit(); await sleep(800); assert.equal(asked.length, 2, "Nach einem Fehlschlag hat der Server Ruhe"); await page.click(".options-button"); await wait("[data-map=edld]"); assert.match(await text("[data-map=edld]"), /frühestens nach zwei Minuten/); assert.equal(await page.$eval("[data-map=edld] button", (el) => el.disabled), true);
   console.log("✓ Kartenserver nicht erreichbar: Platz bleibt spielbar, kein Dauerfragen");
 
   server = "ok"; await page.evaluate(() => localStorage.removeItem("final-vector.surroundings.failed")); await visit(); await page.waitForFunction(() => window.scene.surroundings, { timeout: 20000 }); assert.equal(asked.length, 3); assert.equal(await around(), 1);
   assert(!/Muster|Beispiel|GmbH/.test(await page.evaluate(async () => { const { storedSurroundings } = await import("/src/ui/surroundings.ts"); return JSON.stringify(await storedSurroundings("edld")); })));
   await visit(); await page.waitForFunction(() => window.scene.surroundings, { timeout: 20000 }); assert.equal(asked.length, 3, "Beim zweiten Mal kommt alles aus dem Speicher");
-  await page.click(".options-button"); await page.waitForFunction(() => /Häuser · .*MB · Kartenstand 28\.12\.2026/.test(document.querySelector(".map-row")?.textContent ?? "")); assert.equal(await page.$eval(".option-map .map-credit a", (el) => el.href), "https://www.openstreetmap.org/copyright");
-  await clickText(".map-row button", "Neu laden"); await sleep(500); await page.waitForFunction(() => !document.querySelector(".map-row button").disabled); assert.equal(asked.length, 4); await clickText(".map-row button", "Löschen"); await page.waitForFunction(() => !window.scene.surroundings); assert.match(await text(".map-row"), /Noch nicht geladen/); assert.equal(await around(), 0);
+  await page.click(".options-button"); await page.waitForFunction(() => /Häuser · .*MB · Kartenstand 28\.12\.2026/.test(document.querySelector("[data-map=edld]")?.textContent ?? "")); assert.equal(await page.$eval(".option-map .map-credit a", (el) => el.href), "https://www.openstreetmap.org/copyright");
+  await clickText("[data-map=edld] button", "Neu laden"); await sleep(500); await page.waitForFunction(() => !document.querySelector("[data-map=edld] button").disabled); assert.equal(asked.length, 4); await clickText("[data-map=edld] button", "Löschen"); await page.waitForFunction(() => !window.scene.surroundings); assert.match(await text("[data-map=edld]"), /Noch nicht geladen/); assert.equal(await around(), 0);
   await visit(); await sleep(800); assert.equal(asked.length, 4, "Gelöscht bleibt gelöscht");
   await page.evaluate(() => { localStorage.removeItem("final-vector.surroundings.failed"); localStorage.setItem("final-vector.surroundings", "off"); }); await visit(); await sleep(800); assert.equal(asked.length, 4, "Abgeschaltet heißt abgeschaltet");
   console.log("✓ Umgebung: einmal laden, speichern, neu laden, löschen, abschalten; keine Namen im Speicher");

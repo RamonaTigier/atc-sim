@@ -1,7 +1,9 @@
 import type { FlightPlanDef, LevelDef } from "../sim/types";
 import { createChallenge } from "../sim/challenge";
 import { T } from "../i18n";
+import { ESSEN_LEVELS } from "../content/essen-muelheim";
 import { HEIDE_LEVELS } from "../content/schwarze-heide";
+import { SIEGERLAND_LEVELS } from "../content/siegerland";
 
 interface FlightSpec {
   callsign: string;
@@ -141,7 +143,7 @@ const OPERATIONS: LevelDef = {
   ],
 };
 
-export const LEVELS: LevelDef[] = [TUTORIAL, GROUND_SCHOOL, MERGE, HANDOVER, MORNING_RUSH, FOG, PEAK, HEAVY, createChallenge(), OPERATIONS, ...HEIDE_LEVELS];
+export const LEVELS: LevelDef[] = [TUTORIAL, GROUND_SCHOOL, MERGE, HANDOVER, MORNING_RUSH, FOG, PEAK, HEAVY, createChallenge(), OPERATIONS, ...HEIDE_LEVELS, ...ESSEN_LEVELS, ...SIEGERLAND_LEVELS];
 
 export function getLevel(id: string): LevelDef {
   const lvl = LEVELS.find((l) => l.id === id);

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { LEVELS } from "../src/data/levels";
 import { LANGUAGES, T, setLanguage, type Language } from "../src/i18n";
 import { de } from "../src/i18n/de";
@@ -60,6 +61,15 @@ test("Eine deutsch gespielte Schicht läuft als englische Wiederholung identisch
   const player = new ReplayPlayer(record);
   player.seek(record.endedAt);
   assert.deepEqual(player.world.score, world.score);
+});
+
+test("Die Boxen im Hauptmenü gehören zu dieser Version, in beiden Sprachen gleich lang und kurz genug", () => {
+  const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }, boxes = [de.news.content, en.news.content];
+  for (const { version: own, next, fresh, known } of boxes) {
+    assert.equal(own, version, "src/content/news-texts.ts bei jeder Version anpassen"); assert(next.title && next.text.length <= 240); assert(fresh.points.length >= 1 && fresh.points.length <= 4 && known.length <= 4);
+    for (const line of [...fresh.points, ...known]) assert(line.length <= 110, line);
+  }
+  assert.deepEqual(boxes.map((box) => [box.fresh.points.length, box.known.length])[0], boxes.map((box) => [box.fresh.points.length, box.known.length])[1]);
 });
 
 console.log(`\nSprachtests bestanden: ${passed}`);

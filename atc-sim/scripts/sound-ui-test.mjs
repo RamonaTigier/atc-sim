@@ -45,6 +45,7 @@ try {
   assert.equal(await page.$(".sound-online"), null, "Ohne Online-Stimmen kein Schalter dafür");
   await setVolume(page, "voice", 50); await page.screenshot({ path: ".tmp/sound-menu.png" });
   assert.deepEqual(await page.$$eval("#own-voice option", (options) => options.map((option) => option.textContent)), ["Hedda", "Katja", "Stefan"]);
+  assert.match(await page.$eval(".voice-few", (el) => el.textContent), /Nur 3 deutsche Stimmen gefunden/); assert(await page.$(".voice-help > button"));
   await clickText(page, ".own-voice button", "Probe hören"); await page.waitForFunction(() => window.spoken.at(-1)?.state === "done");
   let last = (await spoken(page)).at(-1); assert.equal(last.text, "Aurora eins null zwo, Piste zwo sieben, Landung frei"); assert.equal(last.volume, .4);
   await page.keyboard.press("Escape"); assert.equal(await page.$(".options-modal"), null); await page.waitForSelector(".main-menu");
@@ -102,7 +103,10 @@ try {
   console.log("✓ Online-Stimmen lassen sich abschalten, Daten unter dem alten Namen werden entfernt");
 
   page = await open([]); await page.waitForSelector(".options-modal"); await page.click(".sound-switch button");
-  assert.match(await page.$eval(".option-sound", (el) => el.textContent), /keine deutsche Stimme/); await page.keyboard.press("Escape");
+  assert.match(await page.$eval(".option-sound", (el) => el.textContent), /keine deutsche Stimme.*Keine deutschen Stimmen gefunden/);
+  await page.click(".voice-help > button"); assert.deepEqual(await page.$$eval("[data-system]", (items) => items.map((item) => item.dataset.system)), ["windows", "macos", "linux", "android", "ios"]); assert.equal((await page.$$('[data-system][aria-pressed="true"]')).length, 1);
+  for (const id of ["windows", "macos", "linux", "android", "ios"]) { await page.click(`[data-system=${id}]`); assert((await page.$$(".voice-guide li")).length >= 3, id); assert.match(await page.$eval(".voice-guide", (el) => el.textContent), /Deutsch.*Starte danach den Browser neu/); assert(await page.$eval(".voice-guide a", (el) => /^https:/.test(el.href) && el.target === "_blank" && /noreferrer/.test(el.rel))); }
+  await page.click(".voice-help > button"); assert.equal(await page.$(".voice-guide"), null); await page.keyboard.press("Escape");
   await page.click(".entry-classic"); await clickText(page, ".start-modal .primary", "Schicht"); await page.waitForSelector(".pause-banner"); await page.keyboard.press("n"); await page.keyboard.press("e"); await page.keyboard.press("Space");
   await page.waitForFunction(() => document.querySelector(".radio-body")?.textContent.includes("PILOT"), { timeout: 20000 });
   assert.equal((await spoken(page)).length, 0);

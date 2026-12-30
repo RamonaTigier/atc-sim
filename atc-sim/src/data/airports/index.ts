@@ -1,6 +1,8 @@
 import type { AirportDef, AirportSize, ControlMode, LevelDef } from "../../sim/types";
 import { T } from "../../i18n";
 import kestrel from "./kestrel.json";
+import edgs from "./edgs.json";
+import edle from "./edle.json";
 import edld from "./edld.json";
 import k1t7 from "./k1t7.json";
 
@@ -10,7 +12,9 @@ import k1t7 from "./k1t7.json";
  */
 export const AIRPORTS = {
   kestrel: kestrel as AirportDef,
-  /** Contains OpenStreetMap data, see LICENSE.md in this folder. */
+  /** These contain OpenStreetMap data, see LICENSE.md in this folder. */
+  edgs: edgs as unknown as AirportDef,
+  edle: edle as unknown as AirportDef,
   edld: edld as unknown as AirportDef,
   k1t7: k1t7 as unknown as AirportDef,
 };

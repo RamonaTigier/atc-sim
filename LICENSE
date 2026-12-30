@@ -35,6 +35,10 @@ Affected files:
   atc-sim/scripts/airports/edld.profile.json
   atc-sim/src/data/airports/k1t7.json
   atc-sim/scripts/airports/k1t7.profile.json
+  atc-sim/src/data/airports/edle.json
+  atc-sim/scripts/airports/edle.profile.json
+  atc-sim/src/data/airports/edgs.json
+  atc-sim/scripts/airports/edgs.profile.json
 
 If you change and pass on these files, keep this notice and offer them under
 the ODbL again. Details: atc-sim/src/data/airports/LICENSE.md
@@ -65,7 +69,7 @@ Own content (not covered by the MIT License above)
 Copyright (c) 2026 CAMASS. All rights reserved.
 
   - everything in the folder atc-sim/src/content/, such as the title picture and
-    the shifts on Schwarze Heide, also where the same works appear in earlier
+    the shifts on the real airfields, also where the same works appear in earlier
     commits of this repository
   - the name "Final Vector" together with the logo and lettering of the title
     picture

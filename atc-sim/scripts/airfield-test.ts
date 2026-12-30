@@ -5,6 +5,7 @@ import { getLevel, LEVELS } from "../src/data/levels";
 import { setLanguage } from "../src/i18n";
 import { buildAirport } from "../src/sim/airport";
 import { botTick } from "../src/sim/bot";
+import { createSeedShift } from "../src/sim/scenario";
 import { Rng } from "../src/sim/rng";
 import { restoreShift, saveShift } from "../src/sim/save";
 import { rateShift } from "../src/sim/scoring";
@@ -118,4 +119,49 @@ test("Echter Kestrel: beide Richtungen, Höhe über Meer, Quelle und Hommage", (
   assert.equal(spokenText("N142KX"), "November eins vier zwo Kilo X-Ray");
   for (const file of ["../src/data/airports/k1t7.json", "./airports/k1t7.profile.json"]) assert.doesNotMatch(read(file), /GmbH|LLC|"(name|operator|phone|website)":\s*"[^"]*(www|@)|@/, file);
 });
-console.log(`\nTests zu Schwarze Heide bestanden: ${passed}`);
+const inRing = (x: number, y: number, ring: { x: number; y: number }[]) => ring.reduce((hit, a, i) => { const b = ring[(i + 1) % ring.length]!; return (a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x ? !hit : hit; }, false);
+/** Which side the circuit lies on, and where flights come from, for the airfields that were added with the profile tools */
+const ADDED = {
+  edle: { id: "edle", name: "Essen-Mülheim", mhz: "119.755", sides: { "06": "left", 24: "right" }, side: "nördlich", plans: { 24: ["NORDOST", "OBERHAUSEN", "STEELE"], "06": ["OBERHAUSEN", "NORDOST", "WEST"] }, stands: ["P1", "P2", "P4", "P6", "P7", "P8"], types: ["UL", "SEP", "SEPL", "MEP"] },
+  edgs: { id: "edgs", name: "Siegerland", mhz: "120.38", sides: { 13: "right", 31: "left" }, side: "südwestlich", plans: { 31: ["RENNEROD", "MARIENBERG", "DRIEDORF"], 13: ["DAADEN", "MARIENBERG", "NEUNKIRCHEN"] }, stands: ["P1", "P2", "P3", "P5", "P7", "P9"], types: ["SEP", "SEPL", "MEP"] },
+} as const;
+for (const place of Object.values(ADDED)) {
+  const airport = AIRPORTS[place.id], own = LEVELS.filter((level) => level.airportId === place.id), plans = place.plans as unknown as Record<string, readonly [string, string, string]>;
+  test(`${place.name}: beide Richtungen vollständig, Platzrunde ${place.side}, Funk, Quelle und keine fremden Namen`, () => {
+    for (const [id, side] of Object.entries(place.sides)) { const idx = buildAirport(airport, id); assert.equal(idx.runway.circuit?.side, side); assert.equal(idx.radio.service, "info"); assert.equal(idx.radio.mhz("INFO").trim(), place.mhz); }
+    assert.equal(airport.source?.license, "ODbL-1.0"); assert.equal(airport.country, "DE"); assert(airport.tower); assert(own.length >= 3);
+    for (const file of [`../src/data/airports/${place.id}.json`, `./airports/${place.id}.profile.json`]) assert.doesNotMatch(read(file), /GmbH|mbH|e\. ?V\.|verein|gemeinschaft|gesellschaft|openaip|"(operator|phone|email|website|addr[^"]*)":|\+49|@/i, file);
+    for (const file of ["../../LICENSE", "../src/data/airports/LICENSE.md"]) assert.match(read(file), new RegExp(`${place.id}\\.json`), file);
+  });
+  test(`${place.name}: kein Gebäude auf Rollwegen, Parkpositionen oder der Piste`, () => {
+    const pos = new Map(airport.nodes.map((node) => [node.id, node.pos])), spots = [...pos.values(), ...airport.stands.map((stand) => stand.pos)];
+    for (const edge of airport.edges) for (const t of [.25, .5, .75]) { const a = pos.get(edge.a)!, b = pos.get(edge.b)!; spots.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }); }
+    const { threshold: a, end: b } = airport.runways[0]!; for (let t = 0; t <= 1; t += .02) spots.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+    for (const spot of spots) for (const { outline } of airport.scenery!.buildings) assert(!inRing(spot.x, spot.y, outline), JSON.stringify(spot));
+  });
+  for (const level of own) test(`${level.id}: mit Auskünften Note S ohne Verstoß, ohne Antworten schlechter, Laden setzt exakt fort`, () => {
+    const good = finish(open(level)), idle = finish(open(level), () => {});
+    assert.equal(good.status, "finished"); assert.equal(good.score.violations + good.score.goArounds, 0); assert.equal(good.score.landings + good.score.takeoffs + good.score.diverted, level.flights.length); assert.equal(grade(good), "S");
+    assert.equal(idle.status, "finished"); assert(!"SA".includes(grade(idle)), grade(idle));
+    const half = open(level); for (let i = 0; i < 6000; i++) { half.step(); if (i % 20 === 0) botTick(half); }
+    const loaded = restoreShift(JSON.parse(JSON.stringify(saveShift(half, level.id, 1))), level); assert(loaded.ok); finish(loaded.world); assert.deepEqual(loaded.world.score, good.score);
+  });
+  test(`${place.name}: 40 zufällige Schichten in beiden Richtungen ohne Stillstand und Kollision`, () => {
+    for (let n = 0; n < 40; n++) {
+      const rng = new Rng(9000 + n), pick = <V,>(list: readonly V[]) => list[Math.floor(rng.next() * list.length)]!, runwayId = Object.keys(plans)[n % 2]!, [main, side, straight] = plans[runwayId]!, flights: FlightPlanDef[] = [], free: string[] = [...place.stands];
+      for (let i = 0, at = 0; i < 12; i++, at += 1.2 + rng.next() * 1.6) {
+        const typeId = pick(place.types), callsign = `D-${typeId === "UL" ? "M" : typeId === "MEP" ? "G" : "E"}X${String.fromCharCode(65 + n % 26, 65 + i)}`, base = { callsign, airline: callsign, typeId, atMin: at };
+        if (free.length > 2 && rng.next() < .45) flights.push({ ...base, kind: "dep", standId: free.shift()! });
+        else flights.push({ ...base, kind: "arr", ...(typeId === "MEP" ? { entryFix: straight, arrivalRoute: [`F${runwayId}`] } : { entryFix: pick([main, side]) }) });
+      }
+      const hdg = airport.runways.find((runway) => runway.id === runwayId)!.hdg, { sky: _sky, helicopters: _helicopters, ppr: _ppr, ...plain } = own[0]!;
+      const world = finish(open({ ...plain, id: `zufall-${n}`, startClockMin: 10 * 60, runwayId, wind: { dirDeg: Math.round(hdg), speedKt: 8 }, durationMin: 60, flights, targetMovements: 12 }));
+      assert.equal(world.status, "finished", `Schicht ${n}`); assert.equal(world.score.violations, 0, `Schicht ${n}`); assert.equal(world.score.landings + world.score.takeoffs, 12, `Schicht ${n}: nicht alle Flüge fertig`);
+    }
+  });
+}
+test("Siegerland: Ultraleichte brauchen eine Anmeldung und kommen in erzeugten Schichten nicht vor", () => {
+  for (let seed = 1; seed <= 30; seed++) assert(createSeedShift("edgs", seed).flights.every((flight) => flight.typeId !== "UL")); assert(LEVELS.filter((level) => level.airportId === "edgs").every((level) => level.flights.every((flight) => flight.typeId !== "UL")));
+});
+
+console.log(`\nTests zu echten Flugplätzen bestanden: ${passed}`);
