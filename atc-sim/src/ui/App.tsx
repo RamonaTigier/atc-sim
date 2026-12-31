@@ -1,3 +1,4 @@
+import type { FinalBay } from "../sim/strip-bays";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CLASSIC, REAL_AIRPORTS, getAirport, modeChoice, radioChoice, type AirportId } from "../data/airports";
 import { DEFAULT_LEVEL_ID, LEVELS } from "../data/levels";
@@ -12,7 +13,7 @@ import type { AirportSize, Command, ControlMode, SafetyMode, SimState } from "..
 import { TIME_SCALE, TICK, World } from "../sim/world";
 import { findLevel, latestSave, loadShift, readSaves, removeSave, saveKey, storeShift, type StoredShift } from "./saves";
 import { Scene3D, type ViewMode } from "../views/scene3d";
-import { readTurning, writeTurning } from "./storage";
+import { readFinalBay, readTurning, writeFinalBay, writeTurning } from "./storage";
 import { GroundMap, Radar, RouteEditor, selectedAircraft } from "./maps";
 import { PprNote } from "./ppr-note";
 import { CommandStrip, Operations, RadioLog, TopBar } from "./panels";
@@ -96,6 +97,8 @@ export default function App() {
   const [operationFocus, setOperationFocus] = useState(0);
   const [shown, setShown] = useState(readShown), { monitors } = shown, [compact, setCompact] = useState(innerWidth <= 760);
   const [turning, setTurning] = useState(readTurning), turningRef = useRef(turning); turningRef.current = turning;
+  const [finalBay, setFinalBay] = useState(readFinalBay), finalBayRef = useRef(finalBay); finalBayRef.current = finalBay;
+  const changeFinalBay = (bay: FinalBay) => { setFinalBay(bay); writeFinalBay(bay); };
   const changeTurning = (on: boolean) => { setTurning(on); writeTurning(on); };
   const stageRef = useRef<HTMLDivElement>(null);
   const appRef = useRef<HTMLDivElement>(null);
@@ -286,6 +289,7 @@ export default function App() {
       else if (action === "nextRequest" && once) { const next = decisionFlights(world)[0]; if (next) pick(next.id); }
       else if (action === "focus" && once && innerWidth > 760) { setShown((old) => ({ ...old, monitors: nextShown(old.monitors) })); setLayoutEditing(false); }
       else if (action === "radioMonitor" && once) { if (innerWidth > 760) toggleRadio(); else setCompactPane((pane) => pane === "radio" ? null : "radio"); }
+      else if (action === "finalBay" && once) { const bay = finalBayRef.current === "air" ? "runway" : "air"; changeFinalBay(bay); showToast(T.board.finalNow(T.board.bay[bay]), "success"); }
       else if (action === "clearance" && once && running) { const ac = world.find(world.selectedId!)!; const command = recommendedCommand(world, ac); if (command) issue(command.command); }
       else if ((action === "permit" || action === "deny") && once && running) { const ac = world.find(world.selectedId!)!; const option = ac.pendingClearance ? undefined : world.commandOptions(ac).find((item) => item.hotkey && RULING_KEYS[item.hotkey] === action); if (option) issue(option.command); }
       else if (action === "nextFlight") {
@@ -433,7 +437,7 @@ export default function App() {
         {!review && paused && snap.status === "running" && !routeOpen && !helpOpen && !planOpen && !optionsOpen && <div className="pause-banner"><b>{T.app.paused}</b><span>{session.resumed && !unpaused.current ? T.app.pausedResume : session.world.level.handover && !unpaused.current ? T.app.pausedHandover : session.world.level.lesson ? withKeys(T.app.pausedLesson) : T.app.pausedNote}</span><button onClick={() => setPaused(false)}>{T.app.continue}</button></div>}</div>
       {world.idx.def.source && <div className="picture-credit"><DataSource airport={world.idx.def} />{world.level.measuredAt !== undefined && weatherAccess(world.idx.def) && <span className="weather-credit"> · <WeatherSource service={weatherAccess(world.idx.def)!.service} /> {fmtMeasured(world.level.measuredAt)}</span>}</div>}
       <div className="monitor-switch" role="group" aria-label={T.monitors.title}><div>{MONITORS.map((id) => <button key={id} data-monitor={id} className={monitors.includes(id) ? "on" : ""} aria-pressed={monitors.includes(id)} title={T.monitors.toggle(T.app[id])} onClick={() => showMonitors(toggled(monitors, id))}>{T.app[id]}</button>)}</div><button className="monitors-all" title={withKeys(T.monitors.allTitle)} onClick={() => showMonitors(nextShown(monitors))}>{withKeys(T.monitors.next(nextShown(monitors).map((id) => T.app[id])))}</button></div>
-      <WorkspaceWindow id="flights" editing={layoutEditing} resetToken={layoutReset}><StripBoard world={world} snap={snap} shift={saveKey(levelId, world.level.seed, world.radioPreset)} onPick={pick} upcoming={!trafficShown} /></WorkspaceWindow>
+      <WorkspaceWindow id="flights" editing={layoutEditing} resetToken={layoutReset}><StripBoard world={world} snap={snap} shift={saveKey(levelId, world.level.seed, world.radioPreset)} onPick={pick} upcoming={!trafficShown} finalBay={finalBay} /></WorkspaceWindow>
       <div className={`workbench ${selected || review ? "with-selection" : ""}`}>
         {(compact || monitors.includes("ground")) && <WorkspaceWindow id="ground" editing={layoutEditing} resetToken={layoutReset}><GroundMap world={world} snap={snap} onPick={pick} onOpenRoute={review ? () => {} : openRoute} /></WorkspaceWindow>}
         {(compact || monitors.includes("radar")) && <WorkspaceWindow id="radar" editing={layoutEditing} resetToken={layoutReset}><Radar world={world} snap={snap} onPick={pick} /></WorkspaceWindow>}
@@ -451,7 +455,7 @@ export default function App() {
     </main>}
     {!session && <><Backdrop splash={splash} onDone={() => setSplash(false)} />{splash || optionsOpen ? null : creditsOpen ? <CreditsScreen onClose={() => setCreditsOpen(false)} /> : screen === "main" ? <MainMenu save={latestSave(saves)} onResume={resume} onScreen={openScreen} onOptions={() => { setSavegameFirst(false); setOptionsOpen(true); }} onCredits={() => setCreditsOpen(true)} onSaveGame={() => { setSavegameFirst(true); setOptionsOpen(true); }} />
       : <StartScreen screen={screen} onBack={() => setScreen("main")} onOptions={() => setOptionsOpen(true)} scenario={scenario} onScenario={changeScenario} levelId={levelId} mode={mode} records={records} saves={saves} onResume={resume} seed={challengeSeed} onSeed={setChallengeSeed} onNewSeed={() => setChallengeSeed(`${getAirport(seedAirport(levelId) ?? CLASSIC).icao}-${crypto.getRandomValues(new Uint32Array(1))[0]!.toString(36).toUpperCase()}`)} onNormalizeSeed={() => setChallengeSeed(normalizeChallengeSeed(challengeSeed))} onPick={setLevelId} onMode={setMode} onStart={() => start(levelId)} radio={radio} onRadio={changeRadio} />}</>}
-    {optionsOpen && <Options playing={!!session} savegameFirst={savegameFirst} onBeforeDownload={() => autosave()} onClose={session ? closeOverlay : () => setOptionsOpen(false)} onLanguage={(next) => { audio.clear(); chooseLanguage(next); setLanguage(next); }} sound={sound} audio={audio} onSound={(next) => void changeSound(next)} quality={quality} onQuality={changeQuality} safety={safetyMode} onSafety={changeSafety} onKeysChanged={() => setKeyRevision((value) => value + 1)}
+    {optionsOpen && <Options playing={!!session} savegameFirst={savegameFirst} onBeforeDownload={() => autosave()} onClose={session ? closeOverlay : () => setOptionsOpen(false)} onLanguage={(next) => { audio.clear(); chooseLanguage(next); setLanguage(next); }} sound={sound} audio={audio} onSound={(next) => void changeSound(next)} quality={quality} onQuality={changeQuality} safety={safetyMode} onSafety={changeSafety} finalBay={finalBay} onFinalBay={changeFinalBay} onKeysChanged={() => setKeyRevision((value) => value + 1)}
       onMapChanged={() => setMapRevision((value) => value + 1)} onResetLayout={() => { clearLayout(); setLayoutReset((value) => value + 1); }} onResetRecords={() => { writeRecords({}); setRecords({}); }} />}
     {!session && !splash && !optionsOpen && <AccessButton />}{session && snap && !review && <RadioAnnouncer lines={snap.radio} />}
     {toast && <div className={`toast ${toastTone}`} role={toastTone === "danger" ? "alert" : "status"}>{toast}</div>}

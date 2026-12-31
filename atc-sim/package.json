@@ -1,7 +1,7 @@
 {
   "name": "final-vector",
   "private": true,
-  "version": "0.3.11",
+  "version": "0.3.12",
   "description": "Final Vector: Air Traffic Control Strategy",
   "license": "SEE LICENSE IN ../LICENSE",
   "author": "CAMASS",
@@ -69,7 +69,8 @@
     "public:check": "tsx scripts/public-check.ts",
     "private:test": "tsx scripts/private-test.ts",
     "save:key": "tsx scripts/new-save-key.ts",
-    "build:itch": "tsx scripts/build-itch.ts"
+    "build:itch": "tsx scripts/build-itch.ts",
+    "itch:test": "node scripts/itch-test.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

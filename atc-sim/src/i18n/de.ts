@@ -762,6 +762,7 @@ export const de = {
   board: {
     title: "Kontrollstreifen",
     bay: { air: "In der Luft", runway: "Piste", stand: "Parkposition", taxi: "Rollen" },
+    finalNow: (bay: string) => `Endanflug liegt jetzt unter „${bay}“`,
     info: "Platzinfo",
     runway: (id: string) => `Piste ${id}`,
     runwayTitle: "Piste",
@@ -1124,6 +1125,9 @@ export const de = {
     quality: { low: "Einfach", balanced: "Ausgewogen", high: "Hoch" },
     qualityInfo: { low: "Ohne Schatten, für schwächere Rechner", balanced: "Schatten und Spiegelungen", high: "Volle Auflösung, braucht eine starke Grafikkarte" },
     safety: "Schutz vor riskanten Freigaben",
+    strips: "Kontrollstreifen",
+    finalBay: "Fach im Endanflug",
+    finalBayInfo: "In diesem Fach liegt ein Streifen im Endanflug, sobald die Piste für ihn reserviert ist. Nach dem Aufsetzen liegt er immer unter „Piste“. Es ändert sich nur die Anzeige. Taste {finalBay}",
     safetyInfo: "An: Riskante Freigaben werden abgelehnt. Aus: Du darfst sie erteilen und trägst die Folgen. In Übungen ist der Schutz immer an.",
     map: "Umgebung echter Flugplätze",
     mapInfo: "Wälder, Gewässer, Straßen und Häuser kommen von OpenStreetMap. Das Spiel lädt sie einmal und merkt sie sich in diesem Browser. Der Kartenserver sieht dabei wie jede Website deine IP-Adresse. Auf das Spiel selbst hat die Umgebung keinen Einfluss.",
@@ -1165,8 +1169,8 @@ export const de = {
     resetDone: "Alle Tasten sind wieder wie am Anfang.",
     named: { Space: "Leertaste", Tab: "Tab", Backspace: "Rücktaste", Delete: "Entf", Insert: "Einfg", Home: "Pos1", End: "Ende", PageUp: "Bild ↑", PageDown: "Bild ↓" },
     group: { flights: "Flüge", time: "Zeit", view: "Ansicht", other: "Sonstiges" },
-    action: { clearance: "Freigabe erteilen", nextRequest: "Nächste Anfrage", permit: "Erlauben", deny: "Ablehnen", nextFlight: "Nächster Flug", pause: "Pause und weiter", speed1: "Tempo 1×", speed2: "Tempo 2×", speed4: "Tempo 4×", viewTower: "Turm", viewFollow: "Verfolgen", viewTop: "Von oben", viewOverview: "Überblick", turnWith: "Mitdrehen beim Verfolgen an und aus", focus: "Monitore umschalten", radioMonitor: "Funk ein- und ausblenden", help: "Hilfe" },
-    short: { clearance: "Frei", nextRequest: "Anfrage", permit: "Ja", deny: "Nein", nextFlight: "Flug", pause: "Pause", speed1: "1×", speed2: "2×", speed4: "4×", viewTower: "Turm", viewFollow: "Folgen", viewTop: "Oben", viewOverview: "Alles", turnWith: "Drehen", focus: "Monitore", radioMonitor: "Funk", help: "Hilfe" },
+    action: { clearance: "Freigabe erteilen", nextRequest: "Nächste Anfrage", permit: "Erlauben", deny: "Ablehnen", nextFlight: "Nächster Flug", pause: "Pause und weiter", speed1: "Tempo 1×", speed2: "Tempo 2×", speed4: "Tempo 4×", viewTower: "Turm", viewFollow: "Verfolgen", viewTop: "Von oben", viewOverview: "Überblick", turnWith: "Mitdrehen beim Verfolgen an und aus", focus: "Monitore umschalten", radioMonitor: "Funk ein- und ausblenden", finalBay: "Fach im Endanflug umschalten", help: "Hilfe" },
+    short: { clearance: "Frei", nextRequest: "Anfrage", permit: "Ja", deny: "Nein", nextFlight: "Flug", pause: "Pause", speed1: "1×", speed2: "2×", speed4: "4×", viewTower: "Turm", viewFollow: "Folgen", viewTop: "Oben", viewOverview: "Alles", turnWith: "Drehen", focus: "Monitore", radioMonitor: "Funk", finalBay: "Fach", help: "Hilfe" },
   },
 
   savegame: {
@@ -1277,7 +1281,7 @@ export const de = {
       "Nach der Schicht zeigt die Wiederholung jede Aktion auf einer Zeitleiste, ohne dein Ergebnis zu ändern. Ton und Grafikqualität stellst du oben ein.",
       "1× ist Echtzeit. Eine Anweisung gilt erst, wenn der Lotse gesprochen und die Crew alles zurückgemeldet hat. In der Pause steht auch der Funk still. Der Abflug kann schon vor dem Start gerufen werden, Boden nach dem Aufsetzen. Rollende Flugzeuge halten von selbst Abstand und fahren wieder an.",
       "{pause} für Pause, {viewTower} blickt aus dem Turm auf den gewählten Flug und bleibt an ihm, bis du selbst ziehst. Ziehen dreht den Kopf und das Mausrad zoomt wie ein Fernglas. {viewFollow} folgt dem gewählten Flug, {viewTop} zeigt alles von oben, {viewOverview} den ganzen Flughafen schräg von oben. Im Nebel muss die Landefreigabe früher stehen, Starts brauchen größere Lücken, und unter der Mindestsicht eines Flugzeugtyps landet niemand. Regen verändert nur Bild und Ton. Auf schmalen Bildschirmen wechselst du unten zwischen Flügen, Radar, Boden, Traffic und Funk.",
-      "{focus} schaltet die Monitore links durch: alle, nur Boden, nur Radar, nur Traffic, keinen. Mit den drei Tasten daneben stellst du sie frei zusammen. {radioMonitor} blendet den Funk ein und aus. Die Kontrollstreifen rechts liegen in vier Fächern: In der Luft, Piste, Parkposition und Rollen. Sie wandern von selbst weiter und zeigen nur das Nötigste. Ein Klick darauf öffnet unten alle Angaben und Funksprüche.",
+      "{focus} schaltet die Monitore links durch: alle, nur Boden, nur Radar, nur Traffic, keinen. Mit den drei Tasten daneben stellst du sie frei zusammen. {radioMonitor} blendet den Funk ein und aus. Die Kontrollstreifen rechts liegen in vier Fächern: In der Luft, Piste, Parkposition und Rollen. Sie wandern von selbst weiter und zeigen nur das Nötigste. Ein Klick darauf öffnet unten alle Angaben und Funksprüche. {finalBay} legt Streifen im Endanflug unter „In der Luft“ oder „Piste“ ab.",
       "Der Balken unter einem Streifen zeigt, wie lange die Crew noch auf deine Antwort wartet: grün bis zur Hälfte, gelb bis zu einem Viertel, danach rot. Er läuft nur, solange der nächste Schritt möglich ist, und steht in der Pause still. Läuft er ab, kostet das 5 Punkte, an Plätzen mit Info zählt die Anfrage als unbeantwortet.",
     ],
     back: "Zurück zur Schicht",

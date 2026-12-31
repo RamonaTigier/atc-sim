@@ -23,7 +23,7 @@
   - ODbL- und openAIP-Daten nie in dieselbe Datei.
   - Ins Repository nur bereinigte Daten ohne Namen, Adressen und Telefonnummern, nie den Rohexport.
 - Dieses Repository ist öffentlich. Öffentlich sind nur die Plätze in `scripts/public-airports.ts`. Alle anderen liegen samt Schichten und Texten in `atc-sim-json/spiel/`, die Werkzeuge zum Erstellen neuer Plätze samt Profilen, Platzregeln und Tests in `atc-sim-json/werkzeuge/` (Anleitung dort: `ANLEITUNG.md`). Nichts davon hierher kopieren und keine privaten Plätze in Commits, Changelog oder Issues nennen.
-- `npm run public:check` (`scripts/public-check.ts`) bricht ab, sobald Privates im Repository liegt. Die Prüfung nie umgehen. Einen Platz nur freigeben, wenn CAMASS es ausdrücklich sagt.
+- `npm run public:check` (`scripts/public-check.ts`) bricht ab, sobald Privates im Repository liegt. Die Prüfung nie umgehen. Einen Platz nur freigeben, wenn CAMASS es ausdrücklich sagt. Die Fassung für itch.io (`build:itch`) enthält ebenfalls nur öffentliche Plätze.
 - `scripts/private-airports.ts` liest private Plätze für Vite, `src/data/private-airports.ts` meldet sie im Spiel an. Das Spiel muss ohne den Ordner bauen und alle Tests bestehen. Tests ohne Browser sehen nur öffentliche Plätze.
 - Neue Tabellen je Platz (wie `FIELDS` oder `CLIMATE`) brauchen immer auch einen Weg für private Plätze: `privateTable()`.
 - `Start_ATC-Sim.ps1` ist ein Menü über den npm-Befehlen und muss mit Windows PowerShell 5.1 laufen (UTF-8 mit BOM, CRLF). Schutz und Logik gehören in die npm-Skripte, nicht ins Menü.

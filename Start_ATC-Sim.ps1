@@ -6,7 +6,7 @@
     zum Beispiel für eine Verknüpfung: .\Start_ATC-Sim.ps1 -Aktion Spiel
 
     Fehlende Pakete werden vorher installiert. Liegen private Flugplätze in atc-sim-json\spiel neben dem
-    Projektordner, sind sie im Spiel und in jedem Build enthalten, außer in „Öffentlicher Build“.
+    Projektordner, sind sie im Spiel und in „Build erstellen“ enthalten, nie im öffentlichen Build und in der ZIP für itch.io.
     Strg+C beendet das Spiel und das Skript.
 .EXAMPLE
     .\Start_ATC-Sim.ps1 -Aktion Build
@@ -203,7 +203,7 @@ function Show-Menu {
     Write-Host '     6  Build erstellen, mit privaten Flugplätzen, falls vorhanden'
     Write-Host '     7  Öffentlicher Build, nur Flugplätze aus dem Repository'
     Write-Host '     8  Build ansehen'
-    Write-Host '     9  ZIP für itch.io erstellen'
+    Write-Host '     9  ZIP für itch.io erstellen, nur öffentliche Flugplätze'
     Write-Host '    10  Neuen Schlüssel für Spielstände anlegen'
     Write-Host ''
     Write-Host '     0  Beenden'

@@ -2,6 +2,15 @@
 
 Versionen folgen dem Muster Major.Minor.Patch. Nach 0.3.0 erhöht jede neue Version wieder nur den Patch. Die Nummer steht in `atc-sim/package.json`.
 
+## 0.3.12 (2026-12-30)
+
+- Neu: Die Monitore nutzen die linke Seite in voller Höhe, Traffic hat dadurch viel mehr Platz. Das Fenster zum gewählten Flug beginnt rechts daneben. Sind alle Monitore ausgeschaltet, geht es wieder über die ganze Breite.
+- Neu: Du wählst, in welchem Fach ein Streifen im Endanflug liegt, sobald die Piste für ihn reserviert ist: „In der Luft“ bis zum Aufsetzen (voreingestellt) oder schon „Piste“. Umschalten in den Optionen unter „Kontrollstreifen“ oder mit der Taste B. Es ändert sich nur die Anzeige.
+- Vorbereitet für itch.io: Im Rahmen einer anderen Seite bewegen Pfeiltasten und Mausrad nicht mehr diese Seite. Verbietet der Browser dem Rahmen jeden Speicher, startet das Spiel trotzdem, merkt sich dann aber nichts.
+- Die Spielstanddatei enthält jetzt auch den Filter im Offenen Sektor und das Fach im Endanflug.
+- Neu: `npm run itch:test` prüft den fertigen Build aus `build:itch` unter Bedingungen von itch.io.
+- Die ZIP für itch.io enthält immer nur die öffentlichen Flugplätze. `build:itch` bricht ab, falls doch ein anderer hineingerät.
+
 ## 0.3.11 (2026-12-30)
 
 - Neu: Mönchengladbach (EDLN) mit Piste 13/31 und Niederrhein (EDLV) mit Piste 09/27, die ersten echten Plätze mit Turm. Du gibst Pushback, Rollen, Starts und Landungen frei. In Mönchengladbach mischen sich Turboprops mit Kleinflugzeugen, am Niederrhein kommen Ferienflieger dazu. Den Anflug lotst eine Stelle von außen. Beide haben Seed-Modus, eigene Szenarien, aktuelles Wetter und Umgebung aus OpenStreetMap. Kleinflugzeuge kommen dort im direkten Anflug, eine Platzrunde gibt es noch nicht. Parkpositionen, Lage und Höhe der Türme und Gebäudehöhen sind zum Teil geschätzt.

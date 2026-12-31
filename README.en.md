@@ -42,7 +42,7 @@ The original MIT License and copyright notices are retained.
 - **Credits**: the main menu lists all people, services and licenses.
 - **Current weather**: Your own scenario can use the latest measurement near the airfield. The game asks the weather service for it, which sees your IP address like any website.
 - **Kestrel Classic**: the fictional airport of the original game has its own menu entry with its lessons and shifts.
-- **18 shifts and seeded challenges on every airfield**: from a first landing and a dense 14-minute short shift to traffic waves and three arrival streams. The same seed gives the same schedule, best results are stored per seed and rules version.
+- **70 shifts and seeded challenges on every airfield**: from a first landing and a dense 14-minute short shift to traffic waves and three arrival streams. The same seed gives the same schedule, best results are stored per seed and rules version.
 - **Accessibility**: dark, light and high contrast colours, text up to 150 %, less motion, keyboard operation, radio for screen readers. [Status and limits](docs/BARRIEREFREIHEIT.md) (German).
 - **Saved games**: running shifts are saved automatically and continue at exactly the same point. Download everything as a file to back it up or move it to another computer.
 - **Results and replay**: rated by volume, safety and delay, with delay causes per flight. Every action can be stepped through and exported as JSON.

@@ -106,9 +106,15 @@
 .ppr-note .ppr-body dt { font-size:calc(14.5px*var(--text-scale)); line-height:1.1; }.ppr-note .ppr-body dd { margin-bottom:5px; font:700 calc(17px*var(--text-scale))/1.1 Caveat,"Segoe Print",cursive; }
 .scene-notices .ppr-note { display:flex; flex-direction:column; max-height:calc(100% - 8px); box-sizing:border-box; }.ppr-note .ppr-title { flex:none; }.ppr-note .ppr-body { flex:0 1 auto; min-height:0; max-height:none; }
 
+/* As long as a monitor is shown, the left column reaches down to the edge and the window for the chosen flight starts beside it. */
+@media(min-width:761px) {
+  .in-session .workbench,.in-session .workbench.with-selection { bottom:12px; }
+  .app:not(.focus-mode) .strip,.app:not(.focus-mode) .replay-transport { left:calc(var(--side-width) + 24px); right:12px; width:auto; transform:none; }
+}
+
 /* On low screens the maps give way, so that the traffic list keeps room for a few lines. */
 @media(min-width:761px) and (max-height:800px) {
-  .app { --radio-height:130px; }.workbench .ground-svg { height:88px; }.workbench .radar svg { height:122px; }.workbench.with-selection .ground-svg { height:66px; }.workbench.with-selection .radar svg { height:96px; }
+  .app { --radio-height:130px; }.workbench .ground-svg { height:88px; }.workbench .radar svg { height:122px; }
   .board-notes { padding:4px 10px; }.board-notes textarea { height:26px; }.flights .dispatch-summary { padding:3px 10px; }.board-atis { padding:3px 10px; }.flights .flight-rows { padding:4px; gap:4px; }.bay-column { gap:4px; }.bay h3 { padding:2px 8px; }
 }
 @media(max-width:1100px) and (min-width:761px) { .in-session .env-clouds,.in-session .env-sun { display:none; } }

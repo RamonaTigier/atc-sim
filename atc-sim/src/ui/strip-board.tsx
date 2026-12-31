@@ -5,7 +5,7 @@ import { arrivalETA, attentionFor } from "../sim/awareness";
 import { stripPlan } from "../sim/flight-plan";
 import { pressureOf } from "../sim/load";
 import { weatherAt } from "../sim/sky";
-import { COLUMNS, bayOf, type Bay } from "../sim/strip-bays";
+import { COLUMNS, bayOf, type Bay, type FinalBay } from "../sim/strip-bays";
 import { inDanger, stripStates, wantsAttention, type StripState } from "../sim/strip-state";
 import type { Aircraft, SimState } from "../sim/types";
 import type { World } from "../sim/world";
@@ -48,13 +48,13 @@ function Strip({ ac, world, snap, states, blink, onPick }: { ac: Aircraft; world
 }
 
 /** Flight strips in two columns with four bays. A strip moves to the next bay by itself as soon as its flight gets there. */
-export function StripBoard({ snap, world, shift, onPick, upcoming }: { snap: SimState; world: World; shift: string; onPick: (id: string) => void; upcoming: boolean }) {
+export function StripBoard({ snap, world, shift, onPick, upcoming, finalBay }: { finalBay: FinalBay; snap: SimState; world: World; shift: string; onPick: (id: string) => void; upcoming: boolean }) {
   const [filter, setFilter] = useState("ALL"), [seen, setSeen] = useState<Record<string, string>>({});
   useEffect(() => { setFilter("ALL"); setSeen({}); }, [world]);
   const stationOf = (ac: Aircraft) => ac.controller === "DEP" ? undefined : world.idx.radio.station(ac.controller, { standId: ac.standId })?.id;
   // Gliders waiting their turn are only in the picture, the board stays short.
   const listed = snap.aircraft.filter((ac) => ac.glider?.stage !== "queued"), shown = listed.filter((ac) => filter === "ALL" || stationOf(ac) === filter), close = inDanger(world, snap.aircraft, snap.conflicts), pending = world.pendingFlights().slice(0, 3);
-  const strips = shown.map((ac) => ({ ac, bay: bayOf(ac), states: stripStates(ac, world, close), priority: attentionFor(ac, world.idx, world.mode).priority, distance: distanceToThreshold(world.idx, ac.pos) })).sort((a, b) => Number(a.states[0] === "done") - Number(b.states[0] === "done") || b.priority - a.priority || a.distance - b.distance);
+  const strips = shown.map((ac) => ({ ac, bay: bayOf(ac, finalBay), states: stripStates(ac, world, close), priority: attentionFor(ac, world.idx, world.mode).priority, distance: distanceToThreshold(world.idx, ac.pos) })).sort((a, b) => Number(a.states[0] === "done") - Number(b.states[0] === "done") || b.priority - a.priority || a.distance - b.distance);
   // The chosen strip stays in sight when it moves to another bay or place, and keeps the keyboard focus it had.
   const board = useRef<HTMLDivElement>(null), focused = useRef<string | null>(null), chosen = strips.find((item) => item.ac.id === snap.selectedId), place = chosen && `${chosen.ac.id} ${chosen.bay} ${strips.filter((item) => item.bay === chosen.bay).indexOf(chosen)}`;
   useLayoutEffect(() => {

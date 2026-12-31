@@ -42,7 +42,7 @@ Die ursprüngliche MIT-Lizenz und alle Urheberrechtsvermerke bleiben erhalten.
 - **Credits**: Im Hauptmenü stehen alle Mitwirkenden, Dienste und Lizenzen.
 - **Aktuelles Wetter**: Das eigene Szenario übernimmt auf Wunsch die letzte Messung nahe dem Platz. Das Spiel fragt dafür den Wetterdienst, der dabei wie jede Website die IP-Adresse sieht.
 - **Kestrel Klassik**: Der erfundene Flughafen des ursprünglichen Spiels hat mit Übungen und Schichten einen eigenen Menüpunkt.
-- **18 Schichten und Seed-Modus auf jedem Platz**: von der ersten Landung über eine dichte Kurzschicht von etwa 14 Minuten bis zu Verkehrswellen und drei Anflugströmen. Gleicher Seed bedeutet gleicher Flugplan, Bestwerte werden je Seed und Regelversion gespeichert.
+- **70 Schichten und Seed-Modus auf jedem Platz**: von der ersten Landung über eine dichte Kurzschicht von etwa 14 Minuten bis zu Verkehrswellen und drei Anflugströmen. Gleicher Seed bedeutet gleicher Flugplan, Bestwerte werden je Seed und Regelversion gespeichert.
 - **Barrierefreiheit**: Farbschemata dunkel, hell und mit hohem Kontrast, Schriftgröße bis 150 %, weniger Bewegung, Bedienung per Tastatur, Funk für Screenreader. [Stand und Grenzen](docs/BARRIEREFREIHEIT.md).
 - **Spielstände**: Laufende Schichten werden automatisch gespeichert und gehen an exakt derselben Stelle weiter. Als Datei lässt sich alles sichern und auf einen anderen PC mitnehmen.
 - **Auswertung und Wiederholung**: Bewertung nach Umfang, Sicherheit und Verspätung, Verspätungsgründe je Flug, jede Aktion einzeln abspielbar und als JSON exportierbar.

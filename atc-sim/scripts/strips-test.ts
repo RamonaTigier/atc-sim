@@ -152,6 +152,10 @@ test("Kontrollstreifen: jeder Flug liegt in einem Fach, alle vier kommen vor, Fe
   }
   assert.equal(used.size, 4);
 });
+test("Fach im Endanflug: bis zum Aufsetzen in der Luft oder schon unter Piste, danach immer Piste", () => {
+  const at = (phase: "approach" | "landing" | "arrival", landCleared: boolean) => (["air", "runway"] as const).map((final) => bayOf({ phase, landCleared, glider: undefined, visitor: undefined }, final));
+  assert.deepEqual(at("approach", true), ["air", "runway"]); assert.deepEqual(at("approach", false), ["air", "air"]); assert.deepEqual(at("arrival", false), ["air", "air"]); assert.deepEqual(at("landing", true), ["runway", "runway"]); assert.equal(bayOf({ phase: "approach", landCleared: true }), "air", "voreingestellt ist „In der Luft“");
+});
 test("Antwortzeit: grün bis zur Hälfte, gelb bis zu einem Viertel, dann rot; die Landung nach der Entfernung", () => {
   const at = (leftSec: number) => answerTone({ limitSec: 100, leftSec }); assert.deepEqual([100, 51, 50, 26, 25, 0].map(at), ["good", "good", "soon", "soon", "urgent", "urgent"]);
   assert.equal(answerShare({ limitSec: 100, leftSec: -5 }), 0); assert.equal(requestLimit("land", { gs: 70 }, 16_500), 200); assert.equal(requestLimit("land", { gs: 70 }, 3_000), 60); assert.equal(requestLimit("unbekannt", { gs: 0 }, 0), undefined);

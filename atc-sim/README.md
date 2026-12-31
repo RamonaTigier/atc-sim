@@ -77,8 +77,9 @@ npm run build
 ## Veröffentlichen auf itch.io
 
 1. `npm run save:key` legt einmalig `atc-sim-json/save-keys.json` neben dem Repository mit einem eigenen Schlüssel an. **Davon eine Kopie an einem sicheren Ort ablegen.** Sie liegt außerhalb des Repositorys, GitHub sichert sie also nicht. Geht sie verloren, lassen sich ältere Spielstanddateien nicht mehr laden.
-2. `npm run build:itch` baut das Spiel und legt `dist-itch/final-vector-<Version>.zip` an. Ohne eigene Schlüsseldatei bricht der Befehl ab.
-3. Die ZIP auf itch.io als Browserspiel hochladen.
+2. `npm run build:itch` baut die kostenlose Fassung, immer nur mit den öffentlichen Flugplätzen, und legt `dist-itch/final-vector-<Version>.zip` an. Ohne eigene Schlüsseldatei bricht der Befehl ab.
+3. `npm run itch:test` startet genau diesen Build im Rahmen einer fremden Seite und prüft Pfade, Tasten, Mausrad, Spielstand, Download und den Fall ohne Speicher. Braucht Chrome oder Edge.
+4. Die ZIP auf itch.io als Browserspiel hochladen, zuerst als Entwurf: 1280 × 720, Vollbildknopf an, „Mobile friendly“ aus.
 
 Ein weiteres `npm run save:key` macht einen neuen Schlüssel aktiv, frühere bleiben zum Lesen in der Datei. Der Entwicklungsserver nimmt die Datei ebenfalls und braucht nach einer Änderung einen Neustart. Ohne eigene Datei, also auch auf GitHub Pages, gilt ein öffentlicher Testschlüssel. Spielstände von dort passen nicht zur Fassung auf itch.io und umgekehrt. Der Schlüssel steckt im fertigen Spiel und verhindert kein gezieltes Schummeln.
 
@@ -129,7 +130,7 @@ Deutsch ist voreingestellt, in den Optionen lässt sich Englisch wählen. Die Wa
 - **Platzregeln, Hubschrauber, Springer**: Außerhalb der regulären Betriebszeit darf auf Schwarze Heide nur landen, wer angemeldet ist. Übungsflüge fragen nach Platzrunden, die der Lärmschutz zeitweise untersagt. Du entscheidest mit J oder K, das Spiel empfiehlt hier nichts. Es zählt die Uhrzeit der Anfrage. Hubschrauber fragen nur nach Wind und nutzen eine eigene Landestelle. Beim Fallschirmsprung legst du den Zeitpunkt fest: Danach startet einige Minuten niemand, Landen bleibt möglich.
 - **Schlechte Sicht**: An Plätzen mit Lotsen muss die Landefreigabe unter 5000 m Sicht 1 km vor der Piste stehen, unter 1500 m 2 km davor. Starts brauchen dann 3 oder 4 NM Abstand. Jets landen ab 600 m, Turboprops ab 1000 m, Kleinflugzeuge fliegen ab 1500 m. Reicht die Sicht nicht, empfiehlt das Spiel die Warteschleife und meldet die Besserung. Auf Schwarze Heide fragen Piloten, ob sich Warten lohnt: höchstens 15 Minuten, sonst Ausweichplatz. Regen verändert nur Bild und Ton.
 - **Flugstreifen** (`src/sim/strip-state.ts`, `src/ui/strip-signs.tsx`): Der Balken links zeigt mit Farbe und Zeichen, was ansteht, das Dringendste zuerst: Notfall, Gefahr, wartet auf Funk, verspätet, Anweisung läuft, Boarding, im Plan, erledigt. Bei mehreren wechselt er die Farben, bis du den Streifen anklickst. Daneben stehen das Piktogramm des Fluggeräts und, wo der Platz eine Regel dazu hat, das Lärmzeugnis. Die Hilfe erklärt alle Zeichen.
-- **Kontrollstreifen** (`src/ui/strip-board.tsx`, `src/sim/strip-bays.ts`, `src/sim/flight-plan.ts`): Vier Fächer nach Arbeitsstand, die Streifen wandern von selbst. Ein Streifen hat zwei Zeilen: Kennzeichen und was der Flug gerade tut. Strecke, Transpondercode und Funksprüche stehen im Fenster unten. Start- und Zielorte sucht das Spiel aus, keine Regel hängt daran.
+- **Kontrollstreifen** (`src/ui/strip-board.tsx`, `src/sim/strip-bays.ts`, `src/sim/flight-plan.ts`): Vier Fächer nach Arbeitsstand, die Streifen wandern von selbst. Ob ein Anflug mit reservierter Piste noch unter „In der Luft“ liegt, wählt der Spieler (`FinalBay`, Taste B). Ein Streifen hat zwei Zeilen: Kennzeichen und was der Flug gerade tut. Strecke, Transpondercode und Funksprüche stehen im Fenster unten. Start- und Zielorte sucht das Spiel aus, keine Regel hängt daran.
 - **Antwortzeit** (`src/sim/answer-time.ts`, `src/ui/answer-bar.tsx`): Der Balken unter dem Streifen zählt, solange der nächste Schritt möglich ist. An Plätzen mit Lotsen kostet eine abgelaufene Frist einmal 5 Punkte, Übungen haben keine.
 - **Monitore** (`src/ui/monitors.ts`, `src/ui/traffic.tsx`, `src/ui/environment-bar.tsx`, `src/ui/workspace.css`): Boden, Radar und Traffic links, Funk über dem Bild, Wetter in einer Leiste.
 - **PPR-Liste** (`src/sim/ppr-slip.ts`, `src/ui/ppr-note.tsx`): Notizzettel oben rechts im Bild mit Angemeldeten, Zeiten und Verboten. Gelandete sind durchgestrichen, zu Unrecht Abgelehnte rosa, ohne Genehmigung Erlaubte stehen rot darunter. Klick auf den Titel klappt ihn ein.
@@ -173,8 +174,8 @@ Deutsch ist voreingestellt, in den Optionen lässt sich Englisch wählen. Die Wa
 
 | Befehl | Enthaltene Plätze |
 |---|---|
-| `npm run dev`, `npm run build`, `npm run build:itch` | alle aus dem Repository und, falls vorhanden, die aus `atc-sim-json/spiel/` neben dem Repository |
-| `npm run dev:public`, `npm run build:public` | nur die aus dem Repository, ebenso jeder Build auf GitHub |
+| `npm run dev`, `npm run build` | alle aus dem Repository und, falls vorhanden, die aus `atc-sim-json/spiel/` neben dem Repository |
+| `npm run dev:public`, `npm run build:public`, `npm run build:itch` | nur die aus dem Repository, ebenso jeder Build auf GitHub |
 | `npm run public:check` | bricht ab, wenn ein nicht freigegebener Platz, ein Profil, Rohdaten oder ein Schlüssel im Repository liegt |
 
 - Freigegeben sind die Plätze in `scripts/public-airports.ts`.

@@ -750,6 +750,7 @@ export const en: Messages = {
   board: {
     title: "Flight strips",
     bay: { air: "In the air", runway: "Runway", stand: "Stand", taxi: "Taxiing" },
+    finalNow: (bay) => `Strips on final are now in “${bay}”`,
     info: "Field info",
     runway: (id) => `Runway ${id}`,
     runwayTitle: "Runway",
@@ -1111,6 +1112,9 @@ export const en: Messages = {
     quality: { low: "Simple", balanced: "Balanced", high: "High" },
     qualityInfo: { low: "No shadows, for slower computers", balanced: "Shadows and reflections", high: "Full resolution, needs a strong graphics card" },
     safety: "Protection from risky clearances",
+    strips: "Flight strips",
+    finalBay: "Bay on final",
+    finalBayInfo: "Where a strip lies on final once the runway is reserved for it. After touchdown it always lies in “Runway”. Only the display changes. Key {finalBay}",
     safetyInfo: "On: risky clearances are rejected. Off: you may give them and face the consequences. Lessons always have it on.",
     map: "Surroundings of real airports",
     mapInfo: "Woods, water, roads and houses come from OpenStreetMap. The game loads them once and keeps them in this browser. Like any website, the map server sees your IP address. The surroundings do not affect the game itself.",
@@ -1152,8 +1156,8 @@ export const en: Messages = {
     resetDone: "All keys are back to their defaults.",
     named: { Space: "Space", Tab: "Tab", Backspace: "Backspace", Delete: "Del", Insert: "Ins", Home: "Home", End: "End", PageUp: "PgUp", PageDown: "PgDn" },
     group: { flights: "Flights", time: "Time", view: "View", other: "Other" },
-    action: { clearance: "Issue clearance", nextRequest: "Next request", permit: "Allow", deny: "Refuse", nextFlight: "Next flight", pause: "Pause and resume", speed1: "Speed 1×", speed2: "Speed 2×", speed4: "Speed 4×", viewTower: "Tower", viewFollow: "Follow", viewTop: "From above", viewOverview: "Overview", turnWith: "Turn along while following on and off", focus: "Switch monitors", radioMonitor: "Show or hide the radio", help: "Help" },
-    short: { clearance: "Clear", nextRequest: "Request", permit: "Yes", deny: "No", nextFlight: "Flight", pause: "Pause", speed1: "1×", speed2: "2×", speed4: "4×", viewTower: "Tower", viewFollow: "Follow", viewTop: "Above", viewOverview: "All", turnWith: "Turn", focus: "Monitors", radioMonitor: "Radio", help: "Help" },
+    action: { clearance: "Issue clearance", nextRequest: "Next request", permit: "Allow", deny: "Refuse", nextFlight: "Next flight", pause: "Pause and resume", speed1: "Speed 1×", speed2: "Speed 2×", speed4: "Speed 4×", viewTower: "Tower", viewFollow: "Follow", viewTop: "From above", viewOverview: "Overview", turnWith: "Turn along while following on and off", focus: "Switch monitors", radioMonitor: "Show or hide the radio", finalBay: "Switch the bay on final", help: "Help" },
+    short: { clearance: "Clear", nextRequest: "Request", permit: "Yes", deny: "No", nextFlight: "Flight", pause: "Pause", speed1: "1×", speed2: "2×", speed4: "4×", viewTower: "Tower", viewFollow: "Follow", viewTop: "Above", viewOverview: "All", turnWith: "Turn", focus: "Monitors", radioMonitor: "Radio", finalBay: "Bay", help: "Help" },
   },
 
   savegame: {
@@ -1265,7 +1269,7 @@ export const en: Messages = {
       "After the shift, the replay shows every action on a timeline without changing your result. Sound and graphics quality are set at the top.",
       "1× is real time. An instruction only takes effect once the controller has spoken and the crew has read it back in full. Pausing also pauses the radio. Departure can be assigned before takeoff, Ground after touchdown. Taxiing aircraft keep their distance and move on by themselves.",
       "{pause} pauses, {viewTower} looks out of the tower at the selected flight and stays on it until you drag. Dragging turns your head and the wheel zooms like binoculars. {viewFollow} follows the selected flight, {viewTop} shows everything from above, {viewOverview} the whole airport at an angle. In fog the landing clearance has to come earlier, takeoffs need larger gaps, and nobody lands below the minimum visibility of the aircraft type. Rain only changes picture and sound. On narrow screens, use the buttons at the bottom to switch between flights, radar, ground, traffic and radio.",
-      "{focus} steps through the monitors on the left: all, ground only, radar only, traffic only, none. The three buttons next to them let you combine them freely. {radioMonitor} shows and hides the radio. The flight strips on the right lie in four bays: In the air, Runway, Stand and Taxi. They move on by themselves and show only the essentials. A click opens all details and calls at the bottom.",
+      "{focus} steps through the monitors on the left: all, ground only, radar only, traffic only, none. The three buttons next to them let you combine them freely. {radioMonitor} shows and hides the radio. The flight strips on the right lie in four bays: In the air, Runway, Stand and Taxi. They move on by themselves and show only the essentials. A click opens all details and calls at the bottom. {finalBay} puts strips on final into In the air or Runway.",
       "The bar below a strip shows how long the crew will still wait for your answer: green down to half, yellow down to a quarter, then red. It only runs while the next step is possible and stands still during a pause. If it runs out you lose 5 points; at airfields with an information service the request counts as unanswered.",
     ],
     back: "Back to the shift",

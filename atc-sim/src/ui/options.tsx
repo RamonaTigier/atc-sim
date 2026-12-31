@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Surroundings } from "../data/surroundings";
+import { FINAL_BAYS, type FinalBay } from "../sim/strip-bays";
 import type { AirportDef, SafetyMode } from "../sim/types";
 import { LANGUAGES, T, language, type Language } from "../i18n";
 import { AccessSettings } from "./accessibility";
@@ -7,6 +8,7 @@ import type { RadioAudio, SoundSettings } from "./audio";
 import { DataSource } from "./experience";
 import { KeyboardScreen } from "./keyboard";
 import { isDefault, layout } from "./keys";
+import { withKeys } from "./key-text";
 import { SaveGame } from "./savegame";
 import { OwnVoice, Volumes } from "./sound";
 import { airportsWithSurroundings, deleteSurroundings, downloadSurroundings, isLoading, mayRetry, readAutoLoad, storedSurroundings, writeAutoLoad } from "./surroundings";
@@ -17,7 +19,7 @@ export type Quality = typeof QUALITIES[number];
 interface Props {
   playing: boolean; onClose: () => void; onLanguage: (language: Language) => void;
   sound: SoundSettings; audio: RadioAudio; onSound: (settings: SoundSettings) => void;
-  quality: Quality; onQuality: (quality: Quality) => void; safety: SafetyMode; onSafety: (mode: SafetyMode) => void;
+  quality: Quality; onQuality: (quality: Quality) => void; safety: SafetyMode; onSafety: (mode: SafetyMode) => void; finalBay: FinalBay; onFinalBay: (bay: FinalBay) => void;
   /** The menu note leads straight to the saved game. */
   savegameFirst?: boolean; onBeforeDownload: () => void; onKeysChanged: () => void; onMapChanged: () => void; onResetLayout: () => void; onResetRecords: () => void;
 }
@@ -59,6 +61,7 @@ export function Options(props: Props) {
     <Section id="keyboard" title={T.keyboard.section}><div className="reset-row"><button className="open-keyboard" onClick={() => setKeyboard(true)}>{T.keyboard.open}</button></div><p>{T.keyboard.summary(layout().toUpperCase(), isDefault())}</p></Section>
     <Section id="graphics" title={T.options.graphics}><Choice label={T.options.graphics} value={props.quality} options={QUALITIES.map((id) => ({ id, label: T.options.quality[id] }))} onPick={props.onQuality} /><p>{T.options.qualityInfo[props.quality]}</p></Section>
     <Section id="safety" title={T.options.safety}><Choice label={T.options.safety} value={props.safety === "guarded" ? "on" : "off"} options={onOff} onPick={(value) => props.onSafety(value === "on" ? "guarded" : "consequence")} /><p>{T.options.safetyInfo}</p></Section>
+    <Section id="strips" title={T.options.strips}><Choice label={T.options.finalBay} value={props.finalBay} options={FINAL_BAYS.map((id) => ({ id, label: T.board.bay[id] }))} onPick={props.onFinalBay} /><p>{withKeys(T.options.finalBayInfo)}</p></Section>
     <Section id="savegame" title={T.savegame.title}><SaveGame playing={props.playing} onBefore={props.onBeforeDownload} /></Section>
     <Section id="map" title={T.options.map}><p>{T.options.mapInfo}</p><label className="map-auto"><input type="checkbox" checked={auto} onChange={(event) => { setAuto(event.target.checked); writeAutoLoad(event.target.checked); }} />{T.options.mapAuto}</label>
       {airports.map((airport) => <MapRow key={airport.id} airport={airport} onChanged={props.onMapChanged} />)}<p className="map-credit"><DataSource airport={airports[0]!} full /></p></Section>

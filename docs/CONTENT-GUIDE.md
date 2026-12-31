@@ -133,7 +133,7 @@ Die Dateien echter Plätze entstehen mit eigenen Werkzeugen, die nicht zu diesem
 
 - Ins Repository dürfen nur Plätze, die in `scripts/public-airports.ts` stehen. `npm run public:check` bricht sonst ab, auch in `accept`, in jedem Build und in der CI.
 - Alle anderen liegen außerhalb in `atc-sim-json/spiel/<icao>/`, je Platz `airport.json` (wie oben) und `content.json` mit Schichten und Texten. Das Format steht in `src/data/private-airports.ts`, `scripts/private-airports.ts` prüft es beim Start.
-- Ist der Ordner da, enthalten Entwicklungsserver, `npm run build` und `npm run build:itch` diese Plätze samt Quellenangabe in Credits und `airport-data/`. `npm run dev:public` und `npm run build:public` lassen sie weg.
+- Ist der Ordner da, enthalten Entwicklungsserver und `npm run build` diese Plätze samt Quellenangabe in Credits und `airport-data/`. `npm run dev:public`, `npm run build:public` und `npm run build:itch` lassen sie weg.
 
 Rollspuren und Rollhalte müssen zur Karte passen: Ein Rollhalt liegt genau auf der gezeichneten Markierung, und jede Kante folgt den Rollwegen der Karte statt Kurven abzuschneiden. `ground:test` vergleicht mit den Rollwegen und Vorfeldern in `scenery`, nicht mit den eigenen Kanten.
 
