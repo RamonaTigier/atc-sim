@@ -1,8 +1,8 @@
 {
-  "name": "final-vector",
+  "name": "runway-vacated",
   "private": true,
-  "version": "0.3.12",
-  "description": "Final Vector: Air Traffic Control Strategy",
+  "version": "0.3.13",
+  "description": "Runway Vacated: Air Traffic Control Strategy",
   "license": "SEE LICENSE IN ../LICENSE",
   "author": "CAMASS",
   "contributors": [

@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Menü für Final Vector: Air Traffic Control Strategy: spielen, prüfen und bauen.
+    Menü für Runway Vacated: Air Traffic Control Strategy: spielen, prüfen und bauen.
 .DESCRIPTION
     Ohne Angabe erscheint ein Menü, Enter startet das Spiel. Mit -Aktion läuft genau eine Aufgabe,
     zum Beispiel für eine Verknüpfung: .\Start_ATC-Sim.ps1 -Aktion Spiel
@@ -31,7 +31,7 @@ $script:npm = $null
 function Test-Game {
     try {
         $page = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 3
-        return $page.StatusCode -eq 200 -and $page.Content -match '<title>Final Vector: '
+        return $page.StatusCode -eq 200 -and $page.Content -match '<title>Runway Vacated: '
     } catch { return $false }
 }
 
@@ -113,7 +113,7 @@ function Start-Game {
         return
     }
     Initialize-Tools
-    Write-Host "Starte Final Vector $(Get-GameVersion) ..." -ForegroundColor Cyan
+    Write-Host "Starte Runway Vacated $(Get-GameVersion) ..." -ForegroundColor Cyan
     Start-Server
     Open-Game
     Write-Host ''
@@ -190,7 +190,7 @@ $menu = @{ '1' = 'Spiel'; '2' = 'WLAN'; '3' = 'Pruefen'; '4' = 'Test'; '5' = 'Br
 
 function Show-Menu {
     Write-Host ''
-    Write-Host "Final Vector $(Get-GameVersion)" -ForegroundColor Cyan
+    Write-Host "Runway Vacated $(Get-GameVersion)" -ForegroundColor Cyan
     Write-Host ''
     Write-Host '  Spielen'
     Write-Host '     1  Spiel starten (Enter)'

@@ -18,7 +18,7 @@ async function visitor() {
   const load = async (file) => { const input = await page.$(".savegame input[type=file]"); await input.uploadFile(file); };
   return { page, text, wait, click, stored, load };
 }
-const files = () => readdirSync(folder).filter((name) => /^final-vector-\d.*\.fvsave$/.test(name));
+const files = () => readdirSync(folder).filter((name) => /^runway-vacated-\d.*\.fvsave$/.test(name));
 async function newFile(before) { for (let i = 0; i < 60; i++) { const found = files().filter((name) => !before.includes(name)); if (found.length) { await sleep(200); return resolve(folder, found[0]); } await sleep(100); } throw new Error("Kein Download angekommen"); }
 const noOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".main-menu,.modal,.main-overlay")].every((el) => el.scrollWidth <= el.clientWidth + 1));
 const capture = (page) => page.evaluate(async () => { const { Scene3D } = await import("/src/views/scene3d.ts"), update = Scene3D.prototype.update; Scene3D.prototype.update = function (...args) { window.testWorld = args[0]; return update.apply(this, args); }; });

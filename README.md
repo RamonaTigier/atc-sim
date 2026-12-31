@@ -1,4 +1,4 @@
-# Final Vector: Air Traffic Control Strategy
+# Runway Vacated: Air Traffic Control Strategy
 
 [![Code: MIT](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
 
@@ -6,11 +6,11 @@
 
 > Flugsicherung im Browser: ein Lotsenspiel vom Anflug bis zur Parkposition und wieder zurück in die Luft.
 
-**Weiterentwickelt von CAMASS.** Final Vector basiert auf [atc-sim](https://github.com/starlake4G/atc-sim) von starlake4G, dem ursprünglichen Autor. Das [Original](https://starlake4G.github.io/atc-sim/) lässt sich online auf Chinesisch spielen. Was sich je Version ändert, steht im [CHANGELOG](CHANGELOG.md).
+**Weiterentwickelt von CAMASS.** Bis Version 0.3.12 hieß das Spiel Final Vector. Runway Vacated basiert auf [atc-sim](https://github.com/starlake4G/atc-sim) von starlake4G, dem ursprünglichen Autor. Das [Original](https://starlake4G.github.io/atc-sim/) lässt sich online auf Chinesisch spielen. Was sich je Version ändert, steht im [CHANGELOG](CHANGELOG.md) (Englisch).
 
 3D-Ansicht, Rollroutenplaner, Staffelung im Luftraum, Übergaben und Auswertung greifen auf denselben deterministischen Simulationszustand zu: Bild, Karten und Wiederholung werden alle vom selben 10-Hz-Simulationskern gesteuert.
 
-![Spielansicht von Final Vector](docs/screenshot.png)
+![Spielansicht von Runway Vacated](docs/screenshot.png)
 
 ## Hommage an starlake4G
 
@@ -20,7 +20,7 @@
 >
 > **Bye, bye, Kestrel International. Welcome to Kestrel Airpark, 1T7.**
 
-Kestrel International gab es nie auf einer Karte. starlake4G hat den Flughafen erfunden: eine Piste, sechs Parkpositionen und die Idee, dass ein Browser für einen ganzen Tower reicht. Ohne ihn gäbe es Final Vector nicht.
+Kestrel International gab es nie auf einer Karte. starlake4G hat den Flughafen erfunden: eine Piste, sechs Parkpositionen und die Idee, dass ein Browser für einen ganzen Tower reicht. Ohne ihn gäbe es Runway Vacated nicht.
 
 Seit Version 0.3.0 führt der Name an einen echten Ort, Kestrel Airpark in Texas (FAA-Kürzel 1T7). Dort steht neben der Piste „STARLAKE4G“ im Gras, ein Klick führt zum [Original](https://github.com/starlake4G/atc-sim). Der alte Flughafen bleibt als „Kestrel Klassik“ im Hauptmenü spielbar. Danke, starlake4G!
 
@@ -130,10 +130,10 @@ Simulation, Darstellung und Oberfläche sind strikt getrennt. Echtzeit, Vorspule
 
 ## Lizenz
 
-Der Code steht unter [MIT](LICENSE). Titelbild, Name und Logo „Final Vector“ und die Schichten der deutschen Plätze gehören CAMASS, [alle Rechte vorbehalten](atc-sim/src/content/LICENSE.md). Eigene Fassungen des Spiels brauchen eigene Inhalte und einen eigenen Namen.
+Der Code steht unter [MIT](LICENSE). Titelbild, Name und Logo „Runway Vacated“ und die Schichten der deutschen Plätze gehören CAMASS, [alle Rechte vorbehalten](atc-sim/src/content/LICENSE.md). Eigene Fassungen des Spiels brauchen eigene Inhalte und einen eigenen Namen.
 
 - Ursprüngliches Projekt [atc-sim](https://github.com/starlake4G/atc-sim): © 2026 starlake4G
-- Weiterentwicklung als Final Vector: © 2026 CAMASS
+- Weiterentwicklung als Runway Vacated: © 2026 CAMASS
 - Kartendaten der Flugplätze Schwarze Heide, Essen-Mülheim, Siegerland, Mönchengladbach, Niederrhein und Kestrel Airpark: © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), Lizenz [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), siehe [Lizenz der Flughafendaten](atc-sim/src/data/airports/LICENSE.md)
 - Aktuelles Wetter: Quelle [Deutscher Wetterdienst](https://www.dwd.de/copyright), abgerufen über [Bright Sky](https://brightsky.dev/), Werte umgerechnet und gerundet. Für die USA [National Weather Service](https://www.weather.gov/). Die Messungen werden beim Spielen geladen und liegen nicht im Repository.
 

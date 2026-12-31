@@ -85,7 +85,7 @@ export interface Summary { shifts: number; records: number }
 export const summary = (data: Record<string, string>): Summary => ({ shifts: count(data[SAVES]), records: count(data[RECORDS]) });
 
 const two = (value: number) => String(value).padStart(2, "0");
-export const fileName = (at: Date): string => `final-vector-${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}-${two(at.getHours())}${two(at.getMinutes())}.fvsave`;
+export const fileName = (at: Date): string => `runway-vacated-${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}-${two(at.getHours())}${two(at.getMinutes())}.fvsave`;
 
 export function downloadText(name: string, text: string, type: string): void {
   const url = URL.createObjectURL(new Blob([text], { type })), link = document.createElement("a");

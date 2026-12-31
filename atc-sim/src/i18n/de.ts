@@ -972,8 +972,8 @@ export const de = {
     airport: "Karte des Platzes, für das Spiel ergänzt:",
     terms: { content: "Alle Rechte vorbehalten", overpass: "Zugang frei, Daten unter ODbL 1.0", brightsky: "Zugang frei, Daten vom Deutschen Wetterdienst", nws: "Offene Daten, frei nutzbar", voices: "Teil des Browsers", faa: "Gemeinfrei", ourairports: "Gemeinfrei" },
     text: {
-      developer: "Weiterentwicklung als Final Vector. © 2026 CAMASS, der Code steht unter der MIT-Lizenz.",
-      original: "Das ursprüngliche Spiel, auf dem Final Vector aufbaut. © 2026 starlake4G.",
+      developer: "Weiterentwicklung als Runway Vacated. © 2026 CAMASS, der Code steht unter der MIT-Lizenz.",
+      original: "Das ursprüngliche Spiel, auf dem Runway Vacated aufbaut. © 2026 starlake4G.",
       content: "Titelbild, Name, Logo und die Schichten der echten Flugplätze. © 2026 CAMASS.",
       osm: "© OpenStreetMap-Mitwirkende. Umrisse der echten Flugplätze sowie Wälder, Gewässer, Straßen und Häuser der Umgebung.",
       overpass: "Liefert die Karte der Umgebung, sobald ein echter Flugplatz geöffnet wird. Server: overpass-api.de, als Ersatz overpass.private.coffee.",
@@ -1193,7 +1193,7 @@ export const de = {
     hintRisk: "Leerst du Cache und Browserdaten, ist er weg. Nach einem Update des Spiels lassen sich laufende Schichten oft nicht fortsetzen. Sichere ihn als Datei.",
     hintButton: "Sichern oder laden",
     problem: {
-      foreign: "Das ist keine Spielstanddatei von Final Vector. Es wurde nichts geändert.",
+      foreign: "Das ist keine Spielstanddatei von Runway Vacated. Es wurde nichts geändert.",
       damaged: "Die Datei ist beschädigt oder unvollständig. Es wurde nichts geändert.",
       key: "Die Datei ist mit einem Schlüssel gespeichert, den diese Fassung des Spiels nicht kennt. Lade sie in der Fassung, aus der sie stammt. Es wurde nichts geändert.",
       newer: "Die Datei stammt aus einer neueren Spielversion. Es wurde nichts geändert.",

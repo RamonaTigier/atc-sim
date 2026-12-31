@@ -1,7 +1,7 @@
 MIT License
 
 Copyright (c) 2026 starlake4G
-Copyright (c) 2026 CAMASS (Final Vector: Air Traffic Control Strategy, further development)
+Copyright (c) 2026 CAMASS (Runway Vacated: Air Traffic Control Strategy, further development)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -75,13 +75,13 @@ Copyright (c) 2026 CAMASS. All rights reserved.
   - everything in the folder atc-sim/src/content/, such as the title picture and
     the shifts on the real airfields, also where the same works appear in earlier
     commits of this repository
-  - the name "Final Vector" together with the logo and lettering of the title
+  - the name "Runway Vacated" together with the logo and lettering of the title
     picture
 
 You may play the game with this content, view and fork the repository on GitHub
 and build it for your own use. Any other use needs permission from CAMASS. If you
 publish your own version, replace this content and choose your own name. Saying
-that your version is based on Final Vector is fine.
+that your version is based on Runway Vacated is fine.
 
 The code and everything created by starlake4G stay under the MIT License.
 Details: atc-sim/src/content/LICENSE.md

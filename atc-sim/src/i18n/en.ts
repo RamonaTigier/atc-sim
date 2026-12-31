@@ -959,8 +959,8 @@ export const en: Messages = {
     airport: "Map of the airfield, extended for the game:",
     terms: { content: "All rights reserved", overpass: "Free access, data under ODbL 1.0", brightsky: "Free access, data from Deutscher Wetterdienst", nws: "Open data, free to use", voices: "Part of the browser", faa: "Public domain", ourairports: "Public domain" },
     text: {
-      developer: "Further development as Final Vector. © 2026 CAMASS, the code is under the MIT License.",
-      original: "The original game that Final Vector builds on. © 2026 starlake4G.",
+      developer: "Further development as Runway Vacated. © 2026 CAMASS, the code is under the MIT License.",
+      original: "The original game that Runway Vacated builds on. © 2026 starlake4G.",
       content: "Title picture, name, logo and the shifts on the real airfields. © 2026 CAMASS.",
       osm: "© OpenStreetMap contributors. Outlines of the real airfields, and the woods, water, roads and houses around them.",
       overpass: "Delivers the map of the surroundings as soon as a real airfield is opened. Servers: overpass-api.de, with overpass.private.coffee as a fallback.",
@@ -1180,7 +1180,7 @@ export const en: Messages = {
     hintRisk: "Clear the cache and browser data and it is gone. After a game update, running shifts often cannot be continued. Keep a copy as a file.",
     hintButton: "Back up or load",
     problem: {
-      foreign: "This is not a saved game of Final Vector. Nothing was changed.",
+      foreign: "This is not a saved game of Runway Vacated. Nothing was changed.",
       damaged: "The file is damaged or incomplete. Nothing was changed.",
       key: "The file was saved with a key this edition of the game does not know. Load it in the edition it came from. Nothing was changed.",
       newer: "The file comes from a newer version of the game. Nothing was changed.",

@@ -2,7 +2,7 @@ import { version } from "../package.json";
 
 /** Single source for name, version and credits shown in the game. */
 export const GAME = {
-  name: "Final Vector",
+  name: "Runway Vacated",
   subtitle: "Air Traffic Control Strategy",
   /** Major.Minor.Patch, maintained in package.json. */
   version,

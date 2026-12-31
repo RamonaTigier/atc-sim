@@ -403,7 +403,7 @@ export default function App() {
   function closeReview() { reviewRef.current = null; setReview(null); setReviewPlaying(false); activeWorld.current = session?.world ?? null; if (session) setSnap(session.world.snapshot()); }
   function exportReview() {
     if (!session) return;
-    downloadText(`final-vector-${session.levelId}-${session.world.level.seed ?? "shift"}.json`, JSON.stringify(session.world.exportReplay(), null, 2), "application/json");
+    downloadText(`runway-vacated-${session.levelId}-${session.world.level.seed ?? "shift"}.json`, JSON.stringify(session.world.exportReplay(), null, 2), "application/json");
   }
   async function changeSound(next: SoundSettings) {
     const switchedOn = next.enabled && !sound.enabled;

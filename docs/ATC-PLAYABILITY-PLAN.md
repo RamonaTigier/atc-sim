@@ -1,4 +1,4 @@
-# Final Vector: Lückenanalyse und Plan zur Spielbarkeit
+# Runway Vacated: Lückenanalyse und Plan zur Spielbarkeit
 
 2026-10-18. Wunsch des Nutzers: das ganze Spiel an den zwei Videos in refs messen, Modelle verbessern und mit dem Code beginnen. Der Text trennt Belege, Entwurfsziele und spätere Erweiterungen. Abnahmewerte sind Ziele und nicht schon umgesetzt.
 

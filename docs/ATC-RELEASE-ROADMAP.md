@@ -1,4 +1,4 @@
-# Final Vector: Fahrplan zur Testversion
+# Runway Vacated: Fahrplan zur Testversion
 
 Stand: 2026-10-18. Vorschläge für die nächste Phase. Die Punkte sind dadurch noch nicht umgesetzt.
 

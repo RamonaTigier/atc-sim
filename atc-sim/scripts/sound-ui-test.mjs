@@ -38,7 +38,7 @@ const clickText = async (page, selector, text) => { for (const element of await 
 
 try {
   let page = await open(local, "/?menu=main&lite=1"); await page.waitForSelector(".main-menu");
-  assert.equal(await page.title(), "Final Vector: Air Traffic Control Strategy");
+  assert.equal(await page.title(), "Runway Vacated: Air Traffic Control Strategy");
   assert.match(await page.$eval(".credits", (el) => el.textContent), /^v\d+\.\d+\.\d+ · Weiterentwickelt von CAMASS · Basiert auf atc-sim von starlake4G · Code unter MIT-Lizenz · Eigene Inhalte © CAMASS$/);
   console.log("✓ Name, Version und Urheber im Startmenü");
   await page.click(".entry-options"); await page.waitForSelector(".volumes"); await page.click(".sound-switch button");

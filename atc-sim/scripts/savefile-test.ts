@@ -70,7 +70,11 @@ test("Eine laufende Schicht geht nach dem Umweg über die Datei genau weiter", (
   const save = saveShift(world, "heide-weekend", 1), result = decodeSave(encodeSave({ game: "x", savedAt: 1, data: { "final-vector.saves.v1": JSON.stringify({ k: save }) } })); assert(result.ok);
   const back = loadShift((JSON.parse(result.content.data["final-vector.saves.v1"]!) as { k: typeof save }).k); assert(back.ok); assert.equal(back.world.time, world.time); assert.deepEqual(back.world.aircraftList().map((ac) => ac.pos), world.aircraftList().map((ac) => ac.pos));
 });
-test("Dateiname mit Datum", () => assert.equal(fileName(new Date(2026, 11, 8, 9, 5)), "final-vector-2026-12-08-0905.fvsave"));
+test("Dateiname mit Datum", () => assert.equal(fileName(new Date(2026, 11, 8, 9, 5)), "runway-vacated-2026-12-08-0905.fvsave"));
+
+test("Dateien aus der Zeit als Final Vector bleiben lesbar: Kennung und Speicherschlüssel sind unverändert", () => {
+  const text = encodeSave({ game: "0.3.12", savedAt: 1, data: { "final-vector.language": "en" } }); assert.equal((JSON.parse(text) as { type: string }).type, "final-vector-save"); assert(belongsInFile("final-vector.saves.v1") && belongsInFile("final-vector.records.v2")); assert(decodeSave(text).ok);
+});
 
 const folder = mkdtempSync(join(tmpdir(), "final-vector-"));
 try {

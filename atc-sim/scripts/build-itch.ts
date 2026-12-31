@@ -22,7 +22,7 @@ try {
   // The build leaves private airports out. This makes sure of it, whatever happens to the Vite configuration.
   const levels = readPrivateAirports().flatMap(({ content }) => content.levels.map(({ id }) => id));
   for (const { name, data } of entries) if (name.startsWith("airport-data/") || levels.some((id) => data.includes(id))) throw new Error(`Ein privater Flugplatz steckt im Build: ${name}`);
-  const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { version: string }, target = join(out, `final-vector-${version}.zip`), packed = zip(entries);
+  const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { version: string }, target = join(out, `runway-vacated-${version}.zip`), packed = zip(entries);
   mkdirSync(out, { recursive: true }); writeFileSync(target, packed);
   console.log(`\nFertig: ${target}\n${entries.length} Dateien, ${(packed.length / 1_048_576).toFixed(1)} MB, Schlüssel ${keys.current}, Flugplätze: ${PUBLIC_AIRPORTS.join(", ").toUpperCase()}`);
 } catch (error) { console.error(`Fehler: ${error instanceof Error ? error.message : String(error)}`); process.exitCode = 1; }

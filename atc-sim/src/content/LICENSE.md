@@ -4,7 +4,7 @@
 
 | Datei | Inhalt |
 |---|---|
-| `final-vector.svg` | Titelbild mit Schriftzug und Logo |
+| `runway-vacated.svg` | Titelbild mit Schriftzug und Logo |
 | `schwarze-heide.ts` | Schichten auf Schwarze Heide: Ablauf, Flugpläne, Aufgaben |
 | `schwarze-heide-texts.ts` | Namen und Beschreibungen dieser Schichten |
 | `essen-muelheim.ts`, `siegerland.ts` | Schichten in Essen-Mülheim und Siegerland: Ablauf, Flugpläne, Aufgaben |

@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the latest version of Final Vector receives security fixes. Older versions, including older ZIP builds, are not patched. The version number is shown in the main menu, and changes are listed in the [CHANGELOG](CHANGELOG.md) (German).
+Only the latest version of Runway Vacated receives security fixes. Older versions, including older ZIP builds, are not patched. The version number is shown in the main menu, and changes are listed in the [CHANGELOG](CHANGELOG.md).
 
 This policy covers this fork only. Please report problems in the original project to its own maintainer.
 

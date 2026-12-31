@@ -187,7 +187,8 @@ test("Version hat das Format Major.Minor.Patch und stimmt in package-lock.json �
   assert.match(GAME.version, /^\d+\.\d+\.\d+$/);
   const lock = JSON.parse(readFileSync(new URL("../package-lock.json", import.meta.url), "utf8"));
   assert.equal(lock.version, GAME.version); assert.equal(lock.packages[""].version, GAME.version);
-  assert(readFileSync(new URL("../../CHANGELOG.md", import.meta.url), "utf8").includes(`## ${GAME.version} `), "Eintrag im CHANGELOG fehlt");
+  const changes = readFileSync(new URL("../../CHANGELOG.md", import.meta.url), "utf8").split(/\r?\n/); assert(changes.includes(`## ${GAME.version}`), "Eintrag im CHANGELOG fehlt");
+  assert(!changes.some((line) => /\b20\d\d-\d\d-\d\d\b|\b\d\d\.\d\d\.20\d\d\b/.test(line)), "Der CHANGELOG nennt keine Datumsangaben");
 });
 
 test("Lizenz nennt den ursprünglichen Autor unverändert und CAMASS", () => {

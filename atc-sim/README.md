@@ -1,4 +1,4 @@
-# Final Vector: Air Traffic Control Strategy
+# Runway Vacated: Air Traffic Control Strategy
 
 Ein Lotsenspiel im Browser, das den kompletten Ablauf am Flughafen abdeckt. 3D-Ansicht, Rollroutenplaner, Staffelung im Luftraum, Übergaben und Auswertung nutzen denselben Simulationszustand.
 
@@ -10,7 +10,7 @@ Ein Lotsenspiel im Browser, das den kompletten Ablauf am Flughafen abdeckt. 3D-A
 >
 > **Bye, bye, Kestrel International. Welcome to Kestrel Airpark, 1T7.**
 
-Kestrel International gab es nie auf einer Karte. starlake4G hat den Flughafen erfunden: eine Piste, sechs Parkpositionen und die Idee, dass ein Browser für einen ganzen Tower reicht. Ohne ihn gäbe es Final Vector nicht.
+Kestrel International gab es nie auf einer Karte. starlake4G hat den Flughafen erfunden: eine Piste, sechs Parkpositionen und die Idee, dass ein Browser für einen ganzen Tower reicht. Ohne ihn gäbe es Runway Vacated nicht.
 
 Seit Version 0.3.0 führt der Name an einen echten Ort, Kestrel Airpark in Texas (FAA-Kürzel 1T7). Dort steht neben der Piste „STARLAKE4G“ im Gras, ein Klick führt zum [Original](https://github.com/starlake4G/atc-sim). Der alte Flughafen bleibt als „Kestrel Klassik“ im Hauptmenü spielbar. Danke, starlake4G!
 
@@ -77,7 +77,7 @@ npm run build
 ## Veröffentlichen auf itch.io
 
 1. `npm run save:key` legt einmalig `atc-sim-json/save-keys.json` neben dem Repository mit einem eigenen Schlüssel an. **Davon eine Kopie an einem sicheren Ort ablegen.** Sie liegt außerhalb des Repositorys, GitHub sichert sie also nicht. Geht sie verloren, lassen sich ältere Spielstanddateien nicht mehr laden.
-2. `npm run build:itch` baut die kostenlose Fassung, immer nur mit den öffentlichen Flugplätzen, und legt `dist-itch/final-vector-<Version>.zip` an. Ohne eigene Schlüsseldatei bricht der Befehl ab.
+2. `npm run build:itch` baut die kostenlose Fassung, immer nur mit den öffentlichen Flugplätzen, und legt `dist-itch/runway-vacated-<Version>.zip` an. Ohne eigene Schlüsseldatei bricht der Befehl ab.
 3. `npm run itch:test` startet genau diesen Build im Rahmen einer fremden Seite und prüft Pfade, Tasten, Mausrad, Spielstand, Download und den Fall ohne Speicher. Braucht Chrome oder Edge.
 4. Die ZIP auf itch.io als Browserspiel hochladen, zuerst als Entwurf: 1280 × 720, Vollbildknopf an, „Mobile friendly“ aus.
 
